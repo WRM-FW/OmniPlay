@@ -17,7 +17,11 @@ import (
 type aggHomeState struct {
 	loaded, loading bool
 	gen             int
-	items           []hub.Item // the four platforms' recommendations, interleaved
+	items           []hub.Item // the platforms' recommendations, interleaved
+	seen            map[string]bool
+	page            int // next recommendation batch to ask for (bili fresh_idx)
+	loadingMore     bool
+	moreNote        string
 	errs            map[hub.Source]string
 	cont            []hub.Item // 继续观看, from the hub timeline
 
@@ -33,6 +37,87 @@ type aggHomeState struct {
 // homeEnsureLoaded starts the aggregate feed's first load. Each platform is
 // asked on its own goroutine; one that is signed out, behind a dead proxy or
 // simply failing contributes nothing and a quiet note, never a broken page.
+// homeBatch fetches one recommendation batch from every provider in
+// parallel and interleaves the answers round-robin. page is bili's
+// fresh_idx; douyin/tiktok advance their own feed cursor per call, so
+// calling again is the next batch. One platform failing contributes
+// nothing and a quiet note, never a broken page.
+func (a *app) homeBatch(ctx context.Context, providers []hub.Provider, page int) ([]hub.Item, map[hub.Source]string) {
+	bySrc := map[hub.Source][]hub.Item{}
+	errs := map[hub.Source]string{}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	feed := func(src hub.Source, get func() ([]hub.Item, error)) {
+		defer wg.Done()
+		items, err := func() (items []hub.Item, err error) {
+			defer func() {
+				if r := recover(); r != nil {
+					items, err = nil, fmt.Errorf("%v", r)
+				}
+			}()
+			return get()
+		}()
+		mu.Lock()
+		defer mu.Unlock()
+		if err != nil {
+			errs[src] = err.Error()
+		} else if len(items) == 0 {
+			errs[src] = "暂无推荐"
+		}
+		bySrc[src] = items
+	}
+	for _, p := range providers {
+		wg.Add(1)
+		switch p := p.(type) {
+		case dyHubProvider:
+			go feed(hub.Douyin, p.Feed)
+		case ttHubProvider:
+			go feed(hub.TikTok, p.Feed)
+		case biliHubProvider:
+			go feed(hub.Bili, func() ([]hub.Item, error) { return p.FeedPage(ctx, page) })
+		default:
+			wg.Done()
+		}
+	}
+	wg.Wait()
+	var items []hub.Item
+	for i := 0; ; i++ {
+		added := false
+		for _, src := range hub.Sources() {
+			if list := bySrc[src]; i < len(list) {
+				items = append(items, list[i])
+				added = true
+			}
+		}
+		if !added {
+			break
+		}
+	}
+	return items, errs
+}
+
+// homeAppendNew drops items already on the page (by source+id) and
+// appends the rest, returning how many were new. Recommendation feeds
+// repeat themselves; without this the page would fill with duplicates,
+// and with a hard stop on repeats it would end — callers instead ask
+// for another batch when a batch brings nothing new.
+func homeAppendNew(h *aggHomeState, batch []hub.Item) int {
+	if h.seen == nil {
+		h.seen = map[string]bool{}
+	}
+	n := 0
+	for _, it := range batch {
+		k := it.Key()
+		if k == "" || h.seen[k] {
+			continue
+		}
+		h.seen[k] = true
+		h.items = append(h.items, it)
+		n++
+	}
+	return n
+}
+
 func (a *app) homeEnsureLoaded() {
 	h := &a.aggHome
 	if h.loaded || h.loading {
@@ -41,77 +126,101 @@ func (a *app) homeEnsureLoaded() {
 	h.loading = true
 	h.gen++
 	gen := h.gen
+	h.items, h.seen, h.page, h.moreNote = nil, map[string]bool{}, 1, ""
 	for _, src := range hub.Sources() {
 		a.hubEnsure(src)
 	}
 	providers := a.hubProviders()
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
-		bySrc := map[hub.Source][]hub.Item{}
-		errs := map[hub.Source]string{}
-		var mu sync.Mutex
-		var wg sync.WaitGroup
-		feed := func(src hub.Source, get func() ([]hub.Item, error)) {
-			defer wg.Done()
-			items, err := func() (items []hub.Item, err error) {
-				defer func() { // one platform failing must not take the page down
-					if r := recover(); r != nil {
-						items, err = nil, fmt.Errorf("%v", r)
-					}
-				}()
-				return get()
-			}()
-			mu.Lock()
-			defer mu.Unlock()
-			if err != nil {
-				errs[src] = err.Error()
-			} else if len(items) == 0 {
-				errs[src] = "暂无推荐"
-			}
-			bySrc[src] = items
-		}
-		for _, p := range providers {
-			wg.Add(1)
-			switch p := p.(type) {
-			case dyHubProvider:
-				go feed(hub.Douyin, p.Feed)
-			case ttHubProvider:
-				go feed(hub.TikTok, p.Feed)
-			case biliHubProvider:
-				go feed(hub.Bili, func() ([]hub.Item, error) { return p.Feed(ctx) })
-			default:
-				wg.Done()
-			}
-		}
-		// 继续观看 rides the same providers' history, merged with the local log.
 		cont := a.hubHistoryNow(ctx, providers)
-		wg.Wait()
-		var items []hub.Item
-		for i := 0; ; i++ {
-			added := false
-			for _, src := range hub.Sources() {
-				if list := bySrc[src]; i < len(list) {
-					items = append(items, list[i])
-					added = true
-				}
-			}
-			if !added {
-				break
-			}
-		}
 		var unfinished []hub.Item
 		for _, it := range cont {
 			if it.Source.Valid() && it.Unfinished() && len(unfinished) < 12 {
 				unfinished = append(unfinished, it)
 			}
 		}
+		// First screen: keep pulling batches until the page is deep
+		// enough to scroll (one batch is only ~6 douyin + ~15 tiktok +
+		// 20 bili at best, far less when a source is down), appending
+		// as each batch lands so the first videos show early.
+		page := 1
+		total := 0
+		for round := 0; round < 6 && total < 60; round++ {
+			batch, errs := a.homeBatch(ctx, providers, page)
+			page++
+			done := make(chan int, 1)
+			a.post(func() {
+				if a.aggHome.gen != gen {
+					done <- -1
+					return
+				}
+				n := homeAppendNew(&a.aggHome, batch)
+				a.aggHome.page = page
+				a.aggHome.errs = errs
+				a.aggHome.cont = unfinished
+				done <- n
+			})
+			n := <-done
+			if n < 0 {
+				return
+			}
+			total += n
+		}
+		a.post(func() {
+			if a.aggHome.gen == gen {
+				a.aggHome.loading, a.aggHome.loaded = false, true
+			}
+		})
+	}()
+}
+
+// homeLoadMore pulls the next batches when the list nears its end —
+// indefinitely: there is no total cap, and a batch that only repeats
+// what is already shown triggers another batch (fresh recommendation
+// round) instead of an end-of-feed. Only a run of empty/failed rounds
+// pauses, with a note; scrolling again retries.
+func (a *app) homeLoadMore() {
+	h := &a.aggHome
+	if !h.loaded || h.loading || h.loadingMore || h.searchQuery != "" {
+		return
+	}
+	h.loadingMore = true
+	h.moreNote = ""
+	gen := h.gen
+	providers := a.hubProviders()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		page := h.page
+		added := 0
+		for round := 0; round < 4 && added < 12; round++ {
+			batch, _ := a.homeBatch(ctx, providers, page)
+			page++
+			done := make(chan int, 1)
+			a.post(func() {
+				if a.aggHome.gen != gen {
+					done <- -1
+					return
+				}
+				done <- homeAppendNew(&a.aggHome, batch)
+			})
+			n := <-done
+			if n < 0 {
+				return
+			}
+			added += n
+		}
 		a.post(func() {
 			if a.aggHome.gen != gen {
 				return
 			}
-			a.aggHome.loading, a.aggHome.loaded = false, true
-			a.aggHome.items, a.aggHome.errs, a.aggHome.cont = items, errs, unfinished
+			a.aggHome.page = page
+			a.aggHome.loadingMore = false
+			if added == 0 {
+				a.aggHome.moreNote = "暂时没有新推荐，继续下滑重试"
+			}
 		})
 	}()
 }
@@ -189,7 +298,7 @@ func (a *app) homeView(c *ui.Context) {
 	a.homeEnsureLoaded()
 	w, _ := c.Size()
 	ui.Column(c.Key("home")).Grow(1).Background(pal.bg).Children(func() {
-		ui.Row(c.Key("home-head")).Height(64).Padding(12, 24+captionInsetRight(c), 8, 32).Gap(12).
+		ui.Row(c.Key("home-head")).Height(topBarHeight).Padding(10, 24+captionInsetRight(c), 10, 32).Gap(12).
 			AlignItems(ui.Center).DragWindow().Children(func() {
 			ui.Text(c, tl("主页")).FontSize(24).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine()
 			ui.Box(c).Grow(1)
@@ -219,6 +328,8 @@ func (a *app) homeView(c *ui.Context) {
 			}
 		})
 		rows := a.homeRows(w - a.navWidthFor(c))
+		h.list.NearEnd = 3
+		h.list.EndReached = func(_ int) { a.homeLoadMore() }
 		ui.List(c.Key("home-list"), &h.list, len(rows), func(row int) {
 			rows[row](c)
 		}).Grow(1)
@@ -296,6 +407,14 @@ func (a *app) homeRows(w float32) []func(c *ui.Context) {
 		note("暂时没有推荐，点右上角刷新试试")
 	default:
 		grid(items)
+		switch {
+		case h.loadingMore:
+			note("正在加载更多推荐…")
+		case h.moreNote != "":
+			note(h.moreNote)
+		default:
+			note("下滑加载更多")
+		}
 	}
 	return rows
 }

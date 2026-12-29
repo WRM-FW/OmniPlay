@@ -246,13 +246,18 @@ func (p biliHubProvider) Search(ctx context.Context, q string) ([]hub.Item, erro
 // (biliConfig Direct), bypassing the proxy. An error comes back as the
 // service gave it, for the home to degrade on.
 func (p biliHubProvider) Feed(ctx context.Context) ([]hub.Item, error) {
+	return p.FeedPage(ctx, 1)
+}
+
+// FeedPage is batch page of the recommendation (fresh_idx): asking for
+// the next page is how the aggregate home scrolls on.
+func (p biliHubProvider) FeedPage(ctx context.Context, page int) ([]hub.Item, error) {
 	if p.b == nil || p.b.svc == nil {
 		return nil, nil
 	}
-	vs, err := p.b.svc.Recommend(ctx, 0)
+	vs, err := p.b.svc.Recommend(ctx, page)
 	if err != nil {
 		return nil, err
 	}
 	return biliHubItems(vs), nil
 }
-

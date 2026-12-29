@@ -8,11 +8,31 @@ import "github.com/egoist/mygo/ui"
 // 46-wide, title-bar-tall button on hover, square to the window edge:
 // gray for minimize/maximize, red with a white glyph for close.
 
+// Glyphs are drawn on a 10x10 grid filling the whole viewBox, so at
+// Size(10,10) the glyph itself is 10px — not a 24-grid glyph shrunk
+// inside padding, which rendered ~6px and read as tiny.
+func captionIcon(paths string) *ui.SVG {
+	return ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1">` + paths + `</svg>`))
+}
+
 var (
-	iconCaptionMin     = strokeIcon(`<path d="M5 12h14"/>`)
-	iconCaptionMax     = strokeIcon(`<rect x="6" y="6" width="12" height="12"/>`)
-	iconCaptionRestore = strokeIcon(`<path d="M9 9h9v9H9z"/><path d="M6 15V6h9"/>`)
-	iconCaptionClose   = strokeIcon(`<path d="M6 6l12 12M18 6L6 18"/>`)
+	iconCaptionMin     = captionIcon(`<path d="M0 5h10"/>`)
+	iconCaptionMax     = captionIcon(`<rect x="0.5" y="0.5" width="9" height="9"/>`)
+	iconCaptionRestore = captionIcon(`<path d="M2.5 2.5h7v7h-7z"/><path d="M0.5 7.5v-7h7"/>`)
+	iconCaptionClose   = captionIcon(`<path d="M0 0l10 10M10 0L0 10"/>`)
+)
+
+// Caption geometry, locked to the shell's content card and title bar:
+// the buttons sit inside the card's top-right corner (shellCardGap from
+// the window edge), exactly topBarHeight tall — no more, no less — so
+// the hover fill never crosses the title bar's top or bottom edge, and
+// the 10px glyph centers on the title bar's center line, the same line
+// the refresh/search controls sit on.
+const (
+	captionTop    = shellCardGap
+	captionRight  = shellCardGap
+	captionHeight = topBarHeight
+	captionGlyph  = 10
 )
 
 const captionButtonW = 46
@@ -24,8 +44,8 @@ func (a *app) captionButtons(c *ui.Context) {
 		return
 	}
 	maximized := a.win != nil && a.win.IsMaximized()
-	ui.Row(c.Key("caption-buttons")).Absolute().Top(0).Right(0).
-		Height(topBarHeight).ZIndex(200).Children(func() {
+	ui.Row(c.Key("caption-buttons")).Absolute().Top(captionTop).Right(captionRight).
+		Height(captionHeight).Clip().ZIndex(200).Children(func() {
 		a.captionButton(c, "caption-min", iconCaptionMin, "最小化", false, func() {
 			if a.win != nil {
 				a.win.Minimize()
@@ -54,8 +74,18 @@ func (a *app) captionButtons(c *ui.Context) {
 }
 
 func (a *app) captionButton(c *ui.Context, key string, icon *ui.SVG, label string, closeBtn bool, act func()) {
-	b := ui.ButtonBase(c.Key(key)).Size(captionButtonW, topBarHeight).Center().
-		Radius(0).Label(tl(label)).FocusRing(false)
+	b := ui.ButtonBase(c.Key(key)).Size(captionButtonW, captionHeight).Center().
+		Label(tl(label)).FocusRing(false)
+	if closeBtn {
+		// The close button sits in the content card's rounded corner:
+		// clip its hover fill to that corner so red never paints
+		// outside the window's rounded rectangle.
+		b.Radius(0, shellCardRadius, 0, 0).Clip()
+	} else {
+		// Hover fill clipped to the button rect, which is exactly the
+		// title bar's height: never past its top or bottom edge.
+		b.Radius(0).Clip()
+	}
 	bg, fg := ui.Transparent, pal.text
 	switch {
 	case closeBtn && b.Pressed():
@@ -69,7 +99,7 @@ func (a *app) captionButton(c *ui.Context, key string, icon *ui.SVG, label strin
 	}
 	b.Background(bg)
 	b.Children(func() {
-		ui.Icon(c, icon).Size(11, 11).TextColor(fg)
+		ui.Icon(c, icon).Size(captionGlyph, captionGlyph).TextColor(fg)
 	})
 	if b.Clicked() {
 		act()

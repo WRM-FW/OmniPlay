@@ -6,7 +6,7 @@ platforms were removed — do not re-add them.
 
 ## Facts
 
-- Name/identifier/version: `mygo.json` — OmniPlay, `dev.wrmfw.omniplay`, 0.1.4.
+- Name/identifier/version: `mygo.json` — OmniPlay, `dev.wrmfw.omniplay`, 0.1.5.
 - No automatic updates and no sponsor links; new versions are manual downloads
   from GitHub Releases (WRM-FW/OmniPlay).
 - Logo is scheme B (superellipse stacked frames + play triangle), light cut
