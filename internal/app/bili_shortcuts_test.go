@@ -2,14 +2,14 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 func TestBiliShortcutDefaultsHaveNoConflicts(t *testing.T) {
@@ -37,7 +37,10 @@ func TestBiliShortcutDefaultsHaveNoConflicts(t *testing.T) {
 		if !slices.Contains(biliGroup, id) {
 			t.Fatalf("action %s missing from 哔哩哔哩 keyGroups", keyActions[id].id)
 		}
-		if len(d[id].combos) == 0 {
+		// 全屏（B 站） has no default of its own: F is 全屏's, whose
+		// scopePlayer reaches B 站's player too, and a second F would
+		// toggle fullscreen twice. It stays listed and rebindable.
+		if id != actBiliFullscreen && len(d[id].combos) == 0 {
 			t.Fatalf("action %s lost its default binding", keyActions[id].id)
 		}
 		for _, k := range d[id].combos {
@@ -48,6 +51,16 @@ func TestBiliShortcutDefaultsHaveNoConflicts(t *testing.T) {
 				t.Fatalf("default %s (%v) hits reserved key %q", keyActions[id].id, k, what)
 			}
 		}
+	}
+
+	if got := d[actFullscreen].combos; !slices.Equal(got, []keyCombo{{0, ui.KeyF}}) {
+		t.Fatalf("actFullscreen default = %v, want F alone", got)
+	}
+	if len(d[actBiliFullscreen].combos) != 0 {
+		t.Fatalf("actBiliFullscreen default = %v, want none beside actFullscreen's F", d[actBiliFullscreen].combos)
+	}
+	if len(d[actAuthor].combos) != 0 {
+		t.Fatalf("actAuthor default = %v, want none: F is fullscreen, TA的作品 opens from the avatar", d[actAuthor].combos)
 	}
 
 	// Custom bindings take precedence over newly introduced MyBili defaults.

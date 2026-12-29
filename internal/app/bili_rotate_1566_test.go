@@ -1,9 +1,9 @@
 package app
 
 import (
-	"testing"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/bili"
+	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 // #1566: the B 站 player's bar has the rotate button at the window's usual

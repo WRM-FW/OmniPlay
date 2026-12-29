@@ -14,7 +14,7 @@ func TestBrowserTabNumbersYieldToCustomKeys1649(t *testing.T) {
 	a.setBrowserMode(true)
 	first := a.browser.tabs[0]
 	a.openModeBrowserTab(modeBili, false)
-	a.openModeBrowserTab(modeTikTok, false)
+	a.openModeBrowserTab(modeDouyin, false)
 	tt := newTester(a)
 	press := func(k keyCombo) {
 		tt.Frame()

@@ -169,29 +169,29 @@ func TestBrowserTabsInstantSuspendAndResume(t *testing.T) {
 		t.Fatal("expected sleeping Bilibili tab to report playing=false")
 	}
 
-	// TikTok: switching tabs keeps decoder alive; closing releases it and
+	// A second Douyin tab: switching tabs keeps decoder alive; closing releases it and
 	// keeps the tab's pages for reopening.
-	tt1 := a.openModeBrowserTab(modeTikTok, false)
+	tt1 := a.openModeBrowserTab(modeDouyin, false)
 	ttFP := &fakeHGVideoPlayer{playing: true, pos: 95 * time.Second, dur: 300 * time.Second}
-	ttSlot := &slot{v: dy.Video{ID: "tt1", Desc: "TikTok Video"}, players: players{vp: ttFP}, resume: 95 * time.Second}
+	ttSlot := &slot{v: dy.Video{ID: "dy1", Desc: "Douyin Video"}, players: players{vp: ttFP}, resume: 95 * time.Second}
 	a.pages = []*page{{title: "For You", list: []*slot{ttSlot}}}
 	a.paused = false
 	if !a.browserTabPlaying(tt1) {
-		t.Fatal("expected active playing TikTok tab to report playing=true")
+		t.Fatal("expected active playing Douyin tab to report playing=true")
 	}
-	_ = a.openModeBrowserTab(modeTikTok, false)
+	_ = a.openModeBrowserTab(modeDouyin, false)
 	if ttFP.closed || ttSlot.vp != ttFP {
-		t.Fatal("switching tabs must keep outgoing TikTok tab's decoder alive")
+		t.Fatal("switching tabs must keep outgoing Douyin tab's decoder alive")
 	}
 	if !a.browserTabPlaying(tt1) {
-		t.Fatal("expected live background TikTok tab to report playing=true")
+		t.Fatal("expected live background Douyin tab to report playing=true")
 	}
 	a.closeBrowserTab(tt1.id)
 	if !ttFP.closed || ttSlot.vp != nil {
-		t.Fatal("expected closed TikTok tab's decoder to be closed")
+		t.Fatal("expected closed Douyin tab's decoder to be closed")
 	}
 	if tt1.short == nil || len(tt1.short.pages) != 1 || len(tt1.short.pages[0].list) != 1 {
-		t.Fatal("expected closed TikTok tab's page stack to remain intact for reopening")
+		t.Fatal("expected closed Douyin tab's page stack to remain intact for reopening")
 	}
 
 	// Douyin: switching tabs keeps slot & held decoders alive; sleeping releases them while preserving pages & resume.
@@ -242,7 +242,7 @@ func TestBrowserTabsRunInBackgroundTabNonDisruptive(t *testing.T) {
 	a.query = "foreground-query"
 
 	bgBili := a.openModeBrowserTab(modeBili, true)
-	bgTT := a.openModeBrowserTab(modeTikTok, true)
+	bgTT := a.openModeBrowserTab(modeDouyin, true)
 	bgDY := a.openModeBrowserTab(modeDouyin, true)
 
 	if a.browser.activeID != fg.id || a.mode != modeDouyin {
@@ -267,10 +267,10 @@ func TestBrowserTabsRunInBackgroundTabNonDisruptive(t *testing.T) {
 		t.Fatalf("expected background bili resume=5s, got %v", bgBili.bili.player.resume)
 	}
 
-	// Run a search in the background TikTok tab; it lands in that tab's own
+	// Run a search in the background Douyin tab; it lands in that tab's own
 	// session without touching the foreground.
 	a.browserRunInTab(bgTT, func() {
-		a.search("background-tt")
+		a.search("background-dy2")
 	})
 
 	// Run Douyin navigation in background Douyin tab and verify foreground Douyin is completely untouched.
@@ -302,8 +302,8 @@ func TestBrowserTabsRunInBackgroundTabNonDisruptive(t *testing.T) {
 		t.Fatalf("background Douyin tab state not captured: %+v", bgDY.short)
 	}
 
-	if bgTT.short == nil || bgTT.short.query != "background-tt" {
-		t.Fatalf("background TikTok search not captured: %+v", bgTT.short)
+	if bgTT.short == nil || bgTT.short.query != "background-dy2" {
+		t.Fatalf("background Douyin search not captured: %+v", bgTT.short)
 	}
 	// Drain posted async callbacks: the background Bili search must populate
 	// even though the Douyin fg tab is active!
@@ -322,7 +322,7 @@ func TestBrowserTabsPinMuteDuplicateCloseReopenModeSwitchAndRoundTrip(t *testing
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
 	t2 := a.openModeBrowserTab(modeBili, false)
-	t3 := a.openModeBrowserTab(modeTikTok, false)
+	t3 := a.openModeBrowserTab(modeDouyin, false)
 
 	// Pinning t3 moves it to the pinned prefix ahead of unpinned tabs.
 	a.togglePinBrowserTab(t3.id)
@@ -345,11 +345,11 @@ func TestBrowserTabsPinMuteDuplicateCloseReopenModeSwitchAndRoundTrip(t *testing
 		t.Fatal("pinned tab must not be closed")
 	}
 
-	// Mode switch from New Tab Page converts active tab into a fresh TikTok session.
+	// Mode switch from New Tab Page converts active tab into a fresh Douyin session.
 	a.activateBrowserTab(nt.id)
-	a.changeMainMode(modeTikTok, false)
-	if nt.kind != browserTabMode || nt.mode != modeTikTok || nt.short == nil || nt.short == t3.short {
-		t.Fatalf("expected New Tab converted to isolated TikTok tab: kind=%v mode=%v sameShort=%v", nt.kind, nt.mode, nt.short == t3.short)
+	a.changeMainMode(modeDouyin, false)
+	if nt.kind != browserTabMode || nt.mode != modeDouyin || nt.short == nil || nt.short == t3.short {
+		t.Fatalf("expected New Tab converted to isolated Douyin tab: kind=%v mode=%v sameShort=%v", nt.kind, nt.mode, nt.short == t3.short)
 	}
 
 	// Mode switch inside an active mode tab converts only that tab without clobbering sibling Bili tab t2.
@@ -462,10 +462,10 @@ func TestBrowserTabsTitlesAcrossModes(t *testing.T) {
 		t.Fatalf("bili space title = %q", got)
 	}
 
-	ttTab := &browserTab{
-		id: 103, kind: browserTabMode, mode: modeTikTok,
+	dyTab := &browserTab{
+		id: 103, kind: browserTabMode, mode: modeDouyin,
 		short: &shortTabSession{
-			mode: modeTikTok,
+			mode: modeDouyin,
 			pages: []*page{{
 				title: "For You",
 				idx:   0,
@@ -473,8 +473,8 @@ func TestBrowserTabsTitlesAcrossModes(t *testing.T) {
 			}},
 		},
 	}
-	if got := a.browserTabTitle(ttTab); got != "System Design Deep Dive" {
-		t.Fatalf("tiktok video title = %q", got)
+	if got := a.browserTabTitle(dyTab); got != "System Design Deep Dive" {
+		t.Fatalf("douyin video title = %q", got)
 	}
 
 	dySnippetTab := &browserTab{

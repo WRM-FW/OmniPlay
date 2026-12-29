@@ -32,7 +32,7 @@ func (a *app) classicCanGoForward() bool {
 
 func (a *app) classicGoBack() bool {
 	switch a.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		if len(a.pages) == 0 {
 			return false
 		}
@@ -76,7 +76,7 @@ func (a *app) classicGoForward() bool {
 	a.classicForward = a.classicForward[:len(a.classicForward)-1]
 
 	switch a.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		if entry.shortGridPlay {
 			p := a.cur()
 			if p == nil || !p.grid || p.playing || (entry.shortGridPage != nil && p != entry.shortGridPage) {

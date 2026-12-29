@@ -225,7 +225,7 @@ func TestTabVolumeRestored1574(t *testing.T) {
 	tt.Frame()
 	a.settingsOpen = false
 	for _, v := range []float64{0.25, 0, 0.9} {
-		a.openModeBrowserTab(modeTikTok, false)
+		a.openModeBrowserTab(modeBili, false)
 		a.setVolume(v, false)
 	}
 	a.setVolume(0.9, true)

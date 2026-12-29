@@ -2,12 +2,12 @@ package app
 
 import (
 	"encoding/json"
+	"github.com/egoist/mygo/ui"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestBoostRateDefaultAndPersistence(t *testing.T) {

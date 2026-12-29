@@ -50,19 +50,19 @@ func quickPanelRows(a *app, tt *ui.Tester) []string {
 }
 
 // A right click on +, along the top or in the sidebar, offers OmniPlay's
-// four modes, the most used first; a click opens one in a new tab. A pinned
+// modes, the most used first; a click opens one in a new tab. A pinned
 // channel stays in front, through a restart too (#1346). History from a
 // removed source counts for nobody, and a hidden mode is not offered.
 func TestBrowserQuickPanel1346(t *testing.T) {
 	t.Parallel()
 	for _, layout := range []browserTabLayout{browserTabsTop, browserTabsSide} {
 		t.Run(string(layout), func(t *testing.T) {
-			a := newQuickPanelApp(t, `{"browserMode":true,"browserTabLayout":"`+string(layout)+`","hiddenModes":["tiktok"],"channelUses":{"youtube":3}}`)
+			a := newQuickPanelApp(t, `{"browserMode":true,"browserTabLayout":"`+string(layout)+`","hiddenModes":["tiktok"],"channelUses":{"douyin":3}}`)
 			for i := range 4 {
 				a.hub.Record(hub.Item{Source: hub.Bili, ID: fmt.Sprint("BV", i), Title: "视频"})
 				a.hub.Record(hub.Item{Source: "hongguo", ID: fmt.Sprint(i), Title: "已移除模式的视频"})
 			}
-			a.hub.Record(hub.Item{Source: hub.TikTok, ID: "tt", Title: "视频"})
+			a.hub.Record(hub.Item{Source: hub.Douyin, ID: "dy", Title: "视频"})
 			tt := newTester(a)
 			tt.Frame()
 			click := func(label string) {
@@ -81,17 +81,17 @@ func TestBrowserQuickPanel1346(t *testing.T) {
 			}
 
 			open()
-			if got, want := quickPanelRows(a, tt), []string{"哔哩哔哩", "TikTok", "主页", "抖音"}; !slices.Equal(got, want) {
+			if got, want := quickPanelRows(a, tt), []string{"哔哩哔哩", "抖音", "主页"}; !slices.Equal(got, want) {
 				t.Fatalf("channels %q, want %q", got, want)
 			}
-			click("把抖音固定在前面")
-			if got := quickPanelRows(a, tt); got[0] != "抖音" || got[1] != "哔哩哔哩" {
-				t.Fatalf("with 抖音 pinned: %q", got)
+			click("把主页固定在前面")
+			if got := quickPanelRows(a, tt); got[0] != "主页" || got[1] != "哔哩哔哩" {
+				t.Fatalf("with 主页 pinned: %q", got)
 			}
 			n := len(a.browser.tabs)
-			click("在新标签页打开TikTok")
-			if cur := a.browserActiveTab(); len(a.browser.tabs) != n+1 || cur.mode != modeTikTok || len(quickPanelRows(a, tt)) != 0 {
-				t.Fatalf("%d tabs, active %+v, panel %q; want TikTok in a new tab and no panel", len(a.browser.tabs), cur, quickPanelRows(a, tt))
+			click("在新标签页打开抖音")
+			if cur := a.browserActiveTab(); len(a.browser.tabs) != n+1 || cur.mode != modeDouyin || len(quickPanelRows(a, tt)) != 0 {
+				t.Fatalf("%d tabs, active %+v, panel %q; want Douyin in a new tab and no panel", len(a.browser.tabs), cur, quickPanelRows(a, tt))
 			}
 			click("新建标签页") // the left button
 			if !a.browserActiveIsNewTab() || len(quickPanelRows(a, tt)) != 0 {
@@ -111,11 +111,11 @@ func TestBrowserQuickPanel1346(t *testing.T) {
 				t.Fatalf("a click outside left %q", got)
 			}
 
-			// TikTok opened once above: 3 counted + 1 in history + 1 open = 5,
+			// 抖音 opened once above: 3 counted + 1 in history + 1 open = 5,
 			// ahead of 哔哩哔哩's 4, behind the pin.
 			open()
-			if got := quickPanelRows(a, tt); got[0] != "抖音" || got[1] != "TikTok" || got[2] != "哔哩哔哩" {
-				t.Fatalf("with TikTok opened once more: %q", got)
+			if got := quickPanelRows(a, tt); got[0] != "主页" || got[1] != "抖音" || got[2] != "哔哩哔哩" {
+				t.Fatalf("with 抖音 opened once more: %q", got)
 			}
 			tt.Key(0, ui.KeyEscape)
 			tt.Frame()
@@ -130,8 +130,8 @@ func TestBrowserQuickPanel1346(t *testing.T) {
 			tt = newTester(a)
 			tt.Frame()
 			open()
-			if got := quickPanelRows(a, tt); len(got) != 4 || got[0] != "抖音" || got[1] != "TikTok" {
-				t.Fatalf("after a restart: %q, want 抖音 in front, then TikTok", got)
+			if got := quickPanelRows(a, tt); len(got) != 3 || got[0] != "主页" || got[1] != "抖音" {
+				t.Fatalf("after a restart: %q, want 主页 in front, then 抖音", got)
 			}
 		})
 	}

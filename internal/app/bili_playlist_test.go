@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 func makeBiliTestVideos(prefix string, n int) []bili.Video {

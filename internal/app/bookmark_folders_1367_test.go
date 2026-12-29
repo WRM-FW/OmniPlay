@@ -237,7 +237,7 @@ func TestDouyinCollectPopoverLocalFolder1367(t *testing.T) {
 }
 
 // 清屏 hides the rail with its 收藏 and 更多, so the bar has the local
-// folders too: signed out, for a video, a 图文 post and TikTok, wide or
+// folders too: signed out, for a video and a 图文 post, wide or
 // narrow (#1367).
 func TestShortVideoBarLocalFolder1367(t *testing.T) {
 	t.Parallel()
@@ -249,7 +249,6 @@ func TestShortVideoBarLocalFolder1367(t *testing.T) {
 	}{
 		{"douyin", modeDouyin, false, hub.Douyin},
 		{"douyin-album", modeDouyin, true, hub.Douyin},
-		{"tiktok", modeTikTok, false, hub.TikTok},
 	} {
 		for _, w := range []int{520, 1500} {
 			for _, clear := range []bool{false, true} {

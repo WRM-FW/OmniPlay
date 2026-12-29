@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"github.com/egoist/mygo/ui"
 	"sync"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 type conclusionStubBiliService struct {
@@ -184,8 +184,8 @@ func TestBiliSummaryTabFallbackToChaptersAndSubtitles1297(t *testing.T) {
 func TestBiliSummaryEmptyRetryAndPartSwitchReset1297(t *testing.T) {
 	t.Parallel()
 	var (
-		mu       sync.Mutex
-		p1Calls  int
+		mu      sync.Mutex
+		p1Calls int
 	)
 	base := &stubBiliService{
 		recommendFn: func(context.Context, int) ([]bili.Video, error) {

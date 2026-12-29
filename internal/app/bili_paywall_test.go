@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
-	"douyin/internal/bili"
 )
 
 // #317: a 充电专属 video is labelled on its home card, its page says only a

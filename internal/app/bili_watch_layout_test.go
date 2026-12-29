@@ -2,14 +2,14 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
-	"douyin/internal/bili"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestBiliWatchImmersiveToggleAndDockHide(t *testing.T) {

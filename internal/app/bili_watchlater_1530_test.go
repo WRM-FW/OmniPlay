@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"testing"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 // #1530: a video of 稍后再看's 播放列表 is deleted where it is listed, off

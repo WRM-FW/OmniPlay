@@ -2,13 +2,13 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/bili"
 )
 
 // 空降助手 (#278) on a two-part video: sponsors next to each other skip as

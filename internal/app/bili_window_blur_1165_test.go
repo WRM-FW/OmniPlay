@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 // biliTwoWindowsPlaying opens two MyBili video windows, both playing, with

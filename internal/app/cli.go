@@ -106,8 +106,7 @@ func CLIUsage() string {
   omniplay home [关键词...]          切到聚合主页；带关键词时打开跨平台聚合搜索（别名 aggregate、/home）
   omniplay bili [关键词|BV号|链接]    切到哔哩哔哩搜索或直开视频/链接（别名 bilibili、/bili）
   omniplay dy [关键词...]            切到抖音并搜索（别名 douyin、/dy）
-  omniplay tt [关键词...]            切到 TikTok 并搜索（别名 tiktok、/tt）
-  omniplay --mode <模式> [词]        按模式名打开并搜索（home、bilibili、douyin、tiktok）
+  omniplay --mode <模式> [词]        按模式名打开并搜索（home、bilibili、douyin）
   omniplay --new-window [模式] [词]  在独立副屏窗口打开指定模式（别名 --secondary，支持双屏同看）
   omniplay search <关键词...>        打开跨平台聚合搜索（别名 hub）
 
@@ -226,7 +225,7 @@ func ParseCLI(args []string) (CLICommand, error) {
 }
 
 func unknownCLIModeError(raw string) error {
-	return fmt.Errorf("未知模式: %s（支持 home、bilibili、douyin、tiktok）", raw)
+	return fmt.Errorf("未知模式: %s（支持 home、bilibili、douyin）", raw)
 }
 
 func filterSystemArgs(args []string) []string {
@@ -240,7 +239,7 @@ func filterSystemArgs(args []string) []string {
 	return out
 }
 
-// parseCLIMode is the mode token names: OmniPlay's five modes and their
+// parseCLIMode is the mode token names: OmniPlay's modes and their
 // aliases. A removed mode's name does not parse.
 func parseCLIMode(token string) (appMode, bool) {
 	key := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(token, "/")))
@@ -251,8 +250,6 @@ func parseCLIMode(token string) (appMode, bool) {
 		return modeBili, true
 	case "dy", "douyin", "mydouyin", "抖音":
 		return modeDouyin, true
-	case "tt", "tiktok":
-		return modeTikTok, true
 	}
 	return modeHome, false
 }
@@ -508,13 +505,9 @@ func (a *app) cliRunMode(cmd CLICommand) {
 	}
 	switch cmd.Mode {
 	case modeHome:
-		a.openHubSearch(cmd.Query) // the aggregate search across the four platforms
+		a.openHubSearch(cmd.Query) // the aggregate search across the platforms
 	case modeDouyin:
 		a.search(cmd.Query)
-	case modeTikTok:
-		if a.mode == modeTikTok {
-			a.search(cmd.Query)
-		}
 	case modeBili:
 		a.biliSearch(cmd.Query)
 	}

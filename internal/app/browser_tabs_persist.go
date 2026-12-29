@@ -370,7 +370,7 @@ func (a *app) browserExtractTabContext(t *browserTab) (query, targetID string) {
 			return "", fmt.Sprintf("live:%d", b.live.room.RoomID)
 		}
 
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		var pages []*page
 		if active {
 			pages = a.pages
@@ -595,13 +595,6 @@ func (a *app) browserApplyRestoredContext(t *browserTab) {
 			a.query = query
 			if canFetch && a.c != nil {
 				a.browserRunModeSearch(modeDouyin, query, false)
-			} else {
-				a.pages = append(a.pages, &page{title: "搜索：" + query, grid: true, query: query})
-			}
-		case modeTikTok:
-			a.query = query
-			if canFetch && a.tt != nil {
-				a.browserRunModeSearch(modeTikTok, query, false)
 			} else {
 				a.pages = append(a.pages, &page{title: "搜索：" + query, grid: true, query: query})
 			}

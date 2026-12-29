@@ -101,12 +101,12 @@ func TestBrowserTabsChromeTopBarToggleAndNewTabLaunch(t *testing.T) {
 	}
 
 	// 4. Middle-click a platform card to open it in a background tab.
-	ttRect, ok := tt.Find("TikTok")
+	dyRect, ok := tt.Find("抖音")
 	if !ok {
-		t.Fatal("expected TikTok quick-launch card on New Tab Page")
+		t.Fatal("expected Douyin quick-launch card on New Tab Page")
 	}
-	tt.PressButton(2, ttRect.X+ttRect.W/2, ttRect.Y+ttRect.H/2)
-	tt.ReleaseButton(2, ttRect.X+ttRect.W/2, ttRect.Y+ttRect.H/2)
+	tt.PressButton(2, dyRect.X+dyRect.W/2, dyRect.Y+dyRect.H/2)
+	tt.ReleaseButton(2, dyRect.X+dyRect.W/2, dyRect.Y+dyRect.H/2)
 	tt.Frame()
 
 	if len(a.browser.tabs) != 3 {
@@ -269,7 +269,7 @@ func TestBrowserTabsChromeShortcutsContextMenuAndMiddleClickClose(t *testing.T) 
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
 	t2 := a.openModeBrowserTab(modeBili, true)
-	t3 := a.openModeBrowserTab(modeTikTok, true)
+	t3 := a.openModeBrowserTab(modeDouyin, true)
 
 	tt := newTester(a)
 	tt.Frame()
@@ -788,7 +788,7 @@ func TestBrowserTabsCtrlTabFallbackAndPanelTabPriority(t *testing.T) {
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
 	t2 := a.openModeBrowserTab(modeBili, true)
-	t3 := a.openModeBrowserTab(modeTikTok, true)
+	t3 := a.openModeBrowserTab(modeDouyin, true)
 	// Order is [t1, t3, t2].
 
 	panelOpen := false

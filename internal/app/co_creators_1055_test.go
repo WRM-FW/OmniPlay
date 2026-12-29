@@ -1,10 +1,10 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // coCreatorWorksEnv is 推荐 playing w1 of 作者甲 with TA的作品 beside it,
@@ -66,9 +66,10 @@ func TestCoCreatorStepKeepsWorksOwner(t *testing.T) {
 	}
 }
 
-// #1055: on that 共创, F and the avatar open its own author's works: they
-// ask for 发布者乙's posts, never another maker's.
-func TestCoCreatorFOpensMainAuthor(t *testing.T) {
+// #1055: on that 共创, the avatar opens its own author's works: it asks
+// for 发布者乙's posts, never another maker's. F is fullscreen and leaves
+// TA的作品 on 作者甲's works.
+func TestCoCreatorFFullscreenAvatarOpensMainAuthor(t *testing.T) {
 	t.Parallel()
 	for _, how := range []string{"F", "头像"} {
 		t.Run(how, func(t *testing.T) {
@@ -79,7 +80,16 @@ func TestCoCreatorFOpensMainAuthor(t *testing.T) {
 			}
 			if how == "F" {
 				tt.Key(0, ui.KeyF)
-			} else if err := tt.Click("TA的作品"); err != nil {
+				settleSheet(tt)
+				if !a.theater {
+					t.Fatal("F did not enter fullscreen")
+				}
+				if sh := a.sheet; sh == nil || sh.tab != sheetTabAuthor || !tt.HasText("查看 作者甲 的主页") || tt.HasText("查看 发布者乙 的主页") {
+					t.Fatalf("F on the 共创: panel %+v; want 作者甲's TA的作品 kept: %q", sh, tt.Texts())
+				}
+				return
+			}
+			if err := tt.Click("TA的作品"); err != nil {
 				t.Fatal(err)
 			}
 			settleSheet(tt)

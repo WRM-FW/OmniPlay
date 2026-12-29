@@ -1,12 +1,9 @@
 package app
 
 import (
-	"errors"
 	"slices"
 	"strings"
 	"time"
-
-	"douyin/internal/dy"
 )
 
 func init() {
@@ -115,7 +112,7 @@ func (a *app) browserTabHasSession(t *browserTab) bool {
 		return true // the aggregate home keeps its state on app, not per tab
 	case modeBili:
 		return t.bili != nil
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		return t.short != nil
 	default:
 		return false
@@ -179,29 +176,6 @@ func (a *app) browserCaptureCurrentIntoTab(t *browserTab) {
 			mineFrom:    a.mineFrom,
 			tab:         a.tab,
 			tabPages:    tabPages,
-			liveChat:    a.liveChat,
-			theater:     a.theater,
-			theaterPrev: a.theaterPrev,
-		}
-	case modeTikTok:
-		stacks := a.stacks
-		if stacks == nil {
-			stacks = map[*page][]*page{}
-		}
-		t.short = &shortTabSession{
-			mode:        modeTikTok,
-			pages:       a.pages,
-			stacks:      stacks,
-			query:       a.query,
-			paused:      a.paused,
-			held:        a.held,
-			sheet:       a.sheet,
-			feed:        a.ttFeed,
-			follow:      a.ttFollow,
-			live:        a.ttLive,
-			mine:        a.mine,
-			mineTab:     a.mineTab,
-			mineFrom:    a.mineFrom,
 			liveChat:    a.liveChat,
 			theater:     a.theater,
 			theaterPrev: a.theaterPrev,
@@ -290,38 +264,13 @@ func (a *app) browserNewBiliInstance() *biliApp {
 }
 
 func (a *app) browserNewShortSession(m appMode) *shortTabSession {
-	if m == modeTikTok {
-		c := a.tt
-		if c == nil {
-			c = a.ensureTikTokClient()
-		}
-		var feed, follow, live *page
-		if c != nil {
-			feed = &page{title: "For You", next: c.Feed}
-			follow = &page{title: "关注", next: c.FollowFeed(), grid: true, restart: c.FollowFeed}
-			live = &page{title: "直播", next: c.LiveRooms(), grid: true, liveOnly: true, restart: c.LiveRooms, covers: liveCovers}
-		} else {
-			feed = &page{title: "For You"}
-			follow = &page{title: "关注", grid: true}
-			live = &page{title: "直播", grid: true, liveOnly: true, covers: liveCovers}
-		}
-		return &shortTabSession{
-			mode:   modeTikTok,
-			pages:  []*page{a.ttStartPage(feed, follow, live)},
-			stacks: map[*page][]*page{},
-			feed:   feed,
-			follow: follow,
-			live:   live,
-		}
-	}
-
 	var feed, appFeed, nearby, picks, home, orbitPicks, follow, friends, live, drama *page
 	if a.c != nil {
 		feed = &page{title: "推荐", next: a.c.Feed}
 		appFeed = appFeedPage(a.c)
 		nearby = a.nearbyPage(a.c)
 		picks = picksPage(a.c, "精选", 0)
-		home = &page{title: "引力场", grid: true}
+		home = &page{title: "精选", grid: true}
 		orbitPicks = a.orbitPicksPage(a.c)
 		follow = a.followPage(a.c.FollowFeed)
 		friends = &page{title: "朋友", next: a.c.FriendFeed(), grid: true, restart: a.c.FriendFeed}
@@ -332,7 +281,7 @@ func (a *app) browserNewShortSession(m appMode) *shortTabSession {
 		appFeed = &page{title: "App 推荐"}
 		nearby = &page{title: "同城"}
 		picks = &page{title: "精选", grid: true}
-		home = &page{title: "引力场", grid: true}
+		home = &page{title: "精选", grid: true}
 		orbitPicks = &page{title: "精选", grid: true}
 		follow = &page{title: "关注", grid: true}
 		friends = &page{title: "朋友", grid: true}
@@ -377,7 +326,7 @@ func (a *app) browserEnsureTabSession(t *browserTab) {
 	switch t.mode {
 	case modeBili:
 		t.bili = a.browserNewBiliInstance()
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		t.short = a.browserNewShortSession(t.mode)
 	}
 }
@@ -412,7 +361,7 @@ func (a *app) browserOtherTabSharesImg(excludeID uint64, im *images) bool {
 		if t == nil || t == own {
 			continue
 		}
-		if (t.bili != nil && t.bili.img == im) {
+		if t.bili != nil && t.bili.img == im {
 			return true
 		}
 	}
@@ -420,13 +369,13 @@ func (a *app) browserOtherTabSharesImg(excludeID uint64, im *images) bool {
 }
 
 func (a *app) browserHasOtherShortTab(excludeID uint64) bool {
-	if a.split.on && (a.split.side == modeDouyin || a.split.side == modeTikTok) {
+	if a.split.on && (a.split.side == modeDouyin) {
 		return true
 	}
 	own := a.browserTabByID(excludeID)
 	for _, w := range a.allWindows() {
 		for _, t := range w.browser.tabs {
-			if t != nil && t != own && t.kind == browserTabMode && (t.mode == modeDouyin || t.mode == modeTikTok) {
+			if t != nil && t != own && t.kind == browserTabMode && (t.mode == modeDouyin) {
 				return true
 			}
 		}
@@ -479,12 +428,11 @@ func (a *app) browserDetachTabVisuals(t *browserTab) {
 	a.mainVideo.hide()
 	a.mainVideo.player = nil
 	a.web.layout = false
-	a.ttWeb.layout = false
 	if t == nil || t.kind != browserTabMode {
 		return
 	}
 	switch t.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		if s := t.short; s != nil && len(s.pages) > 0 && s.pages[len(s.pages)-1] != nil {
 			s.pages[len(s.pages)-1].paused = s.paused
 		}
@@ -508,7 +456,7 @@ func (a *app) browserSuspendTabMedia(t *browserTab, backgroundOnly bool) {
 		return
 	}
 	switch t.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		s := t.short
 		if s == nil {
 			return
@@ -596,81 +544,13 @@ func (a *app) browserSuspendTabMedia(t *browserTab, backgroundOnly bool) {
 	}
 }
 
-// --- Short-video platform handler swapping & tab mounting ---
-
-func (a *app) browserSwapShortPlatform(toTikTok bool) {
-	if toTikTok {
-		if a.dySnap == nil {
-			a.dySnap = &platformSnapshot{}
-		}
-		a.dySnap.me = a.me
-		a.dySnap.signedIn = a.signedIn
-		a.dySnap.mine = a.mine
-		a.dySnap.mineTab = a.mineTab
-
-		if tt := a.tt; tt != nil {
-			a.setLiked = tt.SetLiked
-			a.setSaved = func(v dy.Video, on bool) error { return tt.SetSaved(v.ID, v.AuthorID, on) }
-			a.setFollowed = tt.SetFollowed
-			a.likeComment = tt.SetCommentLiked
-			a.publishComment = tt.PublishComment
-			a.uploadCommentImage = nil
-			a.replies = tt.Replies
-			a.fetchLiveRoom = tt.LiveRoom
-			a.sendDanmaku = nil
-		}
-		if a.ttSnap != nil {
-			a.me = a.ttSnap.me
-			a.signedIn = a.ttSnap.signedIn
-			a.mine = a.ttSnap.mine
-			a.mineTab = a.ttSnap.mineTab
-		} else {
-			a.me = dy.User{}
-			a.signedIn = false
-			a.mine = nil
-			a.mineTab = ""
-		}
-		return
-	}
-
-	if a.ttSnap == nil {
-		a.ttSnap = &platformSnapshot{}
-	}
-	a.ttSnap.me = a.me
-	a.ttSnap.signedIn = a.signedIn
-	a.ttSnap.mine = a.mine
-	a.ttSnap.mineTab = a.mineTab
-
-	if a.c != nil {
-		a.setLiked = a.c.SetLiked
-		a.setSaved = douyinSave(a.c)
-		a.setFollowed = a.c.SetFollowed
-		a.likeComment = a.c.SetCommentLiked
-		a.publishComment = a.c.PublishComment
-		a.uploadCommentImage = a.c.UploadCommentImage
-		a.replies = a.c.Replies
-		a.fetchLiveRoom = nil
-		a.sendDanmaku = func(id string, at time.Duration, text string) error {
-			if a.me.UID == "" {
-				return errors.New("账号还没载入")
-			}
-			return a.c.SendDanmaku(id, a.me.UID, at, text)
-		}
-	}
-	if a.dySnap != nil {
-		a.me = a.dySnap.me
-		a.signedIn = a.dySnap.signedIn
-		a.mine = a.dySnap.mine
-		a.mineTab = a.dySnap.mineTab
-	}
-}
+// --- Tab mounting ---
 
 func (a *app) browserClearTransientUI() {
 	a.brandMenuOpen = false
 	a.closeAISubSession()
 	a.notes, a.dms = nil, nil
 	a.cancelSuggestions()
-	a.ttWeb.layout = false
 	a.shareOpen, a.moreOpen, a.qualityOpen, a.speedOpen, a.volumeOpen, a.dmSettingsOpen = false, false, false, false, false, false
 	a.orbit.hotOpen = false
 	a.group.open, a.cmShare = false, nil
@@ -684,9 +564,6 @@ func (a *app) browserClearTransientUI() {
 func (a *app) browserInstallTabPointers(t *browserTab) {
 	if t == nil || t.kind != browserTabMode {
 		return
-	}
-	if (a.mode == modeTikTok) != (t.mode == modeTikTok) {
-		a.browserSwapShortPlatform(t.mode == modeTikTok)
 	}
 	if !t.mode.valid() {
 		t.mode = modeHome
@@ -731,35 +608,12 @@ func (a *app) browserInstallTabPointers(t *browserTab) {
 			a.theater = s.theater
 			a.theaterPrev = s.theaterPrev
 		}
-	case modeTikTok:
-		if s := t.short; s != nil {
-			a.pages = s.pages
-			a.stacks = s.stacks
-			if a.stacks == nil {
-				a.stacks = map[*page][]*page{}
-			}
-			a.query = s.query
-			a.paused = s.paused
-			a.held = s.held
-			a.sheet = s.sheet
-			a.ttFeed = s.feed
-			a.ttFollow = s.follow
-			a.ttLive = s.live
-			if s.mine != nil {
-				a.mine = s.mine
-			}
-			a.mineTab = s.mineTab
-			a.mineFrom = s.mineFrom
-			a.liveChat = s.liveChat
-			a.theater = s.theater
-			a.theaterPrev = s.theaterPrev
-		}
 	}
 }
 
 func (a *app) browserModeSupportsPip(m appMode) bool {
 	switch m {
-	case modeDouyin, modeTikTok, modeBili:
+	case modeDouyin, modeBili:
 		return true
 	default:
 		return false
@@ -927,12 +781,6 @@ func (a *app) activateBrowserTab(id uint64) {
 	if next == nil {
 		return
 	}
-	if next.kind == browserTabMode && next.mode == modeTikTok && a.tt == nil {
-		if a.ensureTikTokClient() == nil {
-			return
-		}
-	}
-
 	now := a.clockNow()
 	cur := a.browserTabByID(a.browser.activeID)
 	if cur != nil {
@@ -1219,7 +1067,7 @@ func (a *app) browserTabTitle(t *browserTab) string {
 			}
 		}
 
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		var pages []*page
 		if active {
 			pages = a.pages
@@ -1267,7 +1115,7 @@ func (a *app) browserTabPlaying(t *browserTab) bool {
 	}
 	active := a.browser.activeID == t.id
 	switch t.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		var (
 			pages  []*page
 			paused bool
@@ -1414,7 +1262,7 @@ func (a *app) browserCloneTabContext(src, dst *browserTab) {
 			}
 		}
 
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		ss, ds := src.short, dst.short
 		if ss == nil || ds == nil {
 			return
@@ -1676,7 +1524,7 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 	savedBili := a.bili
 
 	// Snapshot foreground short-video fields when background tab uses short-video state.
-	swappedShort := t.mode == modeDouyin || t.mode == modeTikTok
+	swappedShort := t.mode == modeDouyin
 	savedPages := a.pages
 	savedStacks := a.stacks
 	savedPaused := a.paused
@@ -1692,9 +1540,6 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 	savedFriends := a.friends
 	savedLive := a.live
 	savedDrama := a.drama
-	savedTTFeed := a.ttFeed
-	savedTTFollow := a.ttFollow
-	savedTTLive := a.ttLive
 	savedMine := a.mine
 	savedMineTab := a.mineTab
 	savedMineFrom := a.mineFrom
@@ -1709,7 +1554,6 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 	savedMe := a.me
 	savedSignedIn := a.signedIn
 	savedDySnap := a.dySnap
-	savedTTSnap := a.ttSnap
 	savedSetLiked := a.setLiked
 	savedSetSaved := a.setSaved
 	savedSetFollowed := a.setFollowed
@@ -1729,15 +1573,12 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 	a.mainVideo = nativeSurface{}
 	a.browser.switching = true
 
-	// Install target tab pointers (without calling swapVideoState on live pages).
+	// Install target tab pointers.
 	a.mode = t.mode
 	switch t.mode {
 	case modeBili:
 		a.bili = t.bili
-	case modeDouyin, modeTikTok:
-		if (savedMode == modeTikTok) != (t.mode == modeTikTok) {
-			a.browserSwapShortPlatform(t.mode == modeTikTok)
-		}
+	case modeDouyin:
 		if s := t.short; s != nil {
 			a.pages = s.pages
 			a.stacks = s.stacks
@@ -1756,11 +1597,7 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 			}
 			a.mineTab = s.mineTab
 			a.mineFrom = s.mineFrom
-			if t.mode == modeTikTok {
-				a.ttFeed = s.feed
-				a.ttFollow = s.follow
-				a.ttLive = s.live
-			} else {
+			{
 				a.picks = s.picks
 				a.feed = s.feed
 				a.appFeed = s.appFeed
@@ -1809,9 +1646,6 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 			a.friends = savedFriends
 			a.live = savedLive
 			a.drama = savedDrama
-			a.ttFeed = savedTTFeed
-			a.ttFollow = savedTTFollow
-			a.ttLive = savedTTLive
 			a.mine = savedMine
 			a.mineTab = savedMineTab
 			a.mineFrom = savedMineFrom
@@ -1826,7 +1660,6 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 			a.me = savedMe
 			a.signedIn = savedSignedIn
 			a.dySnap = savedDySnap
-			a.ttSnap = savedTTSnap
 			a.setLiked = savedSetLiked
 			a.setSaved = savedSetSaved
 			a.setFollowed = savedSetFollowed
@@ -1864,9 +1697,6 @@ func (a *app) browserHandleModeSwitch(next appMode, returning bool) bool {
 		if !returning {
 			a.applyModeStage(modeMemory{})
 		}
-		return true
-	}
-	if next == modeTikTok && a.tt == nil && a.ensureTikTokClient() == nil {
 		return true
 	}
 	if cur.kind == browserTabMode && a.browserTabHasSession(cur) {

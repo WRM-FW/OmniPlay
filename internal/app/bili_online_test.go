@@ -2,9 +2,9 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"testing"
 	"time"
-	"douyin/internal/bili"
 )
 
 // #784: the play page shows 「N 人正在看」 under the title and in 详情. A part

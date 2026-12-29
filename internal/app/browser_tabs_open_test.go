@@ -65,12 +65,6 @@ func TestBrowserTabsOmniboxRoutingForegroundAndBackground(t *testing.T) {
 			wantTitle: "7300000000000000000",
 		},
 		{
-			name:      "tiktok-video-url",
-			input:     "https://www.tiktok.com/@creator/video/7300000000000000000",
-			wantMode:  modeTikTok,
-			wantTitle: "7300000000000000000",
-		},
-		{
 			name:      "prefix-bili",
 			input:     "b: golang",
 			wantMode:  modeBili,
@@ -86,12 +80,6 @@ func TestBrowserTabsOmniboxRoutingForegroundAndBackground(t *testing.T) {
 			input:     "dy: 猫猫",
 			wantMode:  modeDouyin,
 			wantTitle: "猫猫",
-		},
-		{
-			name:      "prefix-tt",
-			input:     "tt: dance",
-			wantMode:  modeTikTok,
-			wantTitle: "dance",
 		},
 	}
 
@@ -211,12 +199,12 @@ func TestBrowserTabsBackgroundCardOpeners(t *testing.T) {
 		t.Fatalf("douyin tab state mismatch: %+v", dyTab)
 	}
 
-	ttTab := a.browserOpenDouyinVideoTab(modeTikTok, dy.Video{ID: "7302", Desc: "TikTok测试视频", Author: "作者乙"}, true)
+	ttTab := a.browserOpenDouyinVideoTab(modeDouyin, dy.Video{ID: "7302", Desc: "抖音测试视频二", Author: "作者乙"}, true)
 	if ttTab == nil || a.browser.activeID != fg.id || a.browser.tabs[1] != ttTab {
-		t.Fatalf("tiktok background tab not inserted right after active tab")
+		t.Fatalf("second douyin background tab not inserted right after active tab")
 	}
-	if ttTab.mode != modeTikTok || ttTab.customTitle != "TikTok测试视频" {
-		t.Fatalf("tiktok tab mismatch: mode=%v title=%q", ttTab.mode, ttTab.customTitle)
+	if ttTab.mode != modeDouyin || ttTab.customTitle != "抖音测试视频二" {
+		t.Fatalf("second douyin tab mismatch: mode=%v title=%q", ttTab.mode, ttTab.customTitle)
 	}
 
 	if len(a.browser.tabs) != 5 {
@@ -372,8 +360,8 @@ func TestBrowserTabsOmniboxMatchOpenTabsAndSuggestions(t *testing.T) {
 		tab := a.openModeBrowserTab(modeBili, true)
 		tab.customTitle = fmt.Sprintf("Golang 教程 %d", i)
 	}
-	ttTab := a.openModeBrowserTab(modeTikTok, true)
-	ttTab.customTitle = "LoFi Hip Hop Radio"
+	dyTab := a.openModeBrowserTab(modeDouyin, true)
+	dyTab.customTitle = "LoFi Hip Hop Radio"
 
 	// Seed hub recent history (>4 matches by Title and Author) and searches (>4 matches).
 	for i := 1; i <= 5; i++ {
@@ -386,8 +374,8 @@ func TestBrowserTabsOmniboxMatchOpenTabsAndSuggestions(t *testing.T) {
 		})
 	}
 	a.hub.Record(hub.Item{
-		Source:    hub.TikTok,
-		ID:        "tt-author-match",
+		Source:    hub.Douyin,
+		ID:        "dy-author-match",
 		Title:     "Concurrency Patterns",
 		Author:    "GolangWeekly",
 		WatchedAt: time.Now().Add(time.Minute),
@@ -395,7 +383,7 @@ func TestBrowserTabsOmniboxMatchOpenTabsAndSuggestions(t *testing.T) {
 	for i := 1; i <= 5; i++ {
 		a.hub.RecordSearch(fmt.Sprintf("golang tip %d", i), hub.Bili)
 	}
-	a.hub.RecordSearch("rust async", hub.TikTok)
+	a.hub.RecordSearch("rust async", hub.Douyin)
 
 	// Open a New Tab and make sure it is never included in matched open tabs.
 	nt := a.openNewBrowserTab()
@@ -413,13 +401,22 @@ func TestBrowserTabsOmniboxMatchOpenTabsAndSuggestions(t *testing.T) {
 			}
 		}
 	}
-	// Match by mode name / mode title.
-	if got := a.browserOmniboxMatchOpenTabs("tiktok", 4); len(got) != 1 || got[0].id != ttTab.id {
-		t.Fatalf("match by mode name tiktok = %+v, want ttTab %d", got, ttTab.id)
+	// Match by mode name / mode title. The app's initial tab is a Douyin
+	// tab too, so both Douyin tabs match and no Bilibili tab does.
+	got := a.browserOmniboxMatchOpenTabs("douyin", 4)
+	foundDy := false
+	for _, mt := range got {
+		if mt.mode != modeDouyin {
+			t.Fatalf("match by mode name douyin included a %v tab: %+v", mt.mode, got)
+		}
+		foundDy = foundDy || mt.id == dyTab.id
+	}
+	if len(got) != 2 || !foundDy {
+		t.Fatalf("match by mode name douyin = %+v, want the initial tab and dyTab %d", got, dyTab.id)
 	}
 
 	// Pure prefix with empty rest must return no suggestions.
-	for _, purePrefix := range []string{"", "   ", "b:", "b:   ", "yt:", "dy: ", "fq：", "tt:"} {
+	for _, purePrefix := range []string{"", "   ", "b:", "b:   ", "yt:", "dy: ", "fq："} {
 		tabs, hist, searches := a.browserOmniboxSuggestions(purePrefix)
 		if len(tabs) != 0 || len(hist) != 0 || len(searches) != 0 {
 			t.Fatalf("pure prefix %q returned suggestions (%d,%d,%d), want (0,0,0)", purePrefix, len(tabs), len(hist), len(searches))
@@ -435,7 +432,7 @@ func TestBrowserTabsOmniboxMatchOpenTabsAndSuggestions(t *testing.T) {
 		if len(hist) != 4 {
 			t.Fatalf("query %q history = %d, want 4", q, len(hist))
 		}
-		if hist[0].ID != "tt-author-match" {
+		if hist[0].ID != "dy-author-match" {
 			t.Fatalf("query %q expected newest author-matched item first, got %+v", q, hist[0])
 		}
 		if len(searches) != 4 {
@@ -628,11 +625,9 @@ func TestBrowserTabsMatchClipboardURL(t *testing.T) {
 			wantOK:   true,
 		},
 		{
-			name:     "tiktok",
-			raw:      "https://www.tiktok.com/@creator/video/7300000000000000000",
-			wantCand: "https://www.tiktok.com/@creator/video/7300000000000000000",
-			wantPlat: "TikTok",
-			wantOK:   true,
+			name:   "reject-tiktok",
+			raw:    "https://www.tiktok.com/@creator/video/7300000000000000000",
+			wantOK: false,
 		},
 		{
 			name:   "reject-fanqie",
@@ -696,7 +691,7 @@ func TestBrowserTabsNewTabClipboardBannerRenderClickAndDismiss(t *testing.T) {
 		return func() { changed = nil }
 	}
 
-	clipText := "https://www.tiktok.com/@creator/video/7300000000000000000"
+	clipText := "https://www.douyin.com/video/7300000000000000000"
 	readCount := 0
 	browserReadClipboard = func() string {
 		readCount++
@@ -724,8 +719,8 @@ func TestBrowserTabsNewTabClipboardBannerRenderClickAndDismiss(t *testing.T) {
 	if readCount != 1 {
 		t.Fatalf("expected clipboard to be read once across back-to-back frames, got %d", readCount)
 	}
-	if !tt.HasText("从剪贴板打开链接") || !tt.HasText("TikTok") {
-		t.Fatal("expected clipboard banner with 从剪贴板打开链接 and TikTok platform badge")
+	if !tt.HasText("从剪贴板打开链接") || !tt.HasText("抖音") {
+		t.Fatal("expected clipboard banner with 从剪贴板打开链接 and Douyin platform badge")
 	}
 
 	// Middle-click on banner opens the link in a background tab without leaving New Tab.
@@ -745,7 +740,7 @@ func TestBrowserTabsNewTabClipboardBannerRenderClickAndDismiss(t *testing.T) {
 		t.Fatalf("expected 3 tabs after middle-clicking clipboard banner, got %d", len(a.browser.tabs))
 	}
 	bgTT := a.browser.tabs[a.browserActiveIndex()+1]
-	if bgTT.mode != modeTikTok || bgTT.customTitle != "7300000000000000000" {
+	if bgTT.mode != modeDouyin || bgTT.customTitle != "7300000000000000000" {
 		t.Fatalf("unexpected background clipboard tab: mode=%v title=%q", bgTT.mode, bgTT.customTitle)
 	}
 
@@ -794,7 +789,7 @@ func TestBrowserTabsBackgroundOpenersPreserveActiveStateAndSetLastActiveAt(t *te
 	opened := []*browserTab{
 		a.browserOpenBiliVideoTab(bili.Video{BVID: "BV1ab411c7mD", Title: "B站后台"}, true),
 		a.browserOpenDouyinVideoTab(modeDouyin, dy.Video{ID: "7309", Desc: "抖音后台"}, true),
-		a.browserOpenDouyinVideoTab(modeTikTok, dy.Video{ID: "7310", Desc: "TikTok后台"}, true),
+		a.browserOpenDouyinVideoTab(modeDouyin, dy.Video{ID: "7310", Desc: "抖音后台二"}, true),
 		a.browserOpenSearchTab(modeBili, "后台搜索", true),
 	}
 	if !a.browserOpenOmnibox("https://www.douyin.com/video/7300000000000000000", true) {

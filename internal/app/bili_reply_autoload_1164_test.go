@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 // An opened 楼中楼 pages by 加载更多回复 alone unless 楼中楼回复自动加载 is
@@ -65,10 +65,14 @@ func TestBiliReplyAutoLoadSettingPersists1164(t *testing.T) {
 	if a.settingsSave.replyAutoLoad {
 		t.Fatal("楼中楼回复自动加载 is on by default")
 	}
+	// The switch left 设置 in the simplification; a value saved before
+	// still loads and is kept.
 	a.openSettings(settingsWatch)
 	tt.Frame()
-	clickScrolled(t, tt, "楼中楼回复自动加载开关")
-	tt.Frame()
+	if tt.HasText("楼中楼回复自动加载开关") {
+		t.Fatal("the removed switch is still offered")
+	}
+	a.settingsSave.replyAutoLoad = true
 	flushTestSettings(t, a)
 	next, _, _ := newBiliTestApp(t, &stubBiliService{})
 	next.loadSettings(a.settingsFile)

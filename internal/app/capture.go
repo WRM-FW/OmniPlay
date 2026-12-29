@@ -3,14 +3,14 @@ package app
 import (
 	"bytes"
 	"errors"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	scaledraw "golang.org/x/image/draw"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/png"
 	"math"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	scaledraw "golang.org/x/image/draw"
 )
 
 // capture combines the real UI scene with an on-demand video frame. The window

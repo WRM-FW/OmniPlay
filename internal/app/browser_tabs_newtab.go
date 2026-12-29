@@ -36,7 +36,6 @@ var browserOmniboxChips = []browserOmniboxChip{
 	{key: "all", label: "全部", prefix: ""},
 	{key: "bili", label: "B站 b:", prefix: "b: "},
 	{key: "dy", label: "抖音 dy:", prefix: "dy: "},
-	{key: "tt", label: "TikTok tt:", prefix: "tt: "},
 }
 
 func browserStripOmniboxPrefix(raw string) (matchedPrefix, rest string) {

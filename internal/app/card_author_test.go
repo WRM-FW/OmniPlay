@@ -1,8 +1,8 @@
 package app
 
 import (
-	"testing"
 	"douyin/internal/dy"
+	"testing"
 )
 
 func TestCardAuthorOpensAuthorNotVideo(t *testing.T) {

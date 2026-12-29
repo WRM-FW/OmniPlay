@@ -311,10 +311,7 @@ func (a *app) biliWantImmTopBar(c *ui.Context, root ui.Element, b *biliApp) bool
 }
 
 var biliDockCatalog = newDockCatalog([]dockSpec{
-	{id: "hist", icon: iconHistory, label: "历史"},
-	{id: "local-fav", icon: iconStar, label: "本地收藏"},
-	{id: "watchlater", icon: iconLater, label: "稍后再看"},
-	{id: "downloads", icon: iconDownload, label: "下载列表"},
+	dockSpecHist, dockSpecLocalFav, dockSpecWatchLater, dockSpecDownloads,
 	{id: "home", icon: iconCompass, label: "首页", isPage: true, root: int(biliRootHome)},
 	{id: "dynamic", icon: iconFollow, label: "动态", isPage: true, root: int(biliRootDynamic)},
 	{id: "popular", icon: iconSpark, label: "热门", isPage: true, root: int(biliRootPopular)},

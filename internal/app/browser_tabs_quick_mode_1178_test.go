@@ -29,7 +29,7 @@ func TestBrowserTabsQuickModeShortcutAndOpenPosition1178(t *testing.T) {
 
 	a.activateBrowserTab(first.id)
 	a.setBrowserTabOpenPosition(browserTabsEnd)
-	last := a.openModeBrowserTab(modeTikTok, false)
+	last := a.openModeBrowserTab(modeDouyin, false)
 	if a.browser.tabs[len(a.browser.tabs)-1] != last {
 		t.Fatalf("end placement did not append: last=%p want=%p tabs=%+v", a.browser.tabs[len(a.browser.tabs)-1], last, a.browser.tabs)
 	}
@@ -37,7 +37,7 @@ func TestBrowserTabsQuickModeShortcutAndOpenPosition1178(t *testing.T) {
 	a.setBrowserTabOpenPosition(browserTabsAfterActive)
 	a.activateBrowserTab(first.id)
 	first.pinned = true
-	pinnedNeighbor := a.openModeBrowserTab(modeTikTok, false)
+	pinnedNeighbor := a.openModeBrowserTab(modeDouyin, false)
 	if len(a.browser.tabs) < 2 || a.browser.tabs[1] != pinnedNeighbor || a.browser.tabs[0] != first {
 		t.Fatalf("pinned boundary placement = %+v", a.browser.tabs)
 	}

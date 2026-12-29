@@ -98,8 +98,6 @@ func TestParseCLI(t *testing.T) {
 			{"dy", modeDouyin},
 			{"douyin", modeDouyin},
 			{"抖音", modeDouyin},
-			{"tt", modeTikTok},
-			{"tiktok", modeTikTok},
 		}
 		for _, tc := range modeCases {
 			cmd, err := ParseCLI([]string{tc.arg, "测试"})
@@ -116,9 +114,9 @@ func TestParseCLI(t *testing.T) {
 		if err != nil || cmd.Kind != cliKindHubSearch || cmd.Query != "三体" {
 			t.Fatalf("hub -> (%+v, %v)", cmd, err)
 		}
-		cmd, err = ParseCLI([]string{"tt", "--", "-dQw4w9WgXc"})
-		if err != nil || cmd.Mode != modeTikTok || cmd.Query != "-dQw4w9WgXc" {
-			t.Fatalf("tt -- -> (%+v, %v)", cmd, err)
+		cmd, err = ParseCLI([]string{"dy", "--", "-dQw4w9WgXc"})
+		if err != nil || cmd.Mode != modeDouyin || cmd.Query != "-dQw4w9WgXc" {
+			t.Fatalf("dy -- -> (%+v, %v)", cmd, err)
 		}
 
 		ctrlCases := []struct {
@@ -147,12 +145,12 @@ func TestParseCLI(t *testing.T) {
 		}{
 			{[]string{"--new-window"}, modeNone, ""},
 			{[]string{"--secondary"}, modeNone, ""},
-			{[]string{"--new-window", "tt"}, modeTikTok, ""},
+			{[]string{"--new-window", "dy"}, modeDouyin, ""},
 			{[]string{"--secondary", "bili", "BV1xx411c7mD"}, modeBili, "BV1xx411c7mD"},
-			{[]string{"--new-window=tt"}, modeTikTok, ""},
+			{[]string{"--new-window=dy"}, modeDouyin, ""},
 			{[]string{"--secondary=bili", "凡人修仙传"}, modeBili, "凡人修仙传"},
 			{[]string{"--new-window", "--mode", "dy"}, modeDouyin, ""},
-			{[]string{"tt", "--new-window"}, modeTikTok, ""},
+			{[]string{"dy", "--new-window"}, modeDouyin, ""},
 			{[]string{"bili", "--secondary", "凡人修仙传"}, modeBili, "凡人修仙传"},
 		} {
 			cmd, err := ParseCLI(tc.args)
@@ -267,9 +265,9 @@ func TestCLIOtherModesAndHubSearch(t *testing.T) {
 		t.Fatalf("bili BV launch did not open player: mode=%v top=%v", a.mode, a.bili)
 	}
 
-	a.applyLaunchCLI([]string{"tt", "猫猫"})
-	if a.mode != modeTikTok || a.query != "猫猫" {
-		t.Fatalf("tt launch did not search TikTok: mode=%v query=%q", a.mode, a.query)
+	a.applyLaunchCLI([]string{"dy", "猫猫"})
+	if a.mode != modeDouyin || a.query != "猫猫" {
+		t.Fatalf("dy launch did not search Douyin: mode=%v query=%q", a.mode, a.query)
 	}
 
 	a.applyLaunchCLI([]string{"search", "凡人修仙传"})

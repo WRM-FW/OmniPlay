@@ -19,16 +19,14 @@ import (
 
 // browser_tabs_open.go owns browser-style background/foreground link opening
 // (middle-click, Cmd/Ctrl+click, context menu "在后台新标签页打开") and Omnibox
-// URL routing across the aggregate home, Bilibili, YouTube, Douyin, and TikTok.
+// URL routing across the aggregate home, Bilibili, and Douyin.
 
 var (
 	browserURLRe                = regexp.MustCompile(`https?://[^\s<>"{}|\\^` + "`" + `\x00-\x1f]+`)
 	browserBiliAVRe             = regexp.MustCompile(`(?i)(?:^|[\s/])av(\d+)(?:$|[/?#\s])`)
 	browserDouyinLiveRe         = regexp.MustCompile(`(?i)live\.douyin\.com/([A-Za-z0-9_.\-]+)`)
-	browserTikTokVideoRe        = regexp.MustCompile(`(?i)/video/(\d{6,})`)
-	browserTikTokUserRe         = regexp.MustCompile(`(?i)/@([A-Za-z0-9_.\-]+)`)
-	browserBareURLHostRe        = regexp.MustCompile(`(?i)^(?:www\.|m\.|mobile\.|v\.|vm\.|vt\.|live\.|space\.)?(?:bilibili\.com|b23\.tv|douyin\.com|iesdouyin\.com|tiktok\.com)/`)
-	browserOmniboxEmptyPrefixRe = regexp.MustCompile(`(?i)^(?:home|omni|b|bili|bilibili|dy|douyin|tt|tiktok)\s*[:：]\s*$`)
+	browserBareURLHostRe        = regexp.MustCompile(`(?i)^(?:www\.|m\.|mobile\.|v\.|vm\.|vt\.|live\.|space\.)?(?:bilibili\.com|b23\.tv|douyin\.com|iesdouyin\.com)/`)
+	browserOmniboxEmptyPrefixRe = regexp.MustCompile(`(?i)^(?:home|omni|b|bili|bilibili|dy|douyin)\s*[:：]\s*$`)
 )
 
 // browserCardInput attaches the middle-click new-tab gesture to el when Browser
@@ -242,9 +240,7 @@ func (a *app) browserOpenBiliSpaceTabWithAvatar(mid int64, name, avatar string, 
 }
 
 func (a *app) browserOpenDouyinVideoTab(mode appMode, v dy.Video, background bool) *browserTab {
-	if mode != modeTikTok {
-		mode = modeDouyin
-	}
+	mode = modeDouyin
 	title := browserSingleLineTitle(cmp.Or(v.Desc, v.Author, "视频"))
 	prevTab := a.browserActiveTab()
 	var prevPages []*page
@@ -278,9 +274,7 @@ func (a *app) browserOpenDouyinAuthorTab(mode appMode, name, id, handle string, 
 	if strings.TrimSpace(id) == "" {
 		return nil
 	}
-	if mode != modeTikTok {
-		mode = modeDouyin
-	}
+	mode = modeDouyin
 	title := browserSingleLineTitle(cmp.Or(name, handle, id))
 	if title != "" && !strings.HasPrefix(title, "@") {
 		title = "@" + title
@@ -306,14 +300,7 @@ func (a *app) browserOpenDouyinAuthorTab(mode appMode, name, id, handle string, 
 			return
 		}
 		q := &page{title: title, authorID: id, grid: true, covers: portraitCovers}
-		if mode == modeTikTok && a.tt != nil {
-			q.next = a.tt.Posts(id)
-			go func() {
-				if u, err := a.tt.ProfileWithHandle(id, handle); err == nil {
-					a.post(func() { q.user = &u })
-				}
-			}()
-		} else if mode == modeDouyin && a.c != nil {
+		if a.c != nil {
 			q.next = a.c.Posts(id)
 			go func() {
 				if u, err := a.c.Profile(id); err == nil {
@@ -353,8 +340,6 @@ func (a *app) browserHubItemMode(it hub.Item) appMode {
 		return modeBili
 	case hub.Douyin:
 		return modeDouyin
-	case hub.TikTok:
-		return modeTikTok
 	}
 	return modeHome
 }
@@ -370,7 +355,7 @@ func (a *app) browserOpenHubItemTab(it hub.Item, background bool) *browserTab {
 	title := browserSingleLineTitle(cmp.Or(it.Title, it.ID))
 	prevTab := a.browserActiveTab()
 	var prevPages []*page
-	if background && prevTab != nil && prevTab.kind == browserTabMode && prevTab.mode == mode && (mode == modeDouyin || mode == modeTikTok) {
+	if background && prevTab != nil && prevTab.kind == browserTabMode && prevTab.mode == mode && mode == modeDouyin {
 		prevPages = a.pages
 	}
 	t := a.openModeBrowserTab(mode, background)
@@ -380,7 +365,7 @@ func (a *app) browserOpenHubItemTab(it hub.Item, background bool) *browserTab {
 	}
 	a.browserRunBackgroundSafe(t, background, func() {
 		switch mode {
-		case modeDouyin, modeTikTok:
+		case modeDouyin:
 			if mode == modeDouyin && it.Live {
 				if !background {
 					a.hubOpenDouyinLive(it)
@@ -388,11 +373,7 @@ func (a *app) browserOpenHubItemTab(it hub.Item, background bool) *browserTab {
 				return
 			}
 			var fetch func(string) (dy.Video, error)
-			if mode == modeTikTok {
-				if tt := a.ensureTikTokClient(); tt != nil {
-					fetch = tt.Video
-				}
-			} else if a.c != nil {
+			if a.c != nil {
 				fetch = a.c.Video
 			}
 			v := dy.Video{ID: it.ID, Desc: it.Title, Author: it.Author, Cover: it.Cover, Duration: it.Duration}
@@ -527,8 +508,6 @@ func browserMatchClipboardURL(raw string) (candidate string, platformLabel strin
 			return cand, "哔哩哔哩", true
 		case hostMatchesDomain(host, "douyin.com") || hostMatchesDomain(host, "iesdouyin.com"):
 			return cand, "抖音", true
-		case hostMatchesDomain(host, "tiktok.com"):
-			return cand, "TikTok", true
 		default:
 			return "", "", false
 		}
@@ -591,13 +570,13 @@ func (a *app) browserRunSearchInTab(t *browserTab, mode appMode, q string, backg
 	prevTab := a.browserActiveTab()
 	prevQuery := a.query
 	var prevPages []*page
-	if background && prevTab != nil && prevTab.kind == browserTabMode && prevTab.mode == mode && (mode == modeDouyin || mode == modeTikTok) {
+	if background && prevTab != nil && prevTab.kind == browserTabMode && prevTab.mode == mode && mode == modeDouyin {
 		prevPages = a.pages
 	}
 	a.browserRunBackgroundSafe(t, background, func() {
 		a.browserRunModeSearch(mode, q, background)
 	})
-	if background && prevTab != nil && prevTab.kind == browserTabMode && prevTab.mode == mode && (mode == modeDouyin || mode == modeTikTok) {
+	if background && prevTab != nil && prevTab.kind == browserTabMode && prevTab.mode == mode && mode == modeDouyin {
 		a.query = prevQuery
 		if prevPages != nil && len(a.pages) > 0 && (len(prevPages) == 0 || a.pages[0] != prevPages[0]) {
 			a.pages = prevPages
@@ -613,7 +592,7 @@ func (a *app) browserRunModeSearch(mode appMode, q string, background bool) {
 	switch mode {
 	case modeHome:
 		if !background {
-			a.openHubSearch(q) // the aggregate search across the four platforms
+			a.openHubSearch(q) // the aggregate search across the platforms
 		}
 	case modeDouyin:
 		a.query = q
@@ -636,24 +615,6 @@ func (a *app) browserRunModeSearch(mode appMode, q string, background bool) {
 			p := a.searchPage(q)
 			a.pages = []*page{p}
 			a.loadSearchHeader(p)
-		}
-	case modeTikTok:
-		a.query = q
-		if a.hub != nil && background {
-			a.hub.RecordSearch(q, hub.TikTok)
-		}
-		if a.tt == nil {
-			return
-		}
-		if background {
-			a.pages = []*page{{title: "搜索：" + q, query: q, next: a.tt.Search(q), grid: true}}
-			a.paused = true
-			return
-		}
-		if len(a.pages) > 0 {
-			a.search(q)
-		} else {
-			a.pages = []*page{{title: "搜索：" + q, query: q, next: a.tt.Search(q), grid: true}}
 		}
 	case modeBili:
 		a.biliSearch(q)
@@ -697,8 +658,6 @@ func parseBrowserOmniboxPrefix(raw string) (appMode, string, bool) {
 		return modeBili, rest, true
 	case "dy", "douyin":
 		return modeDouyin, rest, true
-	case "tt", "tiktok":
-		return modeTikTok, rest, true
 	default:
 		return modeNone, "", false
 	}
@@ -774,7 +733,7 @@ func (a *app) browserOpenOmnibox(raw string, background bool) bool {
 		return false
 	}
 
-	// 1. Platform search prefixes (home:, b:, dy:, tt:).
+	// 1. Platform search prefixes (home:, b:, dy:).
 	if mode, rest, ok := parseBrowserOmniboxPrefix(q); ok {
 		t := a.browserTargetTab(mode, rest, background)
 		a.browserRunSearchInTab(t, mode, rest, background)
@@ -920,42 +879,8 @@ func (a *app) browserOpenOmnibox(raw string, background bool) bool {
 				a.browserOpenDouyinURLInTab(t, candidate, background)
 				return true
 
-			// TikTok: tiktok.com, vm.tiktok.com, vt.tiktok.com.
-			case hostMatchesDomain(host, "tiktok.com"):
-				title := "TikTok"
-				if m := browserTikTokVideoRe.FindStringSubmatch(u.Path); len(m) == 2 {
-					vid := m[1]
-					t := a.browserTargetTab(modeTikTok, vid, background)
-					a.browserRunBackgroundSafe(t, background, func() {
-						if !background {
-							if a.tt != nil {
-								a.openVideoByID(vid, a.tt.Video)
-							}
-							return
-						}
-						var fetch func(string) (dy.Video, error)
-						if a.tt != nil {
-							fetch = a.tt.Video
-						}
-						s := &slot{v: dy.Video{ID: vid}, resolve: fetch}
-						a.pages = []*page{{title: vid, done: true, list: []*slot{s}}}
-						a.paused = true
-						a.sheet = nil
-					})
-					return true
-				}
-				if m := browserTikTokUserRe.FindStringSubmatch(u.Path); len(m) == 2 {
-					title = "@" + m[1]
-					t := a.browserTargetTab(modeTikTok, title, background)
-					a.browserRunSearchInTab(t, modeTikTok, m[1], background)
-					return true
-				}
-				t := a.browserTargetTab(modeTikTok, title, background)
-				a.browserRunSearchInTab(t, modeTikTok, candidate, background)
-				return true
-
 			default:
-				// Not one of the four platforms: the system browser's.
+				// Not one of the platforms: the system browser's.
 				a.openInBrowser(candidate)
 				return true
 			}

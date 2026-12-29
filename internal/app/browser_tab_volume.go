@@ -40,7 +40,7 @@ func (a *app) tabVolume(t *browserTab) float64 {
 func (a *app) soundTab(m appMode) *browserTab {
 	var s any
 	switch m {
-	case modeDouyin, modeTikTok: // only the tab shown has theirs in place
+	case modeDouyin: // only the tab shown has theirs in place
 	case modeBili:
 		s = a.bili
 	}

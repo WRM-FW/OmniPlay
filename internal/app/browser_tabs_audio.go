@@ -67,7 +67,7 @@ func (a *app) browserApplyTabVolume(t *browserTab) {
 	}
 
 	switch t.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		norm := loudnessNormNow.Load()
 		applySlot := func(sl *slot) {
 			if sl == nil {
@@ -199,7 +199,7 @@ func (a *app) browserTickBackgroundTabs(now time.Time) {
 			continue
 		}
 		switch t.mode {
-		case modeDouyin, modeTikTok:
+		case modeDouyin:
 			if t.short != nil && len(t.short.pages) > 0 {
 				if p := t.short.pages[len(t.short.pages)-1]; p != nil && p.idx >= 0 && p.idx < len(p.list) {
 					if sl := p.list[p.idx]; sl != nil {
@@ -357,7 +357,7 @@ func (a *app) browserShutdownBackgroundTabs() {
 		}
 		seen[t] = true
 		a.browserCheckpointBackgroundTab(t)
-		if (t.mode == modeDouyin || t.mode == modeTikTok) && t.short != nil && t.short.liveChat != nil && t.short.liveChat != a.liveChat {
+		if t.mode == modeDouyin && t.short != nil && t.short.liveChat != nil && t.short.liveChat != a.liveChat {
 			chat := t.short.liveChat
 			t.short.liveChat = nil
 			if chat.cancel != nil {
@@ -434,7 +434,7 @@ func (a *app) browserTabPreview(t *browserTab) browserTabPreviewInfo {
 	hasPausedPlayer := false
 
 	switch t.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		var (
 			pages  []*page
 			paused bool
@@ -671,7 +671,7 @@ func (a *app) browserTabCanGoBack(t *browserTab) bool {
 	}
 	active := a.browser.activeID == t.id
 	switch t.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		var pages []*page
 		if active {
 			pages = a.pages
@@ -713,7 +713,7 @@ func (a *app) browserTabGoBack() bool {
 		return false
 	}
 	switch cur.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		if p := a.cur(); p != nil && p.grid && p.playing {
 			browserPushForward(cur, browserTabForwardEntry{
 				shortGridPlay:   true,
@@ -759,7 +759,7 @@ func (a *app) browserTabGoForward() bool {
 	cur.forward = cur.forward[:len(cur.forward)-1]
 
 	switch cur.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		if entry.shortGridPlay {
 			p := a.cur()
 			if p == nil || !p.grid || p.playing || (entry.shortGridPage != nil && p != entry.shortGridPage) {
@@ -819,7 +819,7 @@ func (a *app) browserReloadActiveTab() bool {
 	switch cur.mode {
 	case modeHome:
 		a.homeEnsureLoaded()
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		a.refreshKey()
 	case modeBili:
 		a.biliRefreshKey()

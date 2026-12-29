@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"slices"
 	"testing"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 // #1532: 倒序显示 turns 稍后再看 over, and what is played from it follows the

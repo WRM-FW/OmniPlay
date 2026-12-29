@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
-	"time"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/bili"
 	"douyin/internal/media"
+	"github.com/egoist/mygo/ui"
+	"time"
 )
 
 type biliPreview struct {

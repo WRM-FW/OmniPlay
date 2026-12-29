@@ -2,16 +2,16 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/netproxy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"maps"
 	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
-	"douyin/internal/netproxy"
 )
 
 // 空降助手 (#278): the segments a SponsorBlock-compatible server marks on B 站

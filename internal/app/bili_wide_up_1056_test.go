@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/draw"
 	"testing"
 	"time"
-	"douyin/internal/bili"
-	"github.com/egoist/mygo/ui"
 )
 
 // The author line under a card of 排行榜, 观看历史 or 稍后再看 opens the

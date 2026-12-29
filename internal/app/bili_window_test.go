@@ -2,15 +2,15 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 func newBiliWinTester(bw *biliWindow, width, height int) *ui.Tester {

@@ -1,9 +1,9 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 const (
@@ -129,7 +129,7 @@ const (
 )
 
 // shortTabSession holds isolated per-tab browsing and playback state for
-// Douyin and TikTok while sharing the underlying platform client, account, and
+// Douyin while sharing the underlying platform client, account, and
 // cover cache on app.
 type shortTabSession struct {
 	mode        appMode
@@ -181,8 +181,8 @@ type browserTab struct {
 	focusOmni    bool
 	stage        modeMemory
 
-	short  *shortTabSession
-	bili   *biliApp
+	short *shortTabSession
+	bili  *biliApp
 }
 
 // browserWorkspace owns the desktop multi-tab browser mode state. When on is
@@ -280,7 +280,7 @@ type browserWorkspace struct {
 
 	// Shared canonical mode instances whose backend Service, Store, and cover
 	// cache are reused across sibling tabs of the same platform.
-	sharedBili    *biliApp
+	sharedBili *biliApp
 }
 
 func (a *app) browserLayout() browserTabLayout {

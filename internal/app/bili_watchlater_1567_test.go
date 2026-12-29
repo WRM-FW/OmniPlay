@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
 	"time"
-	"douyin/internal/bili"
 )
 
 // #1567: with 播完移出 on, a video played through from 稍后再看 leaves it, a

@@ -2,9 +2,9 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"testing"
 	"time"
-	"douyin/internal/bili"
 )
 
 // 分享 under a B 站 video copies its link at once (#359; the part's, past

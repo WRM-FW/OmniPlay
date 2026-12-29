@@ -2,15 +2,15 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/hub"
+	"douyin/internal/media"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"strings"
 	"sync"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
-	"douyin/internal/hub"
-	"douyin/internal/media"
 )
 
 func pgcTestSeason() bili.PGCSeason {

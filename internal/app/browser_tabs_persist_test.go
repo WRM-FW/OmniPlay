@@ -148,8 +148,8 @@ func TestBrowserTabsPersistRestoreAcrossRestart(t *testing.T) {
 		results: newBiliVideoList(),
 	})
 
-	t2 := first.openModeBrowserTab(modeTikTok, false)
-	t2.customTitle = "TikTok Video"
+	t2 := first.openModeBrowserTab(modeDouyin, false)
+	t2.customTitle = "抖音视频二"
 	first.pages = append(first.pages, &page{title: "搜索：synthwave", grid: true, query: "synthwave"})
 
 	// Activate tab 1 (Bili) as the active tab before closing.
@@ -199,7 +199,7 @@ func TestBrowserTabsPersistRestoreAcrossRestart(t *testing.T) {
 	if second.bili == nil || second.bili.top() == nil || second.bili.top().query != "golang" {
 		t.Fatalf("expected active restored Bili tab to restore search query 'golang', got bili=%v", second.bili)
 	}
-	if r2.mode != modeTikTok || !r2.sleeping || r2.short != nil {
+	if r2.mode != modeDouyin || !r2.sleeping || r2.short != nil {
 		t.Fatalf("restored background tab 2 mismatch: mode=%v sleeping=%v hasShort=%v", r2.mode, r2.sleeping, r2.short != nil)
 	}
 
@@ -253,7 +253,7 @@ func TestBrowserTabsPersistExtractAllModesAndCap(t *testing.T) {
 		stack: []*biliPage{{kind: biliPageSearch, query: "synthwave", results: newBiliVideoList()}},
 	}
 	ttSearch := &shortTabSession{
-		mode:  modeTikTok,
+		mode:  modeDouyin,
 		pages: []*page{{title: "搜索：猫", grid: true, query: "猫"}},
 	}
 
@@ -262,7 +262,7 @@ func TestBrowserTabsPersistExtractAllModesAndCap(t *testing.T) {
 		{id: 1, kind: browserTabMode, mode: modeHome},
 		{id: 2, kind: browserTabMode, mode: modeBili, bili: biliLive},
 		{id: 3, kind: browserTabMode, mode: modeBili, bili: biliSearch},
-		{id: 4, kind: browserTabMode, mode: modeTikTok, short: ttSearch},
+		{id: 4, kind: browserTabMode, mode: modeDouyin, short: ttSearch},
 		{id: 5, kind: browserTabMode, mode: modeDouyin}, // nil short session: must not panic
 	}
 	a.browser.activeID = 3
@@ -284,7 +284,7 @@ func TestBrowserTabsPersistExtractAllModesAndCap(t *testing.T) {
 		t.Fatalf("bili search query = %q, want synthwave", exported[2].Query)
 	}
 	if exported[3].Query != "猫" {
-		t.Fatalf("tiktok query = %q, want 猫", exported[3].Query)
+		t.Fatalf("douyin query = %q, want 猫", exported[3].Query)
 	}
 
 	// Verify 30-tab cap.
@@ -302,9 +302,9 @@ func TestBrowserTabsPersistExtractAllModesAndCap(t *testing.T) {
 	}
 }
 
-// A session saved by the ten-mode original restores only OmniPlay's four
-// modes: removed-mode and plugin tabs are discarded, the active index
-// follows its tab, and a session of nothing else lands on the home.
+// A session saved by the ten-mode original restores only OmniPlay's modes:
+// removed-mode and plugin tabs are discarded, the active index follows its
+// tab, and a session of nothing else lands on the home.
 func TestBrowserTabsPersistRestoreDiscardsRemovedModes(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestBrowserApp()
@@ -319,14 +319,14 @@ func TestBrowserTabsPersistRestoreDiscardsRemovedModes(t *testing.T) {
 	}
 	groups := []browserSavedGroup{{ID: 9, Name: "小说", ColorHex: "#f59e0b"}}
 	a.browserRestoreSavedSession(saved, groups, 4)
-	if len(a.browser.tabs) != 3 {
-		t.Fatalf("restored tabs = %d, want 3 (bilibili, tiktok, new)", len(a.browser.tabs))
+	if len(a.browser.tabs) != 2 {
+		t.Fatalf("restored tabs = %d, want 2 (bilibili, new)", len(a.browser.tabs))
 	}
-	if a.browser.tabs[0].mode != modeBili || a.browser.tabs[1].mode != modeTikTok || a.browser.tabs[2].kind != browserTabNew {
+	if a.browser.tabs[0].mode != modeBili || a.browser.tabs[1].kind != browserTabNew {
 		t.Fatalf("restored tabs = %+v", a.browser.tabs)
 	}
-	if a.browserActiveIndex() != 1 {
-		t.Fatalf("active index = %d, want 1 (the tiktok tab)", a.browserActiveIndex())
+	if a.browserActiveIndex() != 0 {
+		t.Fatalf("active index = %d, want 0 (the bilibili tab)", a.browserActiveIndex())
 	}
 	if len(a.browser.groups) != 0 {
 		t.Fatalf("groups = %d, want 0 (its only tab was discarded)", len(a.browser.groups))
@@ -488,7 +488,7 @@ func TestBrowserTabsPersistVolumeScaleRoundTrip(t *testing.T) {
 	first.setBrowserTabVolumeScale(t1.id, 0.5)
 	t2 := first.openModeBrowserTab(modeDouyin, false)
 	first.setBrowserTabVolumeScale(t2.id, 0.25)
-	t3 := first.openModeBrowserTab(modeTikTok, false)
+	t3 := first.openModeBrowserTab(modeHome, false)
 	first.setBrowserTabVolumeScale(t3.id, 1.0) // explicit 1.0 -> omitted
 
 	exported, groups, activeIdx := first.browserExportSavedSession()

@@ -1,16 +1,16 @@
 package app
 
 import (
+	"douyin/internal/media"
 	"encoding/json"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"log"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/media"
 )
 
 // MyBili's 加速 (#453): a DASH video fetches each byte range over several

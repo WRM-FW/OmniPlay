@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/media"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -9,8 +11,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/bili"
-	"douyin/internal/media"
 )
 
 const biliTestQuery = "e=ig8euxZM2rNcNbdlhoNvNC8BqJIzNbfq&uipk=5&deadline=1700000000&os=bcache&upsig=deadbeef&uparams=e,uipk,deadline,os"

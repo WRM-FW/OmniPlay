@@ -1,11 +1,11 @@
 package app
 
 import (
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"runtime"
 	"testing"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 var watchClipboard = func(changed func()) func() {

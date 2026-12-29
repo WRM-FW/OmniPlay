@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/media"
 	"errors"
 	"testing"
 	"time"
-	"douyin/internal/bili"
-	"douyin/internal/media"
 )
 
 // A B 站 DASH video opens at once, as HLS, and opens again where it is to

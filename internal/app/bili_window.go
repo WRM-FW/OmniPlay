@@ -60,18 +60,19 @@ type biliWindow struct {
 	video  nativeSurface
 	rot    videoRotation
 
-	theater     bool
-	theaterPrev bool
-	tookScreen  bool // as app.tookScreen
-	winFS       bool
-	pinned      bool
-	clear       bool
-	winBg       string
-	toast       string
-	picViewer   picViewer
-	indicator   indicator
-	fwd         forward
-	blurClick   blurResumeClick
+	theater        bool
+	theaterPrev    bool
+	tookScreen     bool // as app.tookScreen
+	fsWasMaximized bool // as app.fsWasMaximized
+	winFS          bool
+	pinned         bool
+	clear          bool
+	winBg          string
+	toast          string
+	picViewer      picViewer
+	indicator      indicator
+	fwd            forward
+	blurClick      blurResumeClick
 
 	volume        float64
 	muted         bool
@@ -721,6 +722,9 @@ func (bw *biliWindow) takeScreen(on bool) {
 	}
 	bw.tookScreen = on
 	if bw.win != nil {
+		if on && !bw.win.IsFullScreen() {
+			bw.fsWasMaximized = bw.win.IsMaximized()
+		}
 		bw.win.SetFullScreen(on)
 	} else {
 		bw.winFS = on
@@ -995,7 +999,14 @@ func (bw *biliWindow) ensureOSWindow() {
 	})
 	w.OnLeaveFullScreen(func() {
 		if bw.win == w {
-			bw.theater, bw.tookScreen = false, false
+			if bw.tookScreen {
+				bw.theater = bw.theaterPrev
+			}
+			bw.tookScreen = false
+			if bw.fsWasMaximized && !w.IsMaximized() && !w.IsMinimized() {
+				w.Maximize()
+			}
+			bw.fsWasMaximized = false
 			w.SetAlwaysOnTop(bw.pinned)
 			bw.invalidate()
 		}

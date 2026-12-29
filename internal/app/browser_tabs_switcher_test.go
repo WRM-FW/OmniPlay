@@ -175,7 +175,7 @@ func TestBrowserTabsDragToReorderTopAndSideBar(t *testing.T) {
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
 	t2 := a.openModeBrowserTab(modeBili, true)
-	t3 := a.openModeBrowserTab(modeTikTok, true)
+	t3 := a.openModeBrowserTab(modeDouyin, true)
 	t1.customTitle, t2.customTitle, t3.customTitle = "拖拽一", "拖拽二", "拖拽三"
 	// Order is [t1, t3, t2] because background opens insert right after active t1.
 
@@ -246,7 +246,7 @@ func TestBrowserTabsGroupPillCollapseExpandAndContextMenu(t *testing.T) {
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
 	t2 := a.openModeBrowserTab(modeBili, true)
-	t3 := a.openModeBrowserTab(modeTikTok, true)
+	t3 := a.openModeBrowserTab(modeDouyin, true)
 
 	grp := &browserTabGroup{id: 1, name: "追番组", colorHex: "#3b82f6"}
 	a.browser.groups = []*browserTabGroup{grp}
@@ -357,10 +357,11 @@ func TestBrowserTabsSwitcherSearchFilterInlineMuteAndShortcuts(t *testing.T) {
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
 	t2 := a.openModeBrowserTab(modeBili, true)
-	t3 := a.openModeBrowserTab(modeTikTok, true)
-	t4 := a.openModeBrowserTab(modeTikTok, true)
+	t3 := a.openModeBrowserTab(modeDouyin, true)
+	t4 := a.openModeBrowserTab(modeDouyin, true)
 	t2.muted = true
 	t3.sleeping = true
+	t3.customTitle = "LoFi Radio"
 	a.closeBrowserTab(t4.id) // populate Recently Closed
 
 	tt := newTester(a)
@@ -416,7 +417,7 @@ func TestBrowserTabsSwitcherSearchFilterInlineMuteAndShortcuts(t *testing.T) {
 	}
 
 	// 3. Filter switcher list via live search query.
-	a.browser.switcherQuery = "TikTok"
+	a.browser.switcherQuery = "LoFi"
 	tt.Frame()
 	if tt.HasText("最近关闭") {
 		t.Fatal("expected '最近关闭' section hidden while search query is non-empty")

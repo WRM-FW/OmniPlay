@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
-	"testing"
-	"time"
 	"douyin/internal/bili"
 	"douyin/internal/dy"
+	"testing"
+	"time"
 )
 
 // #510: with 切走窗口时 = 自动暂停, clicking an unfocused video surface or

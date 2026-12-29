@@ -2,12 +2,11 @@ package app
 
 import (
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"reflect"
 	"slices"
 	"strings"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 // Browser tab mode's windows (#1347). Each is a full window with its own tab
@@ -109,14 +108,14 @@ func (a *app) openWindow(r mygo.Rectangle) *app {
 	h := a.hostApp()
 	w := &app{
 		host: h,
-		c: h.c, dir: h.dir, cacheDir: h.cacheDir, settingsFile: h.settingsFile,
+		c:    h.c, dir: h.dir, cacheDir: h.cacheDir, settingsFile: h.settingsFile,
 		hub: h.hub, accounts: h.accounts,
 		img: h.img, photos: h.photos,
 		now: h.now, appActive: h.appActive, posted: h.posted,
 		openExternalURL: h.openExternalURL, quit: h.quit,
 		mode: modeDouyin,
 	}
-	w.web.a, w.ttWeb.a = w, w
+	w.web.a = w
 	if h.c != nil {
 		w.bindDouyin(h.c)
 		w.web.session.Store(h.web.session.Load())
@@ -669,45 +668,23 @@ func (a *app) followHost() {
 	a.adoptAccounts()
 }
 
-// loginOn is the account in use on Douyin, or with tt on TikTok, and whether
-// it is logged in.
-func (a *app) loginOn(tt bool) (dy.User, bool) {
-	if a.isTikTok() == tt {
-		return a.me, a.signedIn
-	}
-	if s := onOff(tt, a.ttSnap, a.dySnap); s != nil {
-		return s.me, s.signedIn
-	}
-	return dy.User{}, false
-}
-
-// adoptAccounts takes the host's logins, once they changed: logging in, out
-// and switching accounts all happen there.
+// adoptAccounts takes the host's Douyin login, once it changed: logging in,
+// out and switching accounts all happen there.
 func (a *app) adoptAccounts() {
 	h := a.host
-	for i, tt := range []bool{false, true} {
-		me, in := h.loginOn(tt)
-		key := fmt.Sprint(in, h.acctGen, me.UID)
-		if a.hostAccount[i] == key {
-			continue
-		}
-		first := a.hostAccount[i] == ""
-		a.hostAccount[i] = key
-		if was, _ := a.loginOn(tt); !tt && !first && was.UID != "" && was.UID != me.UID {
-			a.resetAccount()
-		}
-		if a.isTikTok() == tt {
-			a.me, a.signedIn = me, in
-		} else {
-			snap := onOff(tt, &a.ttSnap, &a.dySnap)
-			if *snap == nil {
-				*snap = &platformSnapshot{}
-			}
-			(*snap).me, (*snap).signedIn = me, in
-		}
-		if !tt && in && a.douyinStarted {
-			a.loadAccount()
-		}
+	me, in := h.me, h.signedIn
+	key := fmt.Sprint(in, h.acctGen, me.UID)
+	if a.hostAccount == key {
+		return
+	}
+	first := a.hostAccount == ""
+	a.hostAccount = key
+	if was := a.me; !first && was.UID != "" && was.UID != me.UID {
+		a.resetAccount()
+	}
+	a.me, a.signedIn = me, in
+	if in && a.douyinStarted {
+		a.loadAccount()
 	}
 }
 
@@ -749,7 +726,7 @@ func (a *app) settingsOver(c *ui.Context) {
 	h.saveSettings()
 	if !h.settingsOpen {
 		h.settingsWin = nil
-		if h.loginOpen || h.ttWeb.layout { // a login the settings opened
+		if h.loginOpen { // a login the settings opened
 			h.showMain()
 		}
 	}

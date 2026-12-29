@@ -2,7 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/hub"
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"log"
 	"net/url"
 	"path/filepath"
@@ -10,10 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
-	"douyin/internal/hub"
 )
 
 // biliRootKind selects which top-level MyBili tab is active in the dock.
@@ -1249,6 +1249,9 @@ func (a *app) biliPop() {
 	}
 	b.stack = b.stack[:len(b.stack)-1]
 	a.biliEnsureActiveLoaded()
+	if len(b.stack) == 0 {
+		a.maybeReturnHome()
+	}
 }
 
 func biliFirstNonEmpty(vals ...string) string {

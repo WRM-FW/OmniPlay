@@ -194,7 +194,7 @@ func (a *app) bookmarkFolderButton(c *ui.Context, key string, it hub.Item, heigh
 // barFolderNeed is what barFolderButton takes of a bar, with its gap.
 const barFolderNeed = 39
 
-// barFolderButton opens the picker for s from 抖音 and TikTok's bar, which
+// barFolderButton opens the picker for s from 抖音's bar, which
 // 清屏 keeps while it hides the rail, its 收藏 and its 更多 (#1367).
 func (a *app) barFolderButton(c *ui.Context, s *slot) {
 	it, ok := a.shortVideoBookmarkItem(s)

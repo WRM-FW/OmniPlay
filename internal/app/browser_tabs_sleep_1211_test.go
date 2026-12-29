@@ -92,7 +92,8 @@ func TestBrowserNoAutoSleepTab1211(t *testing.T) {
 	a.setBrowserMode(true)
 	a.browser.sleepMinutes = 3
 	idle := a.openModeBrowserTab(modeBili, false)
-	kept := a.openModeBrowserTab(modeTikTok, false)
+	kept := a.openModeBrowserTab(modeDouyin, false)
+	kept.customTitle = "保留标签"
 	a.openNewBrowserTab()
 
 	tt := newTester(a)
@@ -126,7 +127,7 @@ func TestBrowserNoAutoSleepTab1211(t *testing.T) {
 	restored.browserRestoreSavedSession(saved, groups, active)
 	marked := 0
 	for _, tab := range restored.browser.tabs {
-		if tab.noAutoSleep != (tab.kind == browserTabMode && tab.mode == modeTikTok) {
+		if tab.noAutoSleep != (tab.customTitle == "保留标签") {
 			t.Fatalf("restored %v tab marked %v", tab.mode, tab.noAutoSleep)
 		}
 		if tab.noAutoSleep {
@@ -134,7 +135,7 @@ func TestBrowserNoAutoSleepTab1211(t *testing.T) {
 		}
 	}
 	if marked != 1 {
-		t.Fatalf("%d restored tabs marked, want the TikTok one", marked)
+		t.Fatalf("%d restored tabs marked, want the kept one", marked)
 	}
 
 	if err := tt.RightClick(a.browserTabTitle(kept)); err != nil {
