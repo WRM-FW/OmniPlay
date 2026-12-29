@@ -12,16 +12,13 @@ import (
 )
 
 // TestFluentShot6 renders the home top-right corner and composites the
-// native caption buttons over it at Win11 size (46x32 each, transparent at
-// rest, close red only on hover), since the test renderer has no native
+// native caption buttons over it at MyGo's spec (46 wide, glyphs centered
+// in the 56 tall top bar, 36x28 hover plate, close red only on hover), since the test renderer has no native
 // caption. Runs only with DY_FLUENT_SHOT6=dir.
 func TestFluentShot6(t *testing.T) {
 	dir := os.Getenv("DY_FLUENT_SHOT6")
 	if dir == "" {
 		t.Skip("no DY_FLUENT_SHOT6")
-	}
-	if captionButtonHeight != 32 {
-		t.Fatalf("caption height %d, want 32", captionButtonHeight)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -40,7 +37,7 @@ func TestFluentShot6(t *testing.T) {
 
 	// Caption close-up at 3x: rest row and hover row (min/max light gray,
 	// close red with white glyph), dark background as in the user's shot.
-	const scale, bw, bh = 3, 46, 32
+	const scale, bw, bh = 3, 46, topBarHeight
 	img := image.NewRGBA(image.Rect(0, 0, bw*3*scale, bh*2*scale))
 	bg := color.RGBA{0x20, 0x20, 0x20, 0xFF}
 	for y := range bh * 2 * scale {
@@ -49,7 +46,7 @@ func TestFluentShot6(t *testing.T) {
 		}
 	}
 	plate := func(col, row int, c color.RGBA) { // MyGo's 36x28 inset plate, r6
-		x0, y0 := (col*bw+5)*scale, (row*bh+2)*scale
+		x0, y0 := (col*bw+5)*scale, (row*bh+(bh-28)/2)*scale
 		for y := range 28 * scale {
 			for x := range 36 * scale {
 				img.Set(x0+x, y0+y, c)

@@ -89,8 +89,13 @@ func browserTopBarH(c *ui.Context) float32 {
 // on macOS, and the top bar otherwise. The window takes DIPs, which zoom
 // scales the view's units by.
 func (a *app) syncTitleBarHeight(zoom float32) {
-	// Win11 caption buttons stay 46x32 whatever bar they sit over.
-	h := int(captionButtonHeight*zoom + 0.5)
+	// MyGo centers the 10 DIP glyphs and their 36x28 hover plate in
+	// TitleBarHeight, so it must equal the bar's height for the buttons
+	// to share the bar content's center line.
+	h := topBarHeight
+	if a.browser.on && a.browserLayout() == browserTabsTop {
+		h = int(browserTopBarHeight*zoom + 0.5)
+	}
 	if a.titleBarH == h {
 		return
 	}

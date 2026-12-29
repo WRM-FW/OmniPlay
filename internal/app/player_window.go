@@ -11,7 +11,7 @@ import (
 // main window, rather than in a second row above it (#1531).
 func hidePlayerTitleBar(o *mygo.WindowOptions, barH int) {
 	o.TitleBarStyle = mygo.TitleBarHidden
-	o.TitleBarHeight = captionButtonHeight
+	o.TitleBarHeight = barH
 	o.TrafficLightPosition = &mygo.Point{X: 14, Y: (barH - 14) / 2}
 }
 
@@ -21,7 +21,7 @@ func syncPlayerTitleBar(w *mygo.Window, barH int, zoom float32, dark bool) {
 	if w == nil {
 		return
 	}
-	w.SetTitleBarHeight(int(captionButtonHeight*zoom + 0.5))
+	w.SetTitleBarHeight(int(float32(barH)*zoom + 0.5))
 	w.SetWindowButtonsTheme(onOff(dark, mygo.ThemeDark, mygo.ThemeLight))
 }
 

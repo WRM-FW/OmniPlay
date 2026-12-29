@@ -36,9 +36,6 @@ const (
 	// keep this much clear themselves needs none.
 	barGutter    = 12
 	topBarHeight = 56
-	// captionButtonHeight is the native caption buttons' height: Win11's
-	// 46x32 buttons, independent of the 56 tall top bar they sit over.
-	captionButtonHeight = 32
 )
 
 // pal is the window's colors, light or dark as the user chose (a.view sets

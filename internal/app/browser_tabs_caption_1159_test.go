@@ -60,8 +60,8 @@ func TestBrowserTopBarCentersOnWindowButtons(t *testing.T) {
 	}
 }
 
-// The window's buttons keep Win11's 32 DIP caption height whatever bar
-// they sit over, scaled by the zoom.
+// MyGo centers the caption glyphs in TitleBarHeight, so it tracks the
+// bar they sit in (top bar, or the tab strip), scaled by the zoom.
 func TestBrowserTopBarBringsWindowButtonsDown(t *testing.T) {
 	t.Parallel()
 	a := newBrowserChromeTestApp()
@@ -71,24 +71,24 @@ func TestBrowserTopBarBringsWindowButtonsDown(t *testing.T) {
 		a.view(c)
 	}, 1100, 760)
 	tt.Frame()
-	if a.titleBarH != captionButtonHeight {
-		t.Fatalf("classic: buttons %d tall, want %d", a.titleBarH, captionButtonHeight)
+	if a.titleBarH != topBarHeight {
+		t.Fatalf("classic: buttons %d tall, want %d", a.titleBarH, topBarHeight)
 	}
 	if err := tt.Click("开启标签页模式"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.titleBarH != captionButtonHeight {
-		t.Fatalf("tabs on top: buttons %d tall, want %d", a.titleBarH, captionButtonHeight)
+	if a.titleBarH != int(browserTopBarHeight) {
+		t.Fatalf("tabs on top: buttons %d tall, want %v", a.titleBarH, browserTopBarHeight)
 	}
 	a.setUIScale(1.25)
 	tt.Frame()
-	if a.titleBarH != 40 { // 32 × 1.25
-		t.Fatalf("tabs on top at 125%%: buttons %d tall, want 40", a.titleBarH)
+	if want := int(browserTopBarHeight*1.25 + 0.5); a.titleBarH != want {
+		t.Fatalf("tabs on top at 125%%: buttons %d tall, want %d", a.titleBarH, want)
 	}
 	a.setBrowserMode(false)
 	tt.Frame()
-	if a.titleBarH != 40 { // zoom still 125%
-		t.Fatalf("tabs off: buttons %d tall, want 40", a.titleBarH)
+	if want := topBarHeight; a.titleBarH != want { // zoom still 125%
+		t.Fatalf("tabs off: buttons %d tall, want %d", a.titleBarH, want)
 	}
 }
