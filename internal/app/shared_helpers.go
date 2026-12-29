@@ -9,7 +9,7 @@ import (
 
 	"douyin/internal/atomicfile"
 	"douyin/internal/bili"
-	"douyin/internal/tiktok"
+	"douyin/internal/dy"
 )
 
 // watchFootMaxHeight caps the watch page foot under the stage.
@@ -81,7 +81,7 @@ func ytCommentNeedsTranslation(text, target string) bool {
 		return false
 	}
 	if strings.HasPrefix(target, "zh") {
-		return !tiktok.IsMostlyChinese(text)
+		return !dy.IsMostlyChinese(text)
 	}
 	for _, r := range text {
 		if r > unicode.MaxASCII && unicode.IsLetter(r) {

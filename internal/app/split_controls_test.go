@@ -2,13 +2,13 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
-	"douyin/internal/dy"
 )
 
 // sideBili is a three-part B站 video in two definitions playing in the side

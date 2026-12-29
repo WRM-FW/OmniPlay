@@ -1,8 +1,8 @@
 package app
 
 import (
-	"strings"
 	"github.com/egoist/mygo/ui"
+	"strings"
 )
 
 // searchEntered reports Enter in in, a search box holding q, and takes the

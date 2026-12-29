@@ -1,10 +1,10 @@
 package app
 
 import (
+	"github.com/egoist/mygo"
 	"log"
 	"runtime"
 	"time"
-	"github.com/egoist/mygo"
 )
 
 // stealth is 隐身模式 (#370): while on, the window the video plays in, the

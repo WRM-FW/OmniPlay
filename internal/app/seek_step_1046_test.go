@@ -1,14 +1,14 @@
 package app
 
 import (
+	"douyin/internal/bili"
 	"encoding/json"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 // biliSeekHarness is 哔哩哔哩 playing a 10-minute video from 2:00 on a

@@ -7,17 +7,18 @@ import (
 	"time"
 )
 
-// Replies opened under a comment page by their button alone in every mode,
-// unless 楼中楼回复自动加载 is on; 收起 stands beside it (#1505). B站's are
-// TestBiliReplyThreadAutoLoadSwitch1164's. Not parallel: it draws the threads
-// alone, reading pal as other tests set it.
+// 抖音 replies opened under a comment page by their button alone:
+// 继续展开 reveals five at a time, always at a press, 楼中楼回复自动加载
+// or not; 收起 stands beside it (#1505). B站's auto-load is
+// TestBiliReplyThreadAutoLoadSwitch1164's. Not parallel: it draws the
+// threads alone, reading pal as other tests set it.
 func TestReplyThreadsPageByHand1505(t *testing.T) {
 	for _, tc := range []struct {
 		name, more, less string
 		build            func(t *testing.T, a *app) (view func(*ui.Context), loading, open func() bool)
 	}{
-		{"tiktok", "展开更多", "收起", func(t *testing.T, a *app) (func(*ui.Context), func() bool, func() bool) {
-			a.mode = modeTikTok
+		{"douyin", "继续展开", "收起", func(t *testing.T, a *app) (func(*ui.Context), func() bool, func() bool) {
+			a.mode = modeDouyin
 			th := &thread{open: true, items: []dy.Comment{{ID: "r", Text: "回复"}},
 				next: func() ([]dy.Comment, error) { return nil, nil }}
 			a.sheet = &sheet{threads: map[string]*thread{"cm": th}}
@@ -52,8 +53,13 @@ func TestReplyThreadsPageByHand1505(t *testing.T) {
 				t.Fatalf("%s left the thread open", tc.less)
 			}
 
-			if _, loading, _ = start(true); !loading() {
-				t.Fatal("on, the thread did not load at its end")
+			tt, loading, _ = start(true)
+			if loading() {
+				t.Fatal("on, the 抖音 thread loaded by itself; 继续展开 is always at a press")
+			}
+			clickAll(t, tt, tc.more)
+			if !loading() {
+				t.Fatalf("on, %s asked for nothing", tc.more)
 			}
 		})
 	}

@@ -3,7 +3,10 @@ package app
 import (
 	"bytes"
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/dy"
 	"errors"
+	"github.com/egoist/mygo"
 	"io"
 	"log"
 	"net/http"
@@ -13,9 +16,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo"
-	"douyin/internal/bili"
-	"douyin/internal/dy"
 )
 
 func TestBiliStartupAuth(t *testing.T) {

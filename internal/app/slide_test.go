@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"path/filepath"
 	"testing"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // solidCover is a portrait cover all in c.
@@ -76,7 +76,6 @@ func TestReducedMotionStepSlides1555(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		on    bool
-		tt    bool // TikTok rather than 抖音
 		up    bool
 		act   func(*app, *ui.Tester)
 		slide bool
@@ -88,7 +87,6 @@ func TestReducedMotionStepSlides1555(t *testing.T) {
 		{name: "on, wheel down", on: true, act: wheel(6), slide: true},
 		{name: "on, wheel up", on: true, up: true, act: wheel(-6), slide: true},
 		{name: "on, 连播", on: true, act: autoNext},
-		{name: "on, TikTok", on: true, tt: true, act: key(ui.KeyDown)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -102,9 +100,6 @@ func TestReducedMotionStepSlides1555(t *testing.T) {
 				p.list[0].v.Poster, p.list[1].v.Poster, p.idx = "blue", "red", 1
 			}
 			a := withRoots(&app{pages: []*page{p}, img: im, slideAlways: tc.on, autoNext: true, posted: make(chan func(), 8)})
-			if tc.tt {
-				a.mode = modeTikTok
-			}
 			tt := ui.NewTesterWith(func(c *ui.Context) {
 				unlock := lockTestView(a)
 				defer unlock()
@@ -148,11 +143,15 @@ func TestSlideAlwaysSetting1555(t *testing.T) {
 	if a.slideAlways {
 		t.Fatal("on by default; it should follow the system")
 	}
+	// The switch left 设置 in the simplification; a value saved before
+	// still loads and is kept.
 	tt := newTester(a)
 	a.openSettings(settingsWatch)
 	tt.Frame()
-	clickScrolled(t, tt, "系统关闭动画时保留上下滑动开关")
-	tt.Frame()
+	if tt.HasText("系统关闭动画时保留上下滑动开关") {
+		t.Fatal("the removed switch is still offered")
+	}
+	a.slideAlways = true
 	flushTestSettings(t, a)
 	next := &app{}
 	next.loadSettings(file)

@@ -1,10 +1,10 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // With 切换视频时显示文案 on (#765), a switch in 沉浸播放 shows the new

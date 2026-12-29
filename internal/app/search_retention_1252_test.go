@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/hub"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/hub"
 )
 
 func TestSearchRetentionSettingsPersistenceAndPruneUI1252(t *testing.T) {
@@ -22,23 +22,23 @@ func TestSearchRetentionSettingsPersistenceAndPruneUI1252(t *testing.T) {
 		t.Fatalf("hub retention = %d, want %d", got, hub.DefaultSearchRetentionDays)
 	}
 
-	// Open Settings → 频道与账号 and change retention to 长期保存 via UI.
+	// Open Settings → 平台与账号 and change retention to 长期保存 via UI.
 	tt := newTester(a)
 	tt.Frame()
 	if err := tt.Click("设置"); err != nil {
 		t.Fatalf("click 设置: %v", err)
 	}
 	tt.Frame()
-	if err := tt.Click("频道与账号"); err != nil {
-		t.Fatalf("click 频道与账号: %v", err)
+	if err := tt.Click("平台与账号"); err != nil {
+		t.Fatalf("click 平台与账号: %v", err)
 	}
 	tt.Frame()
 	if !tt.HasText("搜索历史保留时长") || !tt.HasText("清理旧搜索历史") {
 		t.Fatalf("missing search retention UI: %q", tt.Texts())
 	}
 	// Scroll the settings body down until 长期保存 is inside the viewport.
-	if nav, ok := tt.Find("频道与账号"); ok {
-		for range 12 {
+	if nav, ok := tt.Find("平台与账号"); ok {
+		for range 40 {
 			if pos, found := tt.Find("长期保存"); found && pos.Y > 80 && pos.Y < 620 {
 				break
 			}

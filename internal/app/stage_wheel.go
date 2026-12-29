@@ -1,6 +1,6 @@
 package app
 
-// stageWheel is what the plain wheel does over 抖音's and TikTok's
+// stageWheel is what the plain wheel does over 抖音's
 // picture (#972): step to another video, turn the sound up or down, or
 // one on each half of the picture. Held Alt does the other of the two
 // where the pointer is. Ctrl/⌘ + wheel still zooms (#484, #965), and

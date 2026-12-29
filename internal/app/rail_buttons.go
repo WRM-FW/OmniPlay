@@ -1,9 +1,9 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"strings"
-	"github.com/egoist/mygo/ui"
 )
 
 type railButtonSpec struct {
@@ -44,7 +44,7 @@ func parseRailFlipped(saved []string) map[string]bool {
 }
 
 func (a *app) railSettings(s *settingsUI) {
-	s.disclosure("rail-buttons", "右侧功能栏", "选择视频右侧显示哪些按钮，TikTok 同样生效；作者头像和「更多」始终显示", "", false, &a.settingsRailOpen, func() {
+	s.disclosure("rail-buttons", "右侧功能栏", "选择视频右侧显示哪些按钮；作者头像和「更多」始终显示", "", false, &a.settingsRailOpen, func() {
 		for _, b := range railButtons {
 			s.row(b.label, b.note, func() {
 				on := a.railShows(b.id)

@@ -269,8 +269,8 @@ func TestEachModeKeepsItsOwnSpeed(t *testing.T) {
 	flushTestSettings(t, a)
 	next := &app{}
 	next.loadSettings(a.settingsFile)
-	if next.speedOf(modeBili) != 2 || next.speedOf(modeDouyin) != 1.5 || next.speedOf(modeTikTok) != 1 {
-		t.Fatalf("read back: B站 %v, 抖音 %v, TikTok %v", next.speedOf(modeBili), next.speedOf(modeDouyin), next.speedOf(modeTikTok))
+	if next.speedOf(modeBili) != 2 || next.speedOf(modeDouyin) != 1.5 {
+		t.Fatalf("read back: B站 %v, 抖音 %v", next.speedOf(modeBili), next.speedOf(modeDouyin))
 	}
 
 	old := filepath.Join(t.TempDir(), "settings.json")

@@ -1,9 +1,9 @@
 package app
 
 import (
+	"douyin/internal/hub"
 	"testing"
 	"time"
-	"douyin/internal/hub"
 )
 
 func TestIndependentSearchHistory(t *testing.T) {

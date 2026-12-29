@@ -505,5 +505,3 @@ func (a *app) biliSideEpisodes(bp *biliPlayer) func() []sideOption {
 	}
 	return nil
 }
-
-

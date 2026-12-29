@@ -2,13 +2,13 @@ package app
 
 import (
 	"context"
+	"douyin/internal/media"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"io"
 	"log"
 	"strings"
 	"time"
-	"douyin/internal/media"
-	"github.com/egoist/mygo/ui"
 )
 
 type videoPlayer interface {

@@ -1,10 +1,10 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"sync"
 	"time"
 	_ "time/tzdata"
-	"github.com/egoist/mygo/ui"
 )
 
 // stageClock is 设置 → 播放与弹幕 → 画面与交互's 播放画面时间显示 (#1077, #1177):

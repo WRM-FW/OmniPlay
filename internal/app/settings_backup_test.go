@@ -352,4 +352,3 @@ func TestSettingsRestoreRefusesAndFillsDefaults(t *testing.T) {
 		t.Fatalf("an older backup's missing settings: %+v", s)
 	}
 }
-

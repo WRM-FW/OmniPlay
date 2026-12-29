@@ -1,13 +1,13 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/draw"
 	"math"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // plainVideo is a wide video of one colour.

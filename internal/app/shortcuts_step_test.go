@@ -1,10 +1,10 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // #973: 上一个 / 下一个 are ↑ or W and ↓ or S by default, and each step the

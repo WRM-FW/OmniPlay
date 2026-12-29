@@ -2,11 +2,11 @@ package app
 
 import (
 	"encoding/json"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // clockStage is 推荐 playing in a window, the clock set to mode, full whether

@@ -1,10 +1,10 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // #963: on 抖音, the single-video picture goes full screen on a right
@@ -96,4 +96,3 @@ func TestRightClickFullScreenSettingPersists(t *testing.T) {
 	}
 	flushTestSettings(t, next)
 }
-

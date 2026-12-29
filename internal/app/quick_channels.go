@@ -5,8 +5,8 @@ import (
 	"slices"
 )
 
-// quick_channels.go lists the modes that open in one step: OmniPlay's five —
-// the aggregate home and the four platforms — by the keys of
+// quick_channels.go lists the modes that open in one step: OmniPlay's three —
+// the aggregate home and the two platforms — by the keys of
 // 快捷键 → 快速打开分区 / 模式, and in the panel a right click on + opens
 // (browser_tabs_quick.go).
 
@@ -72,7 +72,7 @@ func keyActionOf(id keyActionID) keyAction {
 // quickModeGroup is 快捷键's list of quickModeActions.
 const quickModeGroup = "快速打开分区 / 模式"
 
-// quickModeActions are quickModeGroup's actions: the five modes'.
+// quickModeActions are quickModeGroup's actions: the three modes'.
 func (a *app) quickModeActions() []keyActionID {
 	return slices.Clone(quickModeActionIDs[:])
 }

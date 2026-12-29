@@ -29,7 +29,7 @@ type keyScope uint8
 const (
 	scopePlayer     keyScope = iota // every player
 	scopeAudio                      // every audio/video player except B 站's dedicated shortcuts
-	scopeDouyin                     // 抖音 and TikTok's short videos
+	scopeDouyin                     // 抖音's short videos
 	scopeDouyinOnly                 // 抖音 only
 	scopeBili                       // 哔哩哔哩's videos and live rooms
 	scopeSearch                     // the window's search box
@@ -131,7 +131,6 @@ const (
 	actQuickHome
 	actQuickDouyin
 	actQuickBili
-	actQuickTikTok
 	actBoostHold
 	actPanelTabNext
 	actPanelTabPrev
@@ -159,8 +158,6 @@ const (
 	actModeGroup1
 	actModeGroup2
 	actModeGroup3
-	actModeGroup4
-	actModeGroup5
 	actWindowPin
 	actSeeThroughDown
 	actSeeThroughUp
@@ -208,7 +205,7 @@ var keyActions = [actCount]keyAction{
 			a.biliCloseChapters()
 		}
 	}},
-	actFullscreen: {"fullscreen", scopePlayer, "全屏", key1(ui.KeyH), func(a *app, _ *slot) { a.toggleFullScreen() }},
+	actFullscreen: {"fullscreen", scopePlayer, "全屏", key1(ui.KeyF), func(a *app, _ *slot) { a.toggleFullScreen() }},
 	actTheater:    {"theater", scopePlayer, "网页全屏", key1(ui.KeyY), func(a *app, _ *slot) { a.toggleTheater() }},
 	actVolumeUp:   {"volumeUp", scopePlayer, "增大音量", []keyCombo{{ui.Shift, ui.KeyEqual}}, func(a *app, _ *slot) { a.nudgeVolume(a.volumeKeyDelta()) }},
 	actVolumeDown: {"volumeDown", scopePlayer, "减小音量", []keyCombo{{ui.Shift, ui.KeyMinus}}, func(a *app, _ *slot) { a.nudgeVolume(-a.volumeKeyDelta()) }},
@@ -232,10 +229,6 @@ var keyActions = [actCount]keyAction{
 			a.toggleLiveChat()
 			return
 		}
-		if a.isTikTok() && a.sheet != nil {
-			a.sheet = nil
-			return
-		}
 		a.toggleVideoSheet(s, sheetTabComments)
 	}},
 	actCollect: {"collect", scopeDouyin, "收藏", key1(ui.KeyC), func(a *app, s *slot) {
@@ -243,8 +236,8 @@ var keyActions = [actCount]keyAction{
 			a.collect(s)
 		}
 	}},
-	actAuthor: {"author", scopeDouyin, "打开/关闭 TA的作品（TikTok：进入作者主页）", key1(ui.KeyF), func(a *app, s *slot) {
-		if a.isTikTok() || s.v.Live != nil {
+	actAuthor: {"author", scopeDouyin, "打开/关闭 TA的作品", nil, func(a *app, s *slot) {
+		if s.v.Live != nil {
 			a.openAuthorHandle(a.cur(), s.v.Author, s.v.AuthorID, s.v.AuthorHandle)
 			return
 		}
@@ -286,7 +279,6 @@ var keyActions = [actCount]keyAction{
 	actQuickHome:   {"quickHome", scopeWindow, "快速打开主页", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeHome) }},
 	actQuickBili:   {"quickBili", scopeWindow, "快速打开哔哩哔哩", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeBili) }},
 	actQuickDouyin: {"quickDouyin", scopeWindow, "快速打开抖音", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeDouyin) }},
-	actQuickTikTok: {"quickTikTok", scopeWindow, "快速打开 TikTok", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeTikTok) }},
 
 	actRotateVideo: {"rotateVideo", scopePlayer, "顺时针旋转画面 90°", key1(ui.KeyR), func(a *app, _ *slot) {
 		a.videoRotation.change(func(o *orientation) { o.turn(1) })
@@ -301,7 +293,7 @@ var keyActions = [actCount]keyAction{
 	}},
 
 	actBiliDrawer:     {"biliDrawer", scopeBili, "打开/收起侧栏（评论、选集等）", key1(ui.KeyX), func(a *app, _ *slot) { a.biliToggleDrawer() }},
-	actBiliFullscreen: {"biliFullscreen", scopeBili, "全屏（B 站）", key1(ui.KeyF), func(a *app, _ *slot) { a.toggleFullScreen() }},
+	actBiliFullscreen: {"biliFullscreen", scopeBili, "全屏（B 站）", nil, func(a *app, _ *slot) { a.toggleFullScreen() }},
 	actBiliTheater:    {"biliTheater", scopeBili, "网页全屏 / 宽屏（B 站）", []keyCombo{{ui.Shift, ui.KeyT}}, func(a *app, _ *slot) { a.toggleTheater() }},
 	actBiliLike:       {"biliLike", scopeBili, "点赞 / 取消点赞", key1(ui.KeyQ), func(a *app, _ *slot) { a.biliShortcutLike() }},
 	actBiliTriple:     {"biliTriple", scopeBili, "一键三连", []keyCombo{{ui.Shift, ui.KeyQ}}, func(a *app, _ *slot) { a.biliShortcutTriple() }},
@@ -366,9 +358,7 @@ var keyActions = [actCount]keyAction{
 	// #1254: former hardcoded windowKeys, now individually customizable and clearable.
 	actModeGroup1:     {"modeGroup1", scopeNormal, "切换到主页", []keyCombo{{ui.Cmd, ui.Key1}}, nil},
 	actModeGroup2:     {"modeGroup2", scopeNormal, "切换到哔哩哔哩", []keyCombo{{ui.Cmd, ui.Key2}}, nil},
-	actModeGroup3:     {"modeGroup3", scopeNormal, "切换到抖音 · TikTok", []keyCombo{{ui.Cmd, ui.Key3}}, nil},
-	actModeGroup4:     {"modeGroup4", scopeNormal, "切换到抖音", []keyCombo{{ui.Cmd, ui.Key4}}, nil},
-	actModeGroup5:     {"modeGroup5", scopeNormal, "切换到 TikTok", []keyCombo{{ui.Cmd, ui.Key5}}, nil},
+	actModeGroup3:     {"modeGroup3", scopeNormal, "切换到抖音", []keyCombo{{ui.Cmd, ui.Key3}}, nil},
 	actWindowPin:      {"windowPin", scopeNormal, "窗口置顶", []keyCombo{{ui.Cmd | ui.Shift, ui.KeyT}}, nil},
 	actSeeThroughDown: {"seeThroughDown", scopeNormal, "窗口更不透明（在小窗里只调小窗）", []keyCombo{{ui.Cmd | ui.Shift, ui.KeyBracketLeft}}, nil},
 	actSeeThroughUp:   {"seeThroughUp", scopeNormal, "窗口更透明（在小窗里只调小窗）", []keyCombo{{ui.Cmd | ui.Shift, ui.KeyBracketRight}}, nil},
@@ -378,14 +368,14 @@ var keyActions = [actCount]keyAction{
 	actOpenSettings:   {"openSettings", scopeWindow, "打开设置", []keyCombo{{ui.Cmd, ui.KeyComma}}, nil}, // #1576
 }
 
-// modeGroupActionIDs are Ctrl+1..Ctrl+5 (⌘1..⌘5 on macOS), in builtinModes
-// order: 主页 / 哔哩哔哩 / 抖音·TikTok.
+// modeGroupActionIDs are Ctrl+1..Ctrl+3 (⌘1..⌘3 on macOS), in builtinModes
+// order: 主页 / 哔哩哔哩 / 抖音.
 var modeGroupActionIDs = [...]keyActionID{
-	actModeGroup1, actModeGroup2, actModeGroup3, actModeGroup4, actModeGroup5,
+	actModeGroup1, actModeGroup2, actModeGroup3,
 }
 
 var windowKeyActionIDs = [...]keyActionID{
-	actModeGroup1, actModeGroup2, actModeGroup3, actModeGroup4, actModeGroup5,
+	actModeGroup1, actModeGroup2, actModeGroup3,
 	actWindowPin, actSeeThroughDown, actSeeThroughUp, actZoomIn, actZoomOut, actZoomReset,
 }
 
@@ -449,7 +439,7 @@ var keyGroups = []struct {
 	{"静音", nil, []keyActionID{actVideoMute, actTabMute, actAppMute, actGlobalMute}},
 	{quickModeGroup, nil, quickModeActionIDs[:]},
 	{"窗口", nil, []keyActionID{
-		actModeGroup1, actModeGroup2, actModeGroup3, actModeGroup4, actModeGroup5,
+		actModeGroup1, actModeGroup2, actModeGroup3,
 		actWindowPin, actSeeThroughDown, actSeeThroughUp, actZoomIn, actZoomOut, actZoomReset,
 		actOpenSettings, actCycleMode, actFocusSearch, actSplit, actNavBack, actNavForward, actPanelTabNext, actPanelTabPrev, actAppMute, actBoss, actStealth, actPipThrough, actGlobalPlay, actGlobalMute,
 	}},
@@ -459,7 +449,7 @@ var keyGroups = []struct {
 		{onOff(runtime.GOOS == "darwin", "⌘[ / ⌘]", "Ctrl + [ / ]"), "当前标签页后退 / 前进（另设快捷键见「窗口」的页面后退 / 前进）"},
 	}, []keyActionID{actBrowserMode, actBrowserNewTab, actBrowserCloseTab, actBrowserReopenTab, actBrowserOmnibox, actBrowserSwitcher, actBrowserSidebar, actBrowserNextTab, actBrowserPrevTab, actBrowserReload,
 		actBrowserTab1, actBrowserTab2, actBrowserTab3, actBrowserTab4, actBrowserTab5, actBrowserTab6, actBrowserTab7, actBrowserTab8, actBrowserTab9}},
-	{"抖音 / TikTok", []fixedKey{{refreshKeyName, "刷新推荐、精选、关注、直播等当前列表"}}, []keyActionID{actLike, actComments, actCommentFind, actCollect, actAuthor, actFollow, actLater, actDownload, actAutoNext, actDanmaku, actNotInterested, actRecommend}},
+	{"抖音", []fixedKey{{refreshKeyName, "刷新推荐、精选、关注、直播等当前列表"}}, []keyActionID{actLike, actComments, actCommentFind, actCollect, actAuthor, actFollow, actLater, actDownload, actAutoNext, actDanmaku, actNotInterested, actRecommend}},
 	{"本地视频", nil, []keyActionID{actLocalCategory, actLocalTrash}},
 	{"哔哩哔哩", []fixedKey{{"F5", "刷新首页、动态等当前列表或搜索结果"}}, []keyActionID{
 		actBiliDrawer, actBiliFullscreen, actBiliTheater,
@@ -647,7 +637,7 @@ func resolveKeys(overrides map[string]string) keyBindings {
 		actBrowserMode, actBrowserNewTab, actBrowserCloseTab, actBrowserReopenTab, actBrowserOmnibox,
 		actBrowserSwitcher, actBrowserSidebar, actBrowserNextTab, actBrowserPrevTab, actBrowserReload,
 		actBrowserTab1, actBrowserTab2, actBrowserTab3, actBrowserTab4, actBrowserTab5, actBrowserTab6, actBrowserTab7, actBrowserTab8, actBrowserTab9,
-		actModeGroup1, actModeGroup2, actModeGroup3, actModeGroup4, actModeGroup5,
+		actModeGroup1, actModeGroup2, actModeGroup3,
 		actWindowPin, actSeeThroughDown, actSeeThroughUp, actZoomIn, actZoomOut, actZoomReset, actPipThrough, actOpenSettings,
 	} {
 		act := keyActions[id]
@@ -973,7 +963,7 @@ func (a *app) searchKeys(c *ui.Context, textFocused bool) {
 func (a *app) focusSearch(c *ui.Context, mode appMode) {
 	var box *ui.Handle
 	switch mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		box = &a.searchBox
 		if _, _, ok := a.stageSearchField(c); ok {
 			a.stageHUD.wake = true // the field comes with the controls
@@ -1126,7 +1116,7 @@ func (a *app) rateOf(m appMode) float64 {
 
 // shownVideo is the short video the player shows, nil over covers.
 func (a *app) shownVideo() *slot {
-	if a.mode != modeDouyin && a.mode != modeTikTok || len(a.pages) == 0 {
+	if a.mode != modeDouyin || len(a.pages) == 0 {
 		return nil
 	}
 	p := a.cur()
@@ -1140,7 +1130,7 @@ func (a *app) shownVideo() *slot {
 // or clear its finished flag. Finished videos still accept ← and Home.
 func (a *app) seekBy() (seek func(time.Duration), canResume, finished bool) {
 	switch a.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		if s := a.shownVideo(); s != nil && s.v.Live == nil && !s.v.IsAlbum() {
 			return func(d time.Duration) { a.seek(s, s.at()+d) }, a.paused && (s.dec != nil || s.live != nil), false
 		}
@@ -1157,7 +1147,7 @@ func (a *app) seekBy() (seek func(time.Duration), canResume, finished bool) {
 // start before the stream loads, but a jump needs a player ready to seek.
 func (a *app) seekStart() {
 	switch a.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		s := a.shownVideo()
 		if s == nil || (s.dec == nil && s.live == nil) {
 			return
@@ -1202,7 +1192,7 @@ var quickOpenModeFn func(*app, appMode)
 
 // quickModeActionIDs are 快速打开's actions, in builtinModes order.
 var quickModeActionIDs = [...]keyActionID{
-	actQuickHome, actQuickBili, actQuickDouyin, actQuickTikTok,
+	actQuickHome, actQuickBili, actQuickDouyin,
 }
 
 func (a *app) quickModeKeys(c *ui.Context) {
@@ -1237,8 +1227,8 @@ func (a *app) comboBoundIn(k keyCombo, scope keyScope) bool {
 	return false
 }
 
-// modeGroupKeys registers Ctrl+1..Ctrl+5: 主页 / 哔哩哔哩 / YouTube / 抖音 /
-// TikTok, in that fixed order whatever the navigation order or hiding says.
+// modeGroupKeys registers Ctrl+1..Ctrl+3: 主页 / 哔哩哔哩 / 抖音, in that
+// fixed order whatever the navigation order or hiding says.
 func (a *app) modeGroupKeys(c *ui.Context) {
 	for idx, id := range modeGroupActionIDs {
 		i := idx
@@ -1560,7 +1550,7 @@ func (a *app) noSpeed() bool {
 // Nexora): switching platform or video keeps it. settleSpeed applies it
 // once the presses stop; the bar reads speedOf, so it stays in sync.
 func (a *app) globalSpeed(s float64) {
-	for _, m := range []appMode{modeBili, modeDouyin, modeTikTok} {
+	for _, m := range []appMode{modeBili, modeDouyin} {
 		a.recordSpeed(m, s)
 	}
 	a.speedDue = time.Now().Add(speedSettle)
@@ -1588,7 +1578,7 @@ func (a *app) resetSpeed() {
 	}
 	prev := a.previousSpeeds[a.mode]
 	if prev <= 0 {
-		for _, m := range []appMode{modeBili, modeDouyin, modeTikTok} {
+		for _, m := range []appMode{modeBili, modeDouyin} {
 			if a.previousSpeeds[m] > 0 {
 				prev = a.previousSpeeds[m]
 				break

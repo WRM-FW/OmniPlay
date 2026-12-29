@@ -1,11 +1,11 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"net/http"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // #1570: 设置 takes buttons off the rail beside the video and puts 下载 on it,

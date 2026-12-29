@@ -1,12 +1,12 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 // The browser's tab keys bind in 快捷键 as the others do, their defaults

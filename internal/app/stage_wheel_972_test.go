@@ -2,14 +2,14 @@ package app
 
 import (
 	"cmp"
+	"douyin/internal/dy"
 	"encoding/json"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 // stageWheelEnv is 推荐 playing three videos at half volume, the picture's

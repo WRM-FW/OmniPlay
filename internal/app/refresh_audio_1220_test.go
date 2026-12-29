@@ -1,9 +1,9 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 // A refresh that saves the list stops the video playing in it, keeping its

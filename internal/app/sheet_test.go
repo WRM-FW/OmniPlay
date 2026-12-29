@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/png"
@@ -16,9 +18,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/tiktok"
-	"github.com/egoist/mygo/ui"
 )
 
 // fakeDouyin is a dy.Client whose requests reach h rather than Douyin, its
@@ -223,18 +222,9 @@ func TestSheetFeedRequests(t *testing.T) {
 }
 
 // 大家都在搜 atop the comments searches its word, which the search box then
-// shows; so does a search word linked in a comment. TikTok's client stands
-// in: Douyin's signs a search and its accounts on two goroutines sharing one
-// random source, which the race detector flags (internal/sign).
+// shows; so does a search word linked in a comment.
 func TestSearchPromptBarAndLink(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `{}`) }))
-	defer srv.Close()
-	t.Setenv("HOME", t.TempDir())
-	client, err := tiktok.New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	client.SetBaseURLForTest(srv.URL)
+	client, _ := fakeDouyin(t, func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `{}`) })
 	for _, tc := range []struct{ name, click, word string }{
 		{"bar", "大家都在搜：猫咪", "猫咪"},
 		{"link", "小狗", "小狗"},
@@ -242,7 +232,7 @@ func TestSearchPromptBarAndLink(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			p := stub("推荐", 1)
 			ready(t, p.list[0])
-			a := withRoots(&app{mode: modeTikTok, tt: client, pages: []*page{p}, posted: make(chan func(), 64)})
+			a := withRoots(&app{mode: modeDouyin, c: client, pages: []*page{p}, posted: make(chan func(), 64)})
 			text := "去搜小狗吧"
 			start := strings.Index(text, "小狗")
 			a.sheet = &sheet{done: true, v: dy.Video{ID: "v"}, searchPrompt: dy.SearchPrompt{Hint: "大家都在搜", Word: "猫咪"},
@@ -324,11 +314,6 @@ func TestSheetTabsFitNarrowPanel(t *testing.T) {
 	if r := narrow[len(narrow)-1]; r.W < 28 {
 		t.Errorf("close button squeezed to %+v", r)
 	}
-	a.mode = modeTikTok
-	tt := ui.NewTester(func(c *ui.Context) { a.commentPanel(c, sh, sideW(1100)) }, 1100, 760)
-	if tt.HasText("合集") || tt.HasText("相关推荐") || !tt.HasText("TA的作品") {
-		t.Fatalf("TikTok tabs: %q", tt.Texts())
-	}
 }
 
 // idle runs tt's frames until it asks for none, as an idle panel must.
@@ -368,11 +353,27 @@ func TestVideoSheetShortcuts(t *testing.T) {
 				}
 			}
 
+			// F is fullscreen, not the author panel: it enters and leaves
+			// without opening the side panel.
 			tt.Key(0, ui.KeyF)
+			tt.Advance(500 * time.Millisecond)
+			if !a.theater || a.sheet != nil {
+				t.Fatalf("F: theater %v, panel %+v; want fullscreen, no panel", a.theater, a.sheet)
+			}
+			tt.Key(0, ui.KeyF)
+			tt.Advance(500 * time.Millisecond)
+			if a.theater != theater || a.sheet != nil {
+				t.Fatalf("F again: theater %v, panel %+v; want back to theater=%t, no panel", a.theater, a.sheet, theater)
+			}
+
+			// The avatar opens TA的作品, sliding in.
+			if err := tt.Click("TA的作品"); err != nil {
+				t.Fatal(err)
+			}
 			tt.Advance(videoSheetMotion.Duration / 2)
 			moving, ok := tt.Find("关闭评论")
 			if !ok {
-				t.Fatal("F did not open the side panel")
+				t.Fatal("avatar did not open the side panel")
 			}
 			tt.Advance(videoSheetMotion.Duration)
 			settled, ok := tt.Find("关闭评论")
@@ -380,8 +381,19 @@ func TestVideoSheetShortcuts(t *testing.T) {
 				t.Fatalf("works did not slide in: from %+v to %+v, texts %q", moving, settled, tt.Texts())
 			}
 			press(ui.KeyX, "这一条视频的评论")
-			press(ui.KeyF, "还没有作品")
-			press(ui.KeyF, "")
+			clickWorks := func(text string) {
+				t.Helper()
+				if err := tt.Click("TA的作品"); err != nil {
+					t.Fatal(err)
+				}
+				tt.Advance(500 * time.Millisecond)
+				_, panel := tt.Find("关闭评论")
+				if panel != (text != "") || text != "" && !tt.HasText(text) {
+					t.Fatalf("avatar: want panel with %q, got %q", text, tt.Texts())
+				}
+			}
+			clickWorks("还没有作品")
+			press(ui.KeyEscape, "")
 			press(ui.KeyX, "这一条视频的评论")
 			press(ui.KeyX, "")
 		})

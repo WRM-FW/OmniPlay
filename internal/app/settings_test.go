@@ -68,11 +68,11 @@ func TestSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	// The nav 设置 entry lands on 频道与账号 (默认启动页 / 来源 / 账号总览).
-	if !a.settingsOpen || a.settingsPage != settingsChannels || !tt.HasText("默认启动页") {
+	// The nav 设置 entry lands on 平台与账号 for the current mode.
+	if !a.settingsOpen || a.settingsPage != settingsModes || !tt.HasText("抖音启动页") {
 		t.Fatalf("dialog: %q", tt.Texts())
 	}
-	if err := tt.Click("平台设置"); err != nil {
+	if err := tt.Click("平台与账号"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -550,7 +550,7 @@ func TestLoginEntries(t *testing.T) {
 	openAccount := func() {
 		a.settingsOpen = true
 		tt.Frame()
-		if err := tt.Click("频道与账号"); err != nil {
+		if err := tt.Click("平台与账号"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
@@ -596,18 +596,19 @@ func TestSettingsSelectPopupBackgroundOpaque(t *testing.T) {
 	t.Parallel()
 	for _, theme := range []string{"dark", "light"} {
 		t.Run(theme, func(t *testing.T) {
-			a := withRoots(&app{pages: []*page{stub("推荐", 1)}, settingsOpen: true})
+			a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
+			a.openSettings(settingsLook)
 			a.orbit.theme = theme
 			tt := newTester(a)
 			tt.Frame()
-			clickScrolledDrain(t, a, tt, "TikTok 区域选择")
+			clickScrolledDrain(t, a, tt, "界面字体选择")
 			tt.Frame()
-			if !tt.HasText("JP") || !tt.HasText("TW") {
+			if !tt.HasText("跟随系统") || !tt.HasText("自定义字体") {
 				t.Fatalf("select popup did not open: %q", tt.Texts())
 			}
-			r, ok := tt.Find("TW")
+			r, ok := tt.Find("自定义字体")
 			if !ok {
-				t.Fatal("missing TW option")
+				t.Fatal("missing 自定义字体 option")
 			}
 			img := tt.Image()
 			// The option row sits on an opaque panel across its width
@@ -670,16 +671,17 @@ func TestDockLabelsSetting(t *testing.T) {
 }
 
 // 抖音启动页 (#257), chosen in 设置, is the root 抖音 opens on at the next
-// launch; settings written before it open on 引力场 as they did.
+// launch: 精选 by default, as settings written before it (or naming the
+// old 引力场/精选 values) now open, or 推荐 when chosen.
 func TestLaunchPageSetting(t *testing.T) {
 	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	if err := os.WriteFile(file, []byte(`{"autoNext":true,"mode":"douyin"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	old := withRoots(&app{pages: []*page{stub("推荐", 1)}, home: &page{title: "引力场"}})
+	old := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	old.loadSettings(file)
-	if old.launchRoot() != old.home {
+	if old.launchRoot() != old.picks {
 		t.Fatalf("settings from before #257 open on %q", old.launchRoot().title)
 	}
 
@@ -695,16 +697,16 @@ func TestLaunchPageSetting(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing 抖音启动页选择: %q", tt.Texts())
 	}
-	tt.ClickAt(r.X+r.W*0.56, r.Y+r.H/2)
+	tt.ClickAt(r.X+r.W*0.75, r.Y+r.H/2) // 推荐, the second segment
 	tt.Frame()
-	if a.launchPage != "picks" {
-		t.Fatalf("launchPage = %q after clicking 精选 (rect=%+v)", a.launchPage, r)
+	if a.launchPage != "feed" {
+		t.Fatalf("launchPage = %q after clicking 推荐 (rect=%+v)", a.launchPage, r)
 	}
 	flushTestSettings(t, a)
 	next := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	next.loadSettings(file)
-	if next.launchRoot() != next.picks {
-		t.Fatalf("精选 chosen: the next launch opens on %q", next.launchRoot().title)
+	if next.launchRoot() != next.feed {
+		t.Fatalf("推荐 chosen: the next launch opens on %q", next.launchRoot().title)
 	}
 }
 
@@ -722,7 +724,6 @@ func TestSettingsSmartContextEntryAndQuickJump(t *testing.T) {
 		{"home", modeHome, modeGroupHome, "主页"},
 		{"bili", modeBili, modeGroupBili, "哔哩哔哩"},
 		{"douyin", modeDouyin, modeGroupDouyin, "抖音"},
-		{"tiktok", modeTikTok, modeGroupTikTok, "TikTok"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -764,7 +765,7 @@ func TestSettingsSmartContextEntryAndQuickJump(t *testing.T) {
 	}
 }
 
-// The mode capsules inside 平台设置 (主页/哔哩哔哩/抖音·TikTok) stay on a
+// The mode capsules inside 平台设置 (主页/哔哩哔哩/抖音) stay on a
 // strict single row and switch cleanly across all three.
 func TestSettingsSingleRowModeGroupCapsules(t *testing.T) {
 	t.Parallel()
@@ -781,7 +782,7 @@ func TestSettingsSingleRowModeGroupCapsules(t *testing.T) {
 	}{
 		{"主页", modeGroupHome, "来源筛选"},
 		{"哔哩哔哩", modeGroupBili, "B 站空降助手"},
-		{"抖音 · TikTok", modeGroupDouyin, "抖音启动页"},
+		{"抖音", modeGroupDouyin, "抖音启动页"},
 	}
 
 	// The mode names also appear in the 默认启动页 segmented control and
@@ -801,45 +802,28 @@ func TestSettingsSingleRowModeGroupCapsules(t *testing.T) {
 	}
 }
 
-// Douyin + TikTok accounts coexist in settings without state corruption.
-func TestSettingsCoexistingShortAccounts(t *testing.T) {
+// The Douyin account row shows in 平台设置, with no removed platform's row.
+func TestSettingsShortAccount(t *testing.T) {
 	t.Parallel()
 	a := withRoots(&app{
 		pages:    []*page{stub("推荐", 1)},
 		c:        &dy.Client{},
 		signedIn: true,
 		me:       dy.User{Name: "抖音主号"},
-		ttSnap:   &platformSnapshot{signedIn: true, me: dy.User{Name: "TikTok号"}},
 	})
 	tt := newTester(a)
 	tt.SetSize(1024, 720)
 	a.openModeSettings(modeDouyin)
 	tt.Frame()
 
-	// Both Douyin and TikTok account rows coexist simultaneously.
-	for _, want := range []string{"抖音账号", "抖音主号", "TikTok 账号", "TikTok号"} {
+	for _, want := range []string{"抖音账号", "抖音主号", "抖音启动页"} {
 		if !tt.HasText(want) {
-			t.Fatalf("短视频 missing %q: %q", want, tt.Texts())
+			t.Fatalf("抖音 missing %q: %q", want, tt.Texts())
 		}
 	}
-
-	// Both platforms' sections show together in the merged entry.
-	if !tt.HasText("TikTok 区域") || !tt.HasText("抖音启动页") {
-		t.Fatalf("merged entry missing a platform section: %q", tt.Texts())
+	if tt.HasText("TikTok 账号") || tt.HasText("TikTok 区域") {
+		t.Fatalf("removed platform rows shown: %q", tt.Texts())
 	}
-
-	// While in TikTok mode, Douyin's inactive state is read from dySnap without corrupting TikTok's active state.
-	a.mode = modeTikTok
-	a.dySnap = &platformSnapshot{signedIn: true, me: dy.User{Name: "后台抖音"}}
-	a.signedIn, a.me = true, dy.User{Name: "当前TikTok"}
-	a.openModeSettings(modeTikTok)
-	tt.Frame()
-	for _, want := range []string{"TikTok 账号", "当前TikTok", "抖音账号", "后台抖音"} {
-		if !tt.HasText(want) {
-			t.Fatalf("TikTok mode missing coexisting account %q: %q", want, tt.Texts())
-		}
-	}
-
 }
 
 func TestSettingsTrayHints(t *testing.T) {
@@ -926,7 +910,7 @@ func TestSettingsKeysScopeFilterPills(t *testing.T) {
 	a.openSettings(settingsKeys)
 	tt.Frame()
 
-	for _, pill := range []string{"全部", "全局与切模式", "通用播放", "抖音 · TikTok", "哔哩哔哩"} {
+	for _, pill := range []string{"全部", "全局与切模式", "通用播放", "抖音", "哔哩哔哩"} {
 		if !tt.HasText(pill) {
 			t.Fatalf("shortcuts page missing scope pill %q: %q", pill, tt.Texts())
 		}
@@ -940,7 +924,7 @@ func TestSettingsKeysScopeFilterPills(t *testing.T) {
 		t.Fatalf("bili scope filter failed: scope=%q texts=%q", a.settingsKeyScope, tt.Texts())
 	}
 
-	if err := tt.Click("抖音 · TikTok"); err != nil {
+	if err := tt.Click("抖音"); err != nil {
 		t.Fatalf("click 抖音 · TikTok pill: %v", err)
 	}
 	tt.Frame()

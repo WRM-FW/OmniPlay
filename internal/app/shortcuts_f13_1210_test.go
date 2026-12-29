@@ -2,10 +2,10 @@ package app
 
 import (
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"runtime"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 // #1210: F13–F24 bind, parse, persist, qualify as global hotkeys (alone or

@@ -41,7 +41,7 @@ const (
 	splitPickFeedWide  = 24
 	splitWideThreshold = float32(720)
 
-	// A pick is a poster for the portrait sources (抖音, TikTok) and a
+	// A pick is a poster for the portrait source (抖音) and a
 	// 16:9 cover for the rest. Wide panes (detached secondary windows or zoomed
 	// split panes) align with the main screen's card scale; narrow docked panes
 	// stay compact and fall back to list rows when two 16:9 covers do not fit.

@@ -1,10 +1,10 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"image/color"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 // Stepping to another wide video, opening its comments, going full screen

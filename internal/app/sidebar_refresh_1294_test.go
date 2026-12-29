@@ -11,15 +11,13 @@ import (
 	"time"
 )
 
+// clickDockItem clicks label's sidebar entry: the leftmost element of that
+// name. The unified sidebar's entries sit right of the mode rail (X=90 in
+// the test window), so a fixed left-edge cutoff no longer finds them.
 func clickDockItem(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
-	for _, info := range tt.AccessAll() {
-		if info.Name == label && info.Bounds.W > 0 && info.Bounds.X < 90 {
-			tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
-			return
-		}
-	}
-	t.Fatalf("dock item %q not found in left sidebar; texts=%q", label, tt.Texts())
+	r := railButton(t, tt, label)
+	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
 }
 
 func assertNoRefreshBtn(t *testing.T, tt *ui.Tester, where string) {
@@ -47,7 +45,7 @@ func waitAppPost(t *testing.T, a *app, tt *ui.Tester, what string, cond func() b
 	t.Fatalf("timeout waiting for %s; texts=%q", what, tt.Texts())
 }
 
-func TestSidebarRefresh1294_BiliPopularAndTikTok(t *testing.T) {
+func TestSidebarRefresh1294_BiliPopularAndDouyin(t *testing.T) {
 	t.Parallel()
 	var popCalls atomic.Int32
 	svc := &stubBiliService{
@@ -74,14 +72,14 @@ func TestSidebarRefresh1294_BiliPopularAndTikTok(t *testing.T) {
 	tt.Key(0, ui.KeyF5)
 	waitUntil(t, a, tt, "bili popular 3", func() bool { return tt.HasText("B站热门批3") })
 
-	a.ttFeed = numberedList("For You", false)
-	a.mode = modeTikTok
-	a.pages = []*page{a.ttFeed}
+	a.feed = numberedList("推荐", false)
+	a.mode = modeDouyin
+	a.pages = []*page{a.feed}
 	a.fill()
-	settleList(t, a, tt, a.ttFeed)
-	clickDockItem(t, tt, "For You")
-	settleList(t, a, tt, a.ttFeed)
-	if got := firstDesc(a.ttFeed); got != "For You第2批" {
-		t.Fatalf("after For You re-click = %q, want For You第2批", got)
+	settleList(t, a, tt, a.feed)
+	clickDockItem(t, tt, "推荐")
+	settleList(t, a, tt, a.feed)
+	if got := firstDesc(a.feed); got != "推荐第2批" {
+		t.Fatalf("after 推荐 re-click = %q, want 推荐第2批", got)
 	}
 }

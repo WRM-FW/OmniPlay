@@ -1,9 +1,9 @@
 package app
 
 import (
-	"testing"
 	"douyin/internal/dy"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 // sheetTabsEnv is the comments panel w wide, open on 评论 4729, beside a

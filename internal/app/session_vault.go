@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -16,7 +17,6 @@ import (
 	"douyin/internal/davsync"
 	"douyin/internal/dy"
 	"douyin/internal/securestore"
-	"douyin/internal/tiktok"
 )
 
 const (
@@ -62,14 +62,13 @@ func (st *sessionVaultUIState) selectAll(on bool) {
 	}
 }
 
-// isSessionVaultAllowedPath reports whether rel is one of the four
+// isSessionVaultAllowedPath reports whether rel is one of the two
 // platforms' session files. A vault or backup from before the OmniPlay
 // trim may carry other modes' sessions; those are not taken in.
 func isSessionVaultAllowedPath(rel string) bool {
 	switch rel {
 	case "Douyin/cookies.json", "Douyin/" + dy.LoginsFile,
-		"Douyin/bilibili-session.json", "Douyin/bilibili-device.json", "Douyin/" + bili.AccountsFile,
-		"TikTok/cookies.json":
+		"Douyin/bilibili-session.json", "Douyin/bilibili-device.json", "Douyin/" + bili.AccountsFile:
 		return true
 	}
 	return false
@@ -84,7 +83,7 @@ func openSessionVault(raw []byte, password string) (sessionVaultPayload, error) 
 }
 
 // profileDir is where settings.json and the platforms' session files live;
-// configRoot is its parent, which TikTok's folder sits beside.
+// configRoot is its parent.
 func (a *app) profileDir() string {
 	if a.settingsFile == "" {
 		return ""
@@ -100,7 +99,7 @@ func (a *app) configRoot() string {
 }
 
 // collectSessionVaultPlatforms is each signed-in platform's session files,
-// grouped for the encrypted export. Only 哔哩哔哩 / YouTube / 抖音 / TikTok.
+// grouped for the encrypted export. Only 哔哩哔哩 / 抖音.
 func (a *app) collectSessionVaultPlatforms() []sessionVaultPlatform {
 	profileDir := a.profileDir()
 	if profileDir == "" {
@@ -138,13 +137,6 @@ func (a *app) collectSessionVaultPlatforms() []sessionVaultPlatform {
 	if files := collectLocal("bilibili-session.json"); len(files) > 0 {
 		push("bilibili", "哔哩哔哩", append(files, collectLocal("bilibili-device.json", bili.AccountsFile)...))
 	}
-	if b := readNonEmpty(filepath.Join(configRoot, "TikTok", "cookies.json")); len(b) > 0 {
-		push("tiktok", "TikTok", []davsync.File{{Path: "TikTok/cookies.json", Data: b}})
-	} else if sysRoot, err := appUserConfigDir(); err == nil && filepath.Clean(sysRoot) == filepath.Clean(configRoot) {
-		if raw, err := tiktok.ExportPersistedCookiesJSON(); err == nil && len(bytes.TrimSpace(raw)) > 0 {
-			push("tiktok", "TikTok", []davsync.File{{Path: "TikTok/cookies.json", Data: raw}})
-		}
-	}
 	return out
 }
 
@@ -159,7 +151,7 @@ func (a *app) collectSessionFiles() []davsync.File {
 }
 
 // importSessionFiles puts session files from a vault, a WebDAV backup or
-// auto-sync in place. Only the four platforms' paths are taken; account
+// auto-sync in place. Only the two platforms' paths are taken; account
 // lists merge with this computer's, so no login here is dropped. A
 // platform taken in has its in-memory state dropped or reloaded, so the
 // next visit reads the imported session.
@@ -168,6 +160,9 @@ func (a *app) importSessionFiles(files []davsync.File) error {
 	if configRoot == "" {
 		return errors.New("找不到设置文件夹")
 	}
+	files = slices.DeleteFunc(slices.Clone(files), func(f davsync.File) bool {
+		return f.Path == "TikTok/cookies.json" // a removed platform's session, ignored
+	})
 	for _, f := range files {
 		if !isSessionVaultAllowedPath(f.Path) || len(bytes.TrimSpace(f.Data)) == 0 {
 			return errors.New("登录会话包含无效路径，已取消导入")
@@ -195,16 +190,13 @@ func (a *app) importSessionFiles(files []davsync.File) error {
 			}
 		}
 	}
-	if touched["TikTok/cookies.json"] && a.tt != nil {
-		_ = a.tt.ReloadCookies()
-	}
 	if (touched["Douyin/bilibili-session.json"] || touched["Douyin/"+bili.AccountsFile]) && a.bili != nil {
 		a.biliClose()
 	}
 	return nil
 }
 
-// filterSessionVaultItems keeps only the four platforms' files, so a vault
+// filterSessionVaultItems keeps only the two platforms' files, so a vault
 // exported before the trim offers just what OmniPlay can take in.
 func filterSessionVaultItems(items []sessionVaultPlatform) []sessionVaultPlatform {
 	var out []sessionVaultPlatform

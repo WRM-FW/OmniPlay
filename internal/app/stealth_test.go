@@ -1,11 +1,11 @@
 package app
 
 import (
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 type fakeStealthWin struct {

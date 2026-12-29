@@ -9,12 +9,12 @@ import (
 
 func TestFocusSearchShortcut(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []appMode{modeDouyin, modeTikTok, modeBili} {
+	for _, mode := range []appMode{modeDouyin, modeBili} {
 		t.Run(mode.String(), func(t *testing.T) {
 			var a *app
 			var tt *ui.Tester
 			switch mode {
-			case modeDouyin, modeTikTok:
+			case modeDouyin:
 				p := stub("推荐", 1)
 				ready(t, p.list[0])
 				a = withRoots(&app{mode: mode, pages: []*page{p}})

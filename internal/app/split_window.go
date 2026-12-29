@@ -1,9 +1,9 @@
 package app
 
 import (
-	"log"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"log"
 )
 
 // splitWindowTitle returns the window title key for the detached secondary
@@ -232,7 +232,7 @@ func (a *app) openSplitWindow(m appMode) {
 	}
 
 	if m != modeNone && !sideable(m) {
-		if (m == modeDouyin || m == modeTikTok) && sideable(a.mode) {
+		if (m == modeDouyin) && sideable(a.mode) {
 			a.splitVideo.hide()
 			a.splitVideo.player = nil
 			a.mainVideo.hide()
@@ -253,9 +253,9 @@ func (a *app) openSplitWindow(m appMode) {
 		a.mainVideo.player = nil
 		a.splitVideo.hide()
 		a.splitVideo.player = nil
-			if old := a.split.side; a.split.on && old != modeNone && old != m {
+		if old := a.split.side; a.split.on && old != modeNone && old != m {
 			a.suspendMode(old)
-			}
+		}
 		wasSplit := a.split.on
 		a.split.on = true
 		a.split.detached = true

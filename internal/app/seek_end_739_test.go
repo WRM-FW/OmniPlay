@@ -1,11 +1,11 @@
 package app
 
 import (
-	"testing"
-	"time"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/bili"
 	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
+	"testing"
+	"time"
 )
 
 // → tapped again and again in a video's last seconds used to clamp each seek
@@ -26,12 +26,9 @@ func TestTailSeeksEndTheEpisode(t *testing.T) {
 		modes := map[appMode]mode{}
 		vp := func() *fakeVideoPlayer { return &fakeVideoPlayer{dur: dur, pos: dur - 3*time.Second} }
 
-
 		bp := &biliPlayer{pl: players{vp: vp()}, detail: bili.VideoDetail{Pages: []bili.Page{{Index: 1}, {Index: 2}}}}
 		a.bili = &biliApp{player: bp, stack: []*biliPage{{kind: biliPagePlayer}}}
 		modes[modeBili] = mode{bp.pl.vp.(*fakeVideoPlayer), func() { a.biliTick(bp, bp.at(), bp.duration()) }, func() bool { return bp.finished }, func() *bool { return &bp.paused }}
-
-
 
 		return modes
 	}

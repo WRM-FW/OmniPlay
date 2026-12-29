@@ -1,10 +1,10 @@
 package app
 
 import (
-	"strings"
-	"time"
 	"douyin/internal/media"
 	"github.com/egoist/mygo/ui"
+	"strings"
+	"time"
 )
 
 // frameSheetEdge is the most pixels a preview sheet is decoded to a side:

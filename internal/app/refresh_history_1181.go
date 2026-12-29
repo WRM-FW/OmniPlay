@@ -2,7 +2,6 @@ package app
 
 import (
 	"douyin/internal/bili"
-
 )
 
 // Refresh history keeps the list state that a refresh replaced. It is attached
@@ -343,6 +342,3 @@ func (a *app) biliRefreshHistoryGoForward() bool {
 	a.redraw()
 	return true
 }
-
-
-

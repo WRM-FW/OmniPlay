@@ -339,10 +339,10 @@ func TestShortcutSeekStartShortVideos(t *testing.T) {
 		video dy.Video
 		want  bool
 	}{
-		{modeTikTok, dy.Video{ID: "clip"}, true},
+		{modeDouyin, dy.Video{ID: "clip"}, true},
 		{modeDouyin, dy.Video{ID: localIDPrefix + "clip"}, true},
 		{modeDouyin, dy.Video{Live: &dy.Live{}}, false},
-		{modeTikTok, dy.Video{Album: &dy.PhotoAlbum{Photos: []dy.Photo{{}, {}}}}, false},
+		{modeDouyin, dy.Video{Album: &dy.PhotoAlbum{Photos: []dy.Photo{{}, {}}}}, false},
 	} {
 		a.mode, s.v, a.indicator = tc.mode, tc.video, indicator{}
 		s.seeking, s.seekTarget = false, 42*time.Second

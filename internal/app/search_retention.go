@@ -1,10 +1,10 @@
 package app
 
 import (
-	"fmt"
-	"time"
 	"douyin/internal/hub"
+	"fmt"
 	"github.com/egoist/mygo/ui"
+	"time"
 )
 
 type searchRetentionChoice struct {

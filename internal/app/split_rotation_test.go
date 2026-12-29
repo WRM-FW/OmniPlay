@@ -1,8 +1,8 @@
 package app
 
 import (
-	"testing"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 func TestSplitRotationFollowsBiliVideo(t *testing.T) {
@@ -37,4 +37,3 @@ func TestSplitRotationFollowsBiliVideo(t *testing.T) {
 	tt.Frame()
 	check("back in main", &a.mainVideo)
 }
-

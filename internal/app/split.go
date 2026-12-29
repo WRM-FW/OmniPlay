@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/media"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"runtime"
 	"slices"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/media"
 )
 
 // 分屏 (#166) shares the window between two modes. The main pane is a.mode
@@ -16,8 +16,8 @@ import (
 // one state, so the two panes are always two modes, and opening the side's
 // mode in the main pane swaps them.
 //
-// The side holds the long-video modes, Bilibili and YouTube. 抖音 and TikTok
-// share a.pages, a.paused and the live room, which isShortVideo ties to
+// The side holds the long-video mode, Bilibili. 抖音
+// shares a.pages, a.paused and the live room, which isShortVideo ties to
 // a.mode, so they play in the main pane only, as does the aggregate home.
 type splitState struct {
 	on        bool
@@ -361,7 +361,7 @@ func (a *app) splitSetSide(m appMode) {
 }
 
 // splitSwap brings the side's mode to the main pane and the main's beside
-// it (switchMode does both). 抖音 and TikTok stay out of the side, which
+// it (switchMode does both). 抖音 stays out of the side, which
 // waits for 固定到分屏 then.
 func (a *app) splitSwap() {
 	if a.split.on && a.split.side != modeNone {

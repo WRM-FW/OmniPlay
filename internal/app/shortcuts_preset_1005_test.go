@@ -1,10 +1,10 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // presetApp is 推荐 with three videos at half volume, 设置 → 快捷键 open, and
@@ -48,7 +48,7 @@ func TestShortcut1005SplitPresetKeys(t *testing.T) {
 	for id, want := range map[keyActionID]string{
 		actPrev: "W", actNext: "未设置", actSeekBack: "未设置", actSeekForward: "未设置",
 		actVolumeUp: "↑  或  Shift + =", actVolumeDown: "↓  或  Shift + -",
-		actSpeedDown: "A  或  [  或  ←", actSpeedUp: "D  或  ]  或  →", actSpeedReset: "S  或  \\" ,
+		actSpeedDown: "A  或  [  或  ←", actSpeedUp: "D  或  ]  或  →", actSpeedReset: "S  或  \\",
 	} {
 		if got := a.bound(id).name; got != want {
 			t.Errorf("%s: %q; want %q", keyActions[id].id, got, want)

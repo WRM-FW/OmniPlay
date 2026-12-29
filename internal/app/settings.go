@@ -43,11 +43,10 @@ func normalizeDefaultVideoPanel(raw string) string {
 // normalizeDefaultStartMode is 默认启动页 as kept: "home", or one platform's
 // name. Anything else (a mode OmniPlay removed, a typo) starts at 主页.
 func normalizeDefaultStartMode(raw string) string {
-	// 抖音 and TikTok share one entry now; an old douyin/tiktok default
-	// page migrates to the merged entry.
+	// An old tiktok/short default page falls back to 抖音.
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "douyin", "tiktok", "short":
-		return "short"
+		return "douyin"
 	}
 	if m, ok := parseBuiltinAppMode(raw); ok {
 		return m.String()
@@ -56,7 +55,7 @@ func normalizeDefaultStartMode(raw string) string {
 }
 
 // normalizeHomeSources is the aggregate home's source chips as kept: the
-// platforms picked, in pick order, each once. nil means all four, as before
+// platforms picked, in pick order, each once. nil means all, as before
 // the chips were ever touched; an empty pick is kept as nil too, so the
 // home never opens with nothing to show.
 func normalizeHomeSources(in []string) []string {
@@ -94,8 +93,8 @@ func (a *app) setHomeSource(m appMode, on bool) {
 
 // defaultStartModeRow is 默认启动页: 主页, or straight into one platform.
 func (a *app) defaultStartModeRow(s *settingsUI) {
-	values := []string{"home", "bilibili", "short"}
-	labels := []string{"主页", "哔哩哔哩", "抖音 · TikTok"}
+	values := []string{"home", "bilibili", "douyin"}
+	labels := []string{"主页", "哔哩哔哩", "抖音"}
 	cur := labels[0]
 	for i, v := range values {
 		if v == normalizeDefaultStartMode(a.settingsSave.defaultStartMode) {
@@ -130,7 +129,6 @@ func (a *app) homeSourcesRows(s *settingsUI) {
 func (a *app) modeLayoutSettings(s *settingsUI) {
 	c := s.c
 	s.group("启动与频道", func() {
-		a.defaultStartModeRow(s)
 		ordered := a.modes.ordered()
 		for i, m := range ordered {
 			title := a.modeAboutOf(m).short
@@ -154,7 +152,7 @@ func (a *app) modeLayoutSettings(s *settingsUI) {
 				})
 			})
 		}
-		s.row("恢复默认顺序", "顺序与显示用于左侧导航和「循环切换模式」快捷键；Ctrl+1..3 固定为主页、哔哩哔哩、抖音·TikTok", func() {
+		s.row("恢复默认顺序", "顺序与显示用于左侧导航和「循环切换模式」快捷键；Ctrl+1..3 固定为主页、哔哩哔哩、抖音", func() {
 			if ui.Button(c.Key("modes-reset"), tl("恢复默认")).Disabled(a.modes.equal(modeLayout{})).Clicked() {
 				a.modes.reset()
 			}
@@ -238,10 +236,9 @@ type settings struct {
 	ReleaseSource         string             `json:"releaseSource,omitempty"` // 更新线路: the host asked first, "" for 自动
 	Theme                 string             `json:"theme,omitempty"`         // "", "light", or "dark"
 	Mode                  string             `json:"mode,omitempty"`
-	DefaultStartMode      string             `json:"defaultStartMode,omitempty"` // launch surface: "home" (default) or a platform name (bilibili/douyin/tiktok)
-	HomeSources           []string           `json:"homeSources,omitempty"`      // aggregate home source chips last picked, by platform name; nil for all four
+	DefaultStartMode      string             `json:"defaultStartMode,omitempty"` // launch surface: "home" (default) or a platform name (bilibili/douyin)
+	HomeSources           []string           `json:"homeSources,omitempty"`      // aggregate home source chips last picked, by platform name; nil for all
 	NavCollapsed          bool               `json:"navCollapsed,omitempty"`     // resident sidebar folded to the icon rail
-	ShortSource           string             `json:"shortSource,omitempty"`      // merged 抖音·TikTok entry: "douyin", "tiktok" or "both"
 	StartPage             string             `json:"startPage,omitempty"`        // 抖音's launch page: "" for 引力场, "picks" or "feed" (#257)
 	ModeOrder             []string           `json:"modeOrder,omitempty"`        // the modes' order in the lists, by appMode.String; nil for appMode's (#197)
 	ModeGroups            map[string]string  `json:"modeGroups,omitempty"`       // the user's group of a mode, by appMode.String; "" for by itself (#1737)
@@ -274,12 +271,10 @@ type settings struct {
 	SubtitleSidebar       bool               `json:"subtitleSidebar,omitempty"`        // 启用侧栏字幕列表 (#920)
 	DownloadWithSubtitles bool               `json:"downloadWithSubtitles,omitempty"`  // 下载视频时同步下载可用字幕 (#921)
 	AISubAutoCache        bool               `json:"aiSubAutoCache,omitempty"`         // AI 字幕识别完成后自动缓存为本地 .srt (#921)
-	ProxyURL              string             `json:"proxyUrl,omitempty"`               // TikTok's proxy, http(s):// or socks5://; "" finds the system's
-	TikTokRegion          string             `json:"tiktokRegion,omitempty"`           // e.g. "US", "JP", "GB"
-	TikTokAutoTranslate   *bool              `json:"tiktokAutoTranslate,omitempty"`    // nil or true auto-translates TikTok captions & comments (#1190)
+	ProxyURL              string             `json:"proxyUrl,omitempty"`               // overseas web proxy, http(s):// or socks5://; "" finds the system's
 	CommentBilingual      bool               `json:"commentBilingual,omitempty"`       // 自动双语: YouTube's comments and X's replies translate by themselves (#1510)
-	Subtitles             *bool              `json:"subtitles,omitempty"`              // nil or true shows WebVTT subtitles on TikTok and a local video
-	SubTranslate          *bool              `json:"subTranslate,omitempty"`           // nil or true translates TikTok's non-Chinese subtitles to Chinese
+	Subtitles             *bool              `json:"subtitles,omitempty"`              // nil or true shows WebVTT subtitles
+	SubTranslate          *bool              `json:"subTranslate,omitempty"`           // nil or true translates non-Chinese subtitles to Chinese
 	SubtitleSize          float32            `json:"subtitleSize,omitempty"`           // 字幕大小, a scale of subSizes; 0 for 标准
 	SeeThrough            float64            `json:"seeThrough,omitempty"`             // the main window's 透明度, 0 to maxSeeThrough
 	PipSeeThrough         *float64           `json:"pipSeeThrough,omitempty"`          // 小窗's (#1725); nil, as before it was its own, takes SeeThrough
@@ -333,7 +328,7 @@ type settings struct {
 	WindowBounds          *windowBounds      `json:"windowBounds,omitempty"`           // last normal main-window frame (#1114)
 	WheelZoom             bool               `json:"wheelZoom,omitempty"`              // 允许 Ctrl + 鼠标滚轮缩放界面 (#965)
 	Incognito             bool               `json:"incognito,omitempty"`              // 无痕模式: no watch record, and 观看记录 hides what it has (#1151)
-	RefreshOnEnter        bool               `json:"refreshOnEnter,omitempty"`         // 进入时刷新: 抖音 and TikTok load anew each time one is switched to (#1154)
+	RefreshOnEnter        bool               `json:"refreshOnEnter,omitempty"`         // 进入时刷新: 抖音 loads anew each time it is switched to (#1154)
 	RefreshSavesProgress  bool               `json:"refreshSavesProgress,omitempty"`   // 刷新时保留列表与位置，供侧键后退恢复 (#1181)
 	EscapeRefresh         bool               `json:"escapeRefresh,omitempty"`          // 根页 Esc 无可退时刷新 (#1182)
 	DefaultVideoPanel     string             `json:"defaultVideoPanel,omitempty"`      // "", "comments", "author" or "related" (#1185)
@@ -551,8 +546,6 @@ func (s settings) equal(other settings) bool {
 		s.SubtitleSidebar == other.SubtitleSidebar && s.DownloadWithSubtitles == other.DownloadWithSubtitles && s.AISubAutoCache == other.AISubAutoCache &&
 		normalizeDanmakuFormat(s.DownloadDanmakuFormat) == normalizeDanmakuFormat(other.DownloadDanmakuFormat) &&
 		s.ProxyURL == other.ProxyURL &&
-		s.TikTokRegion == other.TikTokRegion &&
-		eqBoolPtr(s.TikTokAutoTranslate, other.TikTokAutoTranslate, true) &&
 		s.CommentBilingual == other.CommentBilingual &&
 		eqBoolPtr(s.Subtitles, other.Subtitles, true) &&
 		eqBoolPtr(s.SubTranslate, other.SubTranslate, true) &&
@@ -967,17 +960,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 		a.browserClearPendingRestore()
 		// 默认启动页 wins over the mode last left in, once it is saved;
 		// a settings file from before it existed keeps its mode once.
-		if normalizeDefaultStartMode(s.DefaultStartMode) == "short" {
-			// The merged entry opens as picked: one platform, or the aggregate.
-			switch normalizeShortSource(s.ShortSource) {
-			case "tiktok":
-				a.mode = modeTikTok
-			case "both":
-				a.mode, a.shortAgg = modeDouyin, true
-			default:
-				a.mode = modeDouyin
-			}
-		} else if s.DefaultStartMode != "" {
+		if s.DefaultStartMode != "" {
 			a.mode = parseAppMode(normalizeDefaultStartMode(s.DefaultStartMode))
 		} else {
 			a.mode = parseAppMode(s.Mode)
@@ -1008,7 +991,6 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.settingsSave.defaultStartMode = normalizeDefaultStartMode(s.DefaultStartMode)
 	a.settingsSave.homeSources = normalizeHomeSources(s.HomeSources)
 	a.settingsSave.navCollapsed = s.NavCollapsed
-	a.settingsSave.shortSource = normalizeShortSource(s.ShortSource)
 	a.localFavDockOff = s.LocalFavDockOff
 	a.watchBarHex = normalizeHexColor(s.WatchBarColor)
 	a.hiddenDocks = parseHiddenDocks(s.HiddenDocks)
@@ -1094,8 +1076,6 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.dmPrefs.normalize()
 	a.subtitlesOff = s.Subtitles != nil && !*s.Subtitles
 	a.subTranslateOff = s.SubTranslate != nil && !*s.SubTranslate
-	a.ttAutoTranslate = s.TikTokAutoTranslate == nil || *s.TikTokAutoTranslate
-	a.ttAutoTransSet = true
 	a.commentBilingual = s.CommentBilingual
 	a.subSize = s.SubtitleSize
 	a.seeThrough = min(maxSeeThrough, max(0, s.SeeThrough))
@@ -1196,7 +1176,6 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.settingsSave.replyAutoLoad = s.ReplyAutoLoad
 	a.settingsSave.biliWindowSize = s.BiliWindowSize
 	a.sponsor.on, a.sponsor.server, a.sponsor.policy = s.BiliSponsor, s.BiliSponsorServer, loadSponsorPolicy(s.BiliSponsorPolicy)
-	a.applyTikTokRegion(s.TikTokRegion)
 	if a.host != nil {
 		a.proxyURL = s.ProxyURL // the services are the first window's, which sets theirs
 	} else if s.ProxyURL != "" && load || s.ProxyURL != a.proxyURL {
@@ -1209,10 +1188,6 @@ func (a *app) applySettings(s settings, load bool, file string) {
 // current is the settings as they are now.
 func (a *app) current() settings {
 	dm := a.danmakuStyle()
-	region := a.ttRegion
-	if region == "" || region == "US" {
-		region = ""
-	}
 	var subs, subTr, dmMerge *bool
 	if a.dmMergeOff {
 		f := false
@@ -1319,7 +1294,6 @@ func (a *app) current() settings {
 		DefaultStartMode:      onOff(normalizeDefaultStartMode(a.settingsSave.defaultStartMode) == "home", "", normalizeDefaultStartMode(a.settingsSave.defaultStartMode)),
 		HomeSources:           normalizeHomeSources(a.settingsSave.homeSources),
 		NavCollapsed:          a.settingsSave.navCollapsed,
-		ShortSource:           normalizeShortSource(a.settingsSave.shortSource),
 		StartPage:             a.launchPage,
 		ModeOrder:             modeOrder,
 		HiddenModes:           hiddenModes,
@@ -1356,8 +1330,6 @@ func (a *app) current() settings {
 		DownloadWithSubtitles: a.subPanel.dlSubs,
 		AISubAutoCache:        a.subPanel.aiCache,
 		ProxyURL:              a.proxyURL,
-		TikTokRegion:          region,
-		TikTokAutoTranslate:   onOff(!a.ttAutoTransSet || a.ttAutoTranslate, (*bool)(nil), new(false)),
 		CommentBilingual:      a.commentBilingual,
 		Subtitles:             subs,
 		SubTranslate:          subTr,
@@ -1494,7 +1466,6 @@ type settingsWriter struct {
 	defaultStartMode string
 	homeSources      []string
 	navCollapsed     bool
-	shortSource      string
 
 	// Hold-forward temporary playback speed persisted across restarts (#518).
 	boostRate float64
@@ -1780,8 +1751,8 @@ const (
 )
 
 var settingsPageNames = [...]string{
-	settingsModes:    "平台设置",
-	settingsChannels: "频道与账号",
+	settingsModes:    "平台与账号",
+	settingsChannels: "平台与账号",
 	settingsWatch:    "播放与弹幕",
 	settingsLook:     "外观与窗口",
 	settingsNetwork:  "网络与互联",
@@ -1793,15 +1764,14 @@ var settingsNavSections = []struct {
 	title string
 	pages []settingsPage
 }{
-	{"模式与频道", []settingsPage{settingsModes, settingsChannels}},
+	{"模式与频道", []settingsPage{settingsModes}},
 	{"全局体验", []settingsPage{settingsWatch, settingsLook, settingsNetwork, settingsKeys, settingsAbout}},
 }
 
 var settingsModeGroupLabels = [modeGroupCount]string{
-	modeGroupHome:    "主页",
-	modeGroupBili:    "哔哩哔哩",
-	modeGroupDouyin:  "抖音",
-	modeGroupTikTok:  "TikTok",
+	modeGroupHome:   "主页",
+	modeGroupBili:   "哔哩哔哩",
+	modeGroupDouyin: "抖音",
 }
 
 var settingsKeyScopes = []struct {
@@ -1810,7 +1780,7 @@ var settingsKeyScopes = []struct {
 	{"all", "全部"},
 	{"window", "全局与切模式"},
 	{"player", "通用播放"},
-	{"short", "抖音 · TikTok"},
+	{"short", "抖音"},
 	{"bili", "哔哩哔哩"},
 }
 
@@ -1834,8 +1804,8 @@ func (a *app) keyNote(id keyActionID) string {
 		return appMuteKeyNote
 	case actBrowserNextTab, actBrowserPrevTab:
 		return "右侧面板显示标签时，与右侧面板切换标签页相同的键归面板"
-	case actModeGroup1, actModeGroup2, actModeGroup3, actModeGroup4, actModeGroup5:
-		return "主页 / 哔哩哔哩 / 抖音·TikTok"
+	case actModeGroup1, actModeGroup2, actModeGroup3:
+		return "主页 / 哔哩哔哩 / 抖音"
 	case actWindowPin, actSeeThroughDown, actSeeThroughUp:
 		return "浏览器标签页模式下优先响应标签页快捷键"
 	}
@@ -1850,7 +1820,7 @@ func keyGroupScope(title string) string {
 		return "player"
 	case "播放":
 		return "player"
-	case "抖音 / TikTok", "本地视频":
+	case "抖音", "本地视频":
 		return "short"
 	case "哔哩哔哩":
 		return "bili"
@@ -1885,7 +1855,7 @@ func (a *app) openSettings(p settingsPage) {
 	a.settingsQuery = ""
 }
 
-// openModeSettings opens 平台设置 pre-selected to m's mode group.
+// openModeSettings opens 平台与账号 pre-selected to m's mode group.
 func (a *app) openModeSettings(m appMode) {
 	a.settingsModeGroup = modeGroupOf(m)
 	a.openSettings(settingsModes)
@@ -2052,12 +2022,12 @@ func (a *app) settingsDialog(c *ui.Context) {
 						})
 						ui.Box(c).Height(1).Background(pal.hairline)
 						if !searching && a.settingsPage == settingsModes {
-							// One capsule per entry: 主页 / 哔哩哔哩 / 抖音·TikTok.
+							// One capsule per entry: 主页 / 哔哩哔哩 / 抖音.
 							ui.Row(c.Key("settings-mode-groups")).Padding(10, 20, 10, 20).Gap(6).AlignItems(ui.Center).NoWrap().Children(func() {
 								for _, m := range []appMode{modeHome, modeBili, modeDouyin} {
 									gid := modeGroupOf(m)
-									on := gid == a.settingsModeGroup || (m == modeDouyin && a.settingsModeGroup == modeGroupTikTok)
-									label := onOff(m == modeDouyin, "抖音 · TikTok", modeAboutOf(m).short)
+									on := gid == a.settingsModeGroup
+									label := onOff(m == modeDouyin, "抖音", modeAboutOf(m).short)
 									b := ui.ButtonBase(c.Key("settings-mode-grp-" + m.String())).Role(ui.RoleTab).AccessSelected(on).
 										Label(tl(label)).Row().Grow(1).Shrink(1).MinWidth(0).Height(32).PaddingX(6).Gap(4).Radius(fluentRadiusControl).
 										AlignItems(ui.Center).Justify(ui.Center).FocusRing(false)
@@ -2373,9 +2343,8 @@ func (a *app) settingsBody(c *ui.Context) {
 		return
 	}
 	switch a.settingsPage {
-	case settingsModes:
+	case settingsModes, settingsChannels:
 		a.settingsModeGroupBody(s, a.settingsModeGroup)
-	case settingsChannels:
 		a.settingsChannelsBody(s, true)
 	case settingsWatch:
 		a.settingsWatchBody(s)
@@ -2396,7 +2365,7 @@ func (a *app) settingsSearchResults(s *settingsUI) {
 		a.settingsModeGroupBody(s, modeGroupID(i))
 	}
 	// Search across all global pages (skipping duplicated account overview in channels).
-	s.breadcrumb = "频道与账号"
+	s.breadcrumb = "平台与账号"
 	a.settingsChannelsBody(s, false)
 	s.breadcrumb = "播放与弹幕"
 	a.settingsWatchBody(s)
@@ -2466,7 +2435,7 @@ func (a *app) settingsModeHeader(s *settingsUI, m appMode, title string, isCurre
 
 func (a *app) settingsModeCard(s *settingsUI, m appMode, title string, isCurrent, collapsible bool, body func()) {
 	if s.searching() {
-		s.breadcrumb = "平台设置 · " + a.modeAboutOf(m).short
+		s.breadcrumb = "平台与账号 · " + a.modeAboutOf(m).short
 		s.group(title, body)
 		return
 	}
@@ -2481,33 +2450,8 @@ func (a *app) settingsModeCard(s *settingsUI, m appMode, title string, isCurrent
 	})
 }
 
-// shortSourceRow is the merged entry's 显示来源 pick （抖音 / TikTok /
-// 双平台）, shared with the nav sub-rows and the aggregate page's segmented
-// control through settingsSave.shortSource.
-func (a *app) shortSourceRow(s *settingsUI) {
-	s.row("显示来源", "抖音 · TikTok 入口打开的内容：只看抖音、只看 TikTok，或双平台一起看", func() {
-		labels := []string{"抖音", "TikTok", "双平台"}
-		values := []string{"douyin", "tiktok", "both"}
-		cur := labels[slices.Index(values, a.shortSource())]
-		s.seg("shortSource", "显示来源选择", cur, labels, func(v string) {
-			a.settingsSave.shortSource = values[slices.Index(labels, v)]
-		})
-	})
-}
-
 // settingsModeGroupBody is one mode's card: each group is a single mode now.
 func (a *app) settingsModeGroupBody(s *settingsUI, gid modeGroupID) {
-	if gid == modeGroupDouyin || gid == modeGroupTikTok {
-		// The merged entry's settings hold both platforms' sections, with
-		// the 显示来源 pick on top.
-		if s.searching() {
-			s.breadcrumb = "平台设置 · 抖音 · TikTok"
-		}
-		s.group("", func() { a.shortSourceRow(s) })
-		a.settingsModeSection(s, modeDouyin, a.mode == modeDouyin, false)
-		a.settingsModeSection(s, modeTikTok, a.mode == modeTikTok, false)
-		return
-	}
 	for _, m := range a.groupModes(gid) {
 		a.settingsModeSection(s, m, m == a.mode, false)
 	}
@@ -2548,9 +2492,6 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 				}
 			})
 			a.dmNotificationRows(s)
-			s.row("点赞不计入通知红点", "通知铃铛的未读数只算评论、回复与关注，下次启动生效", func() {
-				ui.Switch(c.Key("quietLikes"), &a.quietLikes).Label(tl("点赞不计入通知红点开关"))
-			})
 			s.row("抖音启动页", "进入抖音时优先打开的页面，下次启动生效", func() {
 				labels, cur := make([]string, len(launchPages)), ""
 				for i, l := range launchPages {
@@ -2570,11 +2511,6 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 				if ui.Switch(c.Key("skipLive"), &on).Label(tl("跳过直播开关")).Changed() {
 					a.setSkipLive(on)
 				}
-			})
-			s.row("连播刷到直播间", "未跳过直播间时，推荐与关注流开启连播刷到直播间后怎么做", func() {
-				s.seg("liveStay", "连播刷到直播间选择", liveStayLabels[a.liveStay], []string{liveStayLabels[false], liveStayLabels[true]}, func(v string) {
-					a.liveStay = v == liveStayLabels[true]
-				})
 			})
 			s.row("跳过广告带货", "推荐流自动跳过广告与带货推广", func() {
 				on := a.skipAds
@@ -2596,6 +2532,18 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 			}
 			qualityRow("douyinQuality", "视频清晰度", "视频清晰度选择", a.quality, qualityChoices, a.setQuality)
 			qualityRow("douyinLiveQuality", "直播清晰度", "直播清晰度选择", a.liveQuality, dyLiveQualityChoices, a.setLiveQuality)
+			subOn := !a.subtitlesOff
+			s.row("显示外语字幕", "视频自带的多语言字幕与本地视频字幕跟随此开关", func() {
+				if ui.Switch(c.Key("subtitles"), &subOn).Label(tl("显示字幕开关")).Changed() {
+					a.subtitlesOff = !subOn
+				}
+			})
+			trOn := !a.subTranslateOff
+			s.row("外语字幕自动译为中文", "外语字幕自动翻译为中文显示", func() {
+				if ui.Switch(c.Key("subTranslate"), &trOn).Label(tl("字幕自动译为中文开关")).Changed() {
+					a.subTranslateOff = !trOn
+				}
+			})
 			s.row("双击视频画面", "仅影响鼠标左键，双击空格仍为点赞", func() {
 				labels := []string{doubleLike: "点赞", doubleFullscreen: "全屏", doublePlayPause: "播放/暂停", doubleNone: "无"}
 				s.seg("douyinDoubleClick", "双击视频画面", labels[a.douyinDoubleClick], labels, func(v string) {
@@ -2614,18 +2562,6 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 					a.searchVideos = v == "视频"
 				})
 			})
-			s.row("隐藏抖音热搜", "搜索框下与引力场不再展示热搜榜，输入时的联想词照常", func() {
-				on := a.hideDouyinHot
-				if ui.Switch(c.Key("hideDouyinHot"), &on).Label(tl("隐藏抖音热搜开关")).Changed() {
-					a.setHideDouyinHot(on)
-				}
-			})
-			s.row("隐藏抖音猜你想搜", "搜索框下不再展示按你的观看与搜索推荐的搜索词，也不再请求；与「隐藏抖音热搜」互不影响", func() {
-				on := a.hideGuess
-				if ui.Switch(c.Key("hideDouyinGuess"), &on).Label(tl("隐藏抖音猜你想搜开关")).Changed() {
-					a.setHideDouyinGuess(on)
-				}
-			})
 			a.gridLayoutRows(s)
 			for _, dir := range a.lv.store.Folders {
 				s.row(dir, "本地视频目录", func() {
@@ -2642,100 +2578,9 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 		})
 		if s.searching() || !(collapsible && a.isModeCollapsed(modeDouyin)) {
 			if s.searching() {
-				s.breadcrumb = "平台设置 · 抖音"
+				s.breadcrumb = "平台与账号 · 抖音"
 			}
-			a.dyDockSettings(c, s)
 		}
-
-	case modeTikTok:
-		a.settingsModeCard(s, modeTikTok, "TikTok", isCurrent, collapsible, func() {
-			a.tiktokAccountRow(c, s.row)
-			a.startPageRow(c, s.row, modeTikTok)
-			curRegion, ok := normalizeTikTokRegion(a.ttRegion)
-			if !ok {
-				curRegion = "US"
-			}
-			isCustomRegion := !isPresetTikTokRegion(curRegion)
-			regionChoice := tiktokRegionOptionFor(curRegion)
-			if a.ttRegionCustomOpen {
-				regionChoice = tiktokRegionCustomChoice
-			}
-			s.row("TikTok 区域", "告诉 TikTok 你偏好的地区和语言", func() {
-				if tiktokRegionSelect(c.Key("ttRegion"), &regionChoice).Width(176).Label(tl("TikTok 区域选择")).Changed() {
-					if regionChoice == tiktokRegionCustomChoice {
-						a.ttRegionCustomOpen = true
-						if strings.TrimSpace(a.ttRegionDraft) == "" {
-							a.ttRegionDraft = curRegion
-						}
-					} else if code, ok := tiktokRegionCodeFromOption(regionChoice); ok {
-						a.ttRegionCustomOpen = false
-						a.ttRegionDraft = ""
-						a.applyTikTokRegion(code)
-						if a.isTikTok() && a.ttFeed != nil {
-							a.refresh(a.ttFeed)
-						}
-					}
-				}
-			})
-			if a.ttRegionCustomOpen || isCustomRegion {
-				if strings.TrimSpace(a.ttRegionDraft) == "" && isCustomRegion {
-					a.ttRegionDraft = curRegion
-				}
-				applyCustomRegion := func() {
-					code, valid := normalizeTikTokRegion(a.ttRegionDraft)
-					if !valid {
-						a.toast = "请输入两位英文字母国家/地区代码（如 NL、SE、NZ）"
-						return
-					}
-					a.ttRegionDraft = code
-					a.ttRegionCustomOpen = !isPresetTikTokRegion(code)
-					a.applyTikTokRegion(code)
-					if a.isTikTok() && a.ttFeed != nil {
-						a.refresh(a.ttFeed)
-					}
-					a.toast = fmt.Sprintf("TikTok 区域已切换为 %s", code)
-				}
-				s.row("自定义地区码", "输入两位 ISO 国家/地区代码（如 NL、SE、NZ），不区分大小写", func() {
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						in := ui.TextInput(c.Key("ttRegionCustom"), &a.ttRegionDraft).Width(96).
-							Placeholder(tl("例如 NL")).Label(tl("自定义地区码输入框"))
-						if in.Submitted() {
-							applyCustomRegion()
-						}
-						if ui.Button(c.Key("ttRegionApply"), tl("应用")).Clicked() {
-							applyCustomRegion()
-						}
-					})
-				})
-			}
-			subOn := !a.subtitlesOff
-			s.row("显示外语字幕", "TikTok 自动加载多语言字幕；本地视频的字幕也跟随此开关", func() {
-				if ui.Switch(c.Key("tt-subtitles"), &subOn).Label(tl("显示字幕开关")).Changed() {
-					a.subtitlesOff = !subOn
-				}
-			})
-			trOn := !a.subTranslateOff
-			s.row("外语字幕自动译为中文", "外语字幕自动翻译为中文显示", func() {
-				if ui.Switch(c.Key("tt-subTranslate"), &trOn).Label(tl("字幕自动译为中文开关")).Changed() {
-					a.subTranslateOff = !trOn
-				}
-			})
-			autoTr := a.ttAutoTranslate
-			s.row("标题与评论自动翻译", "在 TikTok 视频标题栏与评论区直接显示外语内容的译文，无需逐条点击翻译", func() {
-				if ui.Switch(c.Key("tt-autoTranslate"), &autoTr).Label(tl("TikTok 标题与评论自动翻译开关")).Changed() {
-					a.setTTAutoTranslate(autoTr)
-				}
-			})
-			proxyNote := "自动（系统代理）"
-			if strings.TrimSpace(a.proxyURL) != "" {
-				proxyNote = a.proxyURL
-			}
-			s.row("海外网络代理", proxyNote, func() {
-				if ui.Button(c.Key("tt-jump-network"), tl("前往网络设置")).Clicked() {
-					a.openSettings(settingsNetwork)
-				}
-			})
-		})
 
 	case modeBili:
 		a.settingsModeCard(s, modeBili, "哔哩哔哩", isCurrent, collapsible, func() {
@@ -2820,9 +2665,6 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 					})
 				})
 			}
-			s.row("稍后再看播完移出", biliWatchLaterDropNote, func() {
-				ui.Switch(c.Key("biliWatchLaterDrop"), &a.settingsSave.biliWatchLaterDrop).Label(tl("稍后再看播完移出开关"))
-			})
 			s.row("推荐与屏蔽管理", "管理已拉黑的 UP 主与减少推荐的内容", func() {
 				b := a.ensureBili()
 				a.biliFilterManageButton(c, b, "settings")
@@ -2838,10 +2680,6 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 				a.sponsorRows(c, s.row, s.seg)
 			})
 		})
-
-		if s.searching() || !(collapsible && a.isModeCollapsed(modeBili)) {
-			a.biliLayout().settings(c, s, "bili-dock", "B 站侧栏", biliDockResetNote, nil, a.leaveHiddenBiliPage)
-		}
 
 	}
 }
@@ -2896,7 +2734,7 @@ func (a *app) settingsChannelsBody(s *settingsUI, includeAccounts bool) {
 func (a *app) settingsWatchBody(s *settingsUI) {
 	c := s.c
 	s.group("通用播放", func() {
-		s.row("进入时刷新新内容", "开启后每次切到抖音或 TikTok 都刷新推荐，从新内容开始播放；关闭则接着上次看到的位置", func() {
+		s.row("进入时刷新新内容", "开启后每次切到抖音都刷新推荐，从新内容开始播放；关闭则接着上次看到的位置", func() {
 			ui.Switch(c.Key("refreshOnEnter"), &a.refreshOnEnter).Label(tl("进入时刷新新内容开关"))
 		})
 		s.row("刷新时保存之前浏览进度", "刷新前保存当前列表和位置，按后退侧键可恢复，最多保留最近 5 次", func() {
@@ -2904,7 +2742,7 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 				a.clearRefreshHistories()
 			}
 		})
-		s.row("播完自动连播", "抖音、TikTok 等短视频与 B 站分 P、合集、播放列表各自开关", func() {
+		s.row("播完自动连播", "抖音短视频与 B 站分 P、合集、播放列表各自开关", func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, tl("抖音")).FontSize(13).TextColor(pal.muted)
 				ui.Switch(c.Key("autoNext"), &a.autoNext).Label(tl("连播开关"))
@@ -2918,7 +2756,7 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 				a.startupVolPct = onOff(v == "固定音量", 50, 0)
 			})
 		})
-		s.row("分平台记忆音量", "开启后分别记住哔哩哔哩、抖音、TikTok 最后一次手动调节的音量，临时静音不会覆盖它", func() {
+		s.row("分平台记忆音量", "开启后分别记住哔哩哔哩、抖音最后一次手动调节的音量，临时静音不会覆盖它", func() {
 			if ui.Switch(c.Key("platformVolumeMemory"), &a.platformVolumeMemory).Label(tl("分平台记忆音量开关")).Changed() {
 				a.saveSettings()
 			}
@@ -3034,13 +2872,7 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 			s.row("切换视频时显示文案", "沉浸播放时切到新视频，先显示文案与控制栏，鼠标不动 2.5 秒后再隐藏", func() {
 				ui.Switch(c.Key("revealOnSwitch"), &a.revealOnSwitch).Label(tl("切换视频时显示文案开关"))
 			})
-			s.row("空闲时保留标题", "控制栏隐藏后，在底部保留单行作者与标题，不显示简介和遮罩", func() {
-				ui.Switch(c.Key("keepIdleCaption"), &a.keepIdleCaption).Label(tl("空闲时保留标题开关"))
-			})
 		}
-		s.row("系统关闭动画时保留上下滑动", "系统关闭「动画效果」或开启「减弱动态效果」时，抖音用滚轮或 ↑ / ↓ 切换视频仍整页滑动。默认跟随系统，直接切换", func() {
-			ui.Switch(c.Key("slideAlways"), &a.slideAlways).Label(tl("系统关闭动画时保留上下滑动开关"))
-		})
 		s.row("全屏隐藏进度条", "全屏播放时，控制栏隐藏后不再显示画面底部的细进度条。动一下鼠标，控制栏和进度条照常出现", func() {
 			ui.Switch(c.Key("fsHideProgress"), &a.fsHideProgress).Label(tl("全屏隐藏进度条开关"))
 		})
@@ -3049,12 +2881,6 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 			if ui.Switch(c.Key("linksInApp"), &on).Label(tl("在应用内打开链接开关")).Changed() {
 				a.linksInBrowser = !on
 				a.saveSettings()
-			}
-		})
-		s.row("默认展开抖音直播互动面板", "在直播间手动开关面板也会更新此设置", func() {
-			on := !a.liveChatHidden
-			if ui.Switch(c.Key("liveChat"), &on).Label(tl("默认展开抖音直播互动面板开关")).Changed() {
-				a.setLiveChatHidden(!on)
 			}
 		})
 		s.row("双击空格点赞", "关闭后连按空格只播放 / 暂停，单按立即响应且不会点赞", func() {
@@ -3074,9 +2900,6 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 					a.biliImmersivePanel = "" // the choice just made goes for MyBili's immersive layout too
 				}
 			})
-		})
-		s.row("屏蔽直播礼物消息", "直播互动栏不再显示「送出礼物」消息，普通弹幕照常显示；与直播间互动栏顶部的「屏蔽礼物」同步", func() {
-			ui.Switch(c.Key("liveHideGifts"), &a.liveHideGifts).Label(tl("屏蔽直播礼物消息开关"))
 		})
 		s.row("点赞 / 收藏操作提示", "抖音点赞、收藏及取消时弹出「已点赞」「已收藏」等提示；关闭后图标与数量照常变化，操作失败仍会提示", func() {
 			on := !a.turnToastsOff
@@ -3110,10 +2933,7 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 		s.row("播放画面鼠标中键（滚轮键）单击", "在播放画面上按一下滚轮键进入或退出全屏 / 网页全屏", func() {
 			s.pictureActionSeg("middleClickAction", "鼠标中键动作选择", "", a.middleClick, func(v pictureAction) { a.middleClick = v })
 		})
-		s.row("封面快捷预览右键 / 中键放大", "开启后，在抖音封面快捷预览中右键单击切换窗口内铺满，中键单击切换系统全屏放大；滚轮缩放、拖拽平移与双击还原始终可用", func() {
-			ui.Switch(c.Key("dyCoverPreviewMouse"), &a.dyPreview.mouseZoom).Label(tl("封面快捷预览右键中键放大开关"))
-		})
-		s.row("播放画面鼠标滚轮", "抖音与 TikTok 播放画面上滚动滚轮的作用，左右或上下分控以画面中线为界；按住 Alt 滚动临时改为另一种操作，评论区等画面外的区域照常滚动", func() {
+		s.row("播放画面鼠标滚轮", "抖音播放画面上滚动滚轮的作用，左右或上下分控以画面中线为界；按住 Alt 滚动临时改为另一种操作，评论区等画面外的区域照常滚动", func() {
 			labels := make([]string, len(stageWheels))
 			for i, w := range stageWheels {
 				labels[i] = w.label
@@ -3139,9 +2959,6 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 			s.seg("commentsBelow", "互动面板位置选择", cur, []string{"右侧", "下方"}, func(v string) {
 				a.commentsBelow = v == "下方"
 			})
-		})
-		s.row("楼中楼回复自动加载", "TikTok、B 站的评论展开回复后，滚到底自动加载下一页；关闭时点一次按钮加载一批。抖音始终手动展开，一级评论不受影响", func() {
-			ui.Switch(c.Key("replyAutoLoad"), &a.settingsSave.replyAutoLoad).Label(tl("楼中楼回复自动加载开关"))
 		})
 		s.row("竖屏宽屏三栏布局", "抖音窗口足够宽且播放竖屏视频时，左栏常驻相关推荐或合集、右栏常驻评论区，点头像或按 F 在右栏原位切到 TA的作品；横屏视频、窗口变窄或互动面板在下方时收起左栏", func() {
 			ui.Switch(c.Key("threeCol"), &a.threeCol).Label(tl("竖屏宽屏三栏布局开关"))
@@ -3175,17 +2992,7 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 			})
 		})
 		merge := !a.dmMergeOff
-		s.row("合并重复弹幕", "刷屏内容折叠为单条，如「来了×12」", func() {
-			if ui.Switch(c.Key("dmMerge"), &merge).Label(tl("合并重复弹幕开关")).Changed() {
-				a.dmMergeOff = !merge
-			}
-		})
 		if merge {
-			s.row("合并计数样式", "彩色角标「来了×12」，或同色括号「来了(12)」", func() {
-				s.seg("dmMergeText", "合并计数样式", onOff(a.dmMergeText, "同色括号", "彩色角标"), []string{"彩色角标", "同色括号"}, func(v string) {
-					a.dmMergeText = v == "同色括号"
-				})
-			})
 		}
 		s.row("弹幕屏蔽词", "含以下词的弹幕不显示，仅保存在本机", func() {
 			ui.Row(c.Key("dmBlock-wrap")).Width(210).Height(32).PaddingX(10).Radius(8).AlignItems(ui.Center).
@@ -3235,35 +3042,8 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 		s.row("下载时保存字幕与弹幕", "同时保存可用的 .srt 字幕与 .ass / .xml 弹幕到视频同目录，获取失败不影响视频下载", func() {
 			ui.Switch(c.Key("downloadDanmakuSub"), &a.dls().saveDanmakuSub).Label(tl("下载时保存字幕与弹幕开关"))
 		})
-		s.row("下载视频时同步下载可用字幕", "抖音、TikTok 与 B 站视频有字幕时，同时保存同名 .srt 到视频旁，不含弹幕", func() {
+		s.row("下载视频时同步下载可用字幕", "抖音与 B 站视频有字幕时，同时保存同名 .srt 到视频旁，不含弹幕", func() {
 			ui.Switch(c.Key("downloadWithSubtitles"), &a.subPanel.dlSubs).Label(tl("下载视频时同步下载可用字幕开关"))
-		})
-		s.row("弹幕保存格式", "ASS 可被 PotPlayer / MPV / VLC / Jellyfin / Emby 自动加载，XML 供内置离线播放与归档工具使用", func() {
-			cur := "ASS + XML"
-			switch normalizeDanmakuFormat(a.dls().danmakuFormat) {
-			case danmakuFormatASS:
-				cur = "仅 ASS"
-			case danmakuFormatXML:
-				cur = "仅 XML"
-			}
-			s.seg("downloadDanmakuFormat", "弹幕保存格式选择", cur, []string{"ASS + XML", "仅 ASS", "仅 XML"}, func(v string) {
-				switch v {
-				case "仅 ASS":
-					a.dls().danmakuFormat = danmakuFormatASS
-				case "仅 XML":
-					a.dls().danmakuFormat = danmakuFormatXML
-				default:
-					a.dls().danmakuFormat = danmakuFormatBoth
-				}
-			})
-		})
-		s.row("批量转换已有弹幕", "将当前下载目录中已有的 .xml 弹幕批量转换为 .ass，已存在同名 .ass 时自动跳过", func() {
-			b := ui.Button(c.Key("dl-convert-xml-ass"), tl(onOff(a.dls().convertingASS, "转换中…", "转换 XML 为 ASS")))
-			if a.dls().convertingASS {
-				b.Disabled(true)
-			} else if b.Clicked() {
-				a.startBatchConvertDanmakuASS()
-			}
 		})
 	})
 	if !s.searching() {
@@ -3380,7 +3160,7 @@ func (a *app) settingsLookBody(s *settingsUI) {
 		s.row("侧栏显示文字", "左侧栏图标下方常驻名称，宽度不变", func() {
 			ui.Switch(c.Key("dockLabels"), &a.dockLabels).Label(tl("侧栏显示文字开关"))
 		})
-		s.row("侧栏显示本地收藏", "用于 TikTok 的左侧栏。抖音和 B 站在各自的侧栏设置里单独显示或隐藏。隐藏后仍可从「历史」里打开本地收藏", func() {
+		s.row("侧栏显示本地收藏", "抖音和 B 站在各自的侧栏设置里单独显示或隐藏。隐藏后仍可从「历史」里打开本地收藏", func() {
 			on := !a.localFavDockOff
 			if ui.Switch(c.Key("localFavDock"), &on).Label(tl("侧栏显示本地收藏开关")).Changed() {
 				a.localFavDockOff = !on
@@ -3398,7 +3178,7 @@ func (a *app) settingsLookBody(s *settingsUI) {
 	a.sidebarSettings(s)
 
 	s.group("窗口行为", func() {
-		s.row("切走窗口时", "切到其他程序或最小化窗口时的播放行为（小窗仅抖音、TikTok 与 B 站支持）", func() {
+		s.row("切走窗口时", "切到其他程序或最小化窗口时的播放行为（小窗仅抖音与 B 站支持）", func() {
 			labels, cur := make([]string, len(blurActions)), ""
 			for i, b := range blurActions {
 				labels[i] = b.label
@@ -3570,7 +3350,7 @@ func (a *app) settingsLookBody(s *settingsUI) {
 func (a *app) settingsNetworkBody(s *settingsUI) {
 	c := s.c
 	s.group("海外网络分流", func() {
-		s.row("海外网络代理", "TikTok 使用，留空自动检测系统代理，支持 http:// 与 socks5://", func() {
+		s.row("海外网络代理", "海外网页使用，留空自动检测系统代理，支持 http:// 与 socks5://", func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.TextInput(c.Key("proxyUrl"), &a.proxyDraft).Width(172).Height(28).
 					Placeholder(tl("自动（系统代理）")).Label(tl("海外网络代理"))
@@ -3591,7 +3371,7 @@ func (a *app) settingsNetworkBody(s *settingsUI) {
 				}
 			})
 		})
-		s.row("代理生效范围", "在 TikTok 浏览和播放海外内容时使用代理", func() {
+		s.row("代理生效范围", "浏览海外网页时使用代理", func() {
 			ui.Row(c).Height(22).PaddingX(8).Radius(6).AlignItems(ui.Center).Background(pal.accent.Alpha(0.14)).Children(func() {
 				ui.Text(c, tl("走代理")).FontSize(11.5).FontWeight(500).TextColor(pal.accent).SingleLine()
 			})
@@ -3623,19 +3403,7 @@ func (a *app) settingsKeysBody(s *settingsUI) {
 				a.applyKeyPreset(keyPreset(slices.Index(opts, v)))
 			})
 		})
-		s.row("界面快捷键提示浮层", "按住触发键，在按钮和入口旁显示它们当前的快捷键，松开即收起；点按仍打开本页，输入文字时不占用这些键", func() {
-			on := !a.keyHintsOff
-			if ui.Switch(c.Key("keyHints"), &on).Label(tl("界面快捷键提示浮层开关")).Changed() {
-				a.keyHintsOff = !on
-			}
-		})
 		if !a.keyHintsOff {
-			s.row("提示触发键", "仅 ? 时 / 不显示提示；仅 / 时 ? 仍直接打开本页；有动作绑定了 / 时，/ 归该动作", func() {
-				opts := keyHintTriggerLabels[:]
-				s.seg("keyHintKey", "提示触发键", keyHintTriggerLabels[a.keyHintTrigger], opts, func(v string) {
-					a.keyHintTrigger = keyHintTrigger(slices.Index(opts, v))
-				})
-			})
 		}
 	})
 	ui.Box(c).Height(12)
@@ -3918,17 +3686,9 @@ func (p dmNotificationSettings) quietAt(now time.Time) bool {
 
 func (a *app) dmNotificationRows(s *settingsUI) {
 	c, p := s.c, &a.dmPrefs
-	s.row("抖音私信桌面通知", "未在前台查看该会话时，显示新消息预览和托盘未读提示", func() {
-		if ui.Switch(c.Key("dmNotifications"), &p.Enabled).Label(tl("抖音私信桌面通知开关")).Changed() {
-			a.syncTray()
-		}
-	})
 	if !p.Enabled {
 		return
 	}
-	s.row("私信免打扰时段", "仅保留托盘未读提示，不弹出桌面通知", func() {
-		ui.Switch(c.Key("dmQuiet"), &p.Quiet).Label(tl("私信免打扰开关"))
-	})
 	if !p.Quiet {
 		return
 	}
@@ -3948,26 +3708,10 @@ func (a *app) dmNotificationRows(s *settingsUI) {
 }
 
 func (a *app) douyinAccountState() (signedIn bool, name string) {
-	if !a.isTikTok() {
+	if a.signedIn || a.me.Name != "" {
 		return a.signedIn, a.me.Name
-	}
-	if a.dySnap != nil {
-		return a.dySnap.signedIn, a.dySnap.me.Name
 	}
 	if a.c != nil && a.c.SignedIn() {
-		return true, ""
-	}
-	return false, ""
-}
-
-func (a *app) tiktokAccountState() (signedIn bool, name string) {
-	if a.isTikTok() {
-		return a.signedIn, a.me.Name
-	}
-	if a.ttSnap != nil {
-		return a.ttSnap.signedIn, a.ttSnap.me.Name
-	}
-	if a.tt != nil && a.tt.HasSession() {
 		return true, ""
 	}
 	return false, ""
@@ -3983,21 +3727,6 @@ func (a *app) douyinAccountRow(c *ui.Context, row func(string, string, func())) 
 		}
 	}
 	row("抖音账号", who, func() {
-		if a.isTikTok() {
-			if !signedIn {
-				if ui.Button(c.Key("dy-switch-login"), tl("切换到抖音登录")).Clicked() {
-					a.settingsOpen = false
-					a.switchMode(modeDouyin)
-					if a.c != nil {
-						a.openLogin()
-					}
-				}
-			} else if ui.Button(c.Key("dy-switch-manage"), tl("切换到抖音管理")).Clicked() {
-				a.switchMode(modeDouyin)
-				a.openModeSettings(modeDouyin)
-			}
-			return
-		}
 		if a.c == nil {
 			return
 		}
@@ -4009,51 +3738,6 @@ func (a *app) douyinAccountRow(c *ui.Context, row func(string, string, func())) 
 		} else if ui.Button(c.Key("logout"), tl("退出登录")).Clicked() {
 			a.settingsOpen = false
 			a.logout()
-		}
-	})
-}
-
-func (a *app) tiktokAccountRow(c *ui.Context, row func(string, string, func())) {
-	signedIn, name := a.tiktokAccountState()
-	who := "没登录"
-	if signedIn {
-		who = name
-		if who == "" {
-			who = "已登录"
-		}
-	}
-	row("TikTok 账号", who, func() {
-		if !a.isTikTok() {
-			if !signedIn {
-				if ui.Button(c.Key("tt-login"), tl("登录 TikTok")).Clicked() {
-					a.settingsOpen = false
-					a.switchMode(modeTikTok)
-					a.openTikTokLogin()
-				}
-			} else if ui.Button(c.Key("tt-manage"), tl("切换到 TikTok 管理")).Clicked() {
-				a.switchMode(modeTikTok)
-				a.openModeSettings(modeTikTok)
-			}
-			return
-		}
-		if !signedIn {
-			if ui.Button(c.Key("tt-login"), tl("登录 TikTok")).Clicked() {
-				a.settingsOpen = false
-				a.openTikTokLogin()
-			}
-		} else if ui.Button(c.Key("tt-logout"), tl("退出登录")).Clicked() {
-			a.settingsOpen = false
-			if a.tt != nil {
-				_ = a.tt.Logout()
-				go clearOverseasCookies(a.hostApp().overseas.session, "tiktok.com")
-				a.signedIn = false
-				a.me = dy.User{}
-				a.mine = nil
-				a.mineTab = ""
-				a.ttFollows, a.ttFollowMsg = nil, ""
-				a.ttWeb.destroy()
-				a.toast = "已退出 TikTok"
-			}
 		}
 	})
 }
@@ -4091,7 +3775,6 @@ func (a *app) biliAccountRow(c *ui.Context, row func(string, string, func())) {
 // allAccountsRows lists all platform accounts in one place under 频道与账号.
 func (a *app) allAccountsRows(c *ui.Context, row func(string, string, func())) {
 	a.douyinAccountRow(c, row)
-	a.tiktokAccountRow(c, row)
 	a.biliAccountRow(c, row)
 }
 

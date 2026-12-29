@@ -8,35 +8,44 @@ import (
 )
 
 // #1568: 启动页, chosen on a mode's card in 设置, is the page the mode opens on
-// at the next launch. The mode in use stays where it is.
+// at the next launch. The mode in use stays where it is. B 站 picks any of
+// its sidebar pages; 抖音's own 抖音启动页 offers 精选 or 推荐.
 func TestStartPage1568(t *testing.T) {
 	a, tt := allModesApp(t)
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a.settingsFile = file
-	for _, tc := range []struct {
-		mode        appMode
-		label, page string
-	}{
-		{modeBili, "热门", "popular"},
-		{modeTikTok, "关注", "tt-follow"},
-	} {
-		a.settingsOpen = false
-		a.switchMode(tc.mode)
-		tt.Frame()
-		a.openModeSettings(tc.mode)
-		tt.Frame()
-		clickScrolled(t, tt, "启动页选择")
-		tt.Frame()
-		item, ok := tt.AccessByRole(ui.RoleOption, tc.label)
-		if !ok {
-			t.Fatalf("%v offers no %s: %q", tc.mode, tc.label, tt.Texts())
-		}
-		tt.ClickAt(item.Bounds.X+item.Bounds.W/2, item.Bounds.Y+item.Bounds.H/2)
-		tt.Frame()
-		if got := a.startPages[tc.mode.String()]; got != tc.page {
-			t.Fatalf("%v: chose %s, kept %q", tc.mode, tc.label, got)
-		}
+
+	a.switchMode(modeBili)
+	tt.Frame()
+	a.openModeSettings(modeBili)
+	tt.Frame()
+	clickScrolled(t, tt, "启动页选择")
+	tt.Frame()
+	item, ok := tt.AccessByRole(ui.RoleOption, "热门")
+	if !ok {
+		t.Fatalf("B 站 offers no 热门: %q", tt.Texts())
 	}
+	tt.ClickAt(item.Bounds.X+item.Bounds.W/2, item.Bounds.Y+item.Bounds.H/2)
+	tt.Frame()
+	if got := a.startPages[modeBili.String()]; got != "popular" {
+		t.Fatalf("B 站: chose 热门, kept %q", got)
+	}
+
+	a.settingsOpen = false
+	a.switchMode(modeDouyin)
+	tt.Frame()
+	a.openModeSettings(modeDouyin)
+	tt.Frame()
+	r, ok := tt.Find("抖音启动页选择")
+	if !ok {
+		t.Fatalf("抖音 offers no 抖音启动页选择: %q", tt.Texts())
+	}
+	tt.ClickAt(r.X+r.W*0.75, r.Y+r.H/2) // 推荐, the second segment
+	tt.Frame()
+	if a.launchPage != "feed" {
+		t.Fatalf("抖音: chose 推荐, kept %q", a.launchPage)
+	}
+
 	a.settingsOpen = false
 	if err := a.flushSettings(); err != nil {
 		t.Fatal(err)
@@ -51,10 +60,8 @@ func TestStartPage1568(t *testing.T) {
 	if next.bili.root != biliRootPopular {
 		t.Errorf("B 站 opens on %s", next.bili.root.title())
 	}
-	next.switchMode(modeTikTok)
-	tt.Frame()
-	if next.pages[0] != next.ttFollow {
-		t.Errorf("TikTok opens on %s", next.pages[0].title)
+	if next.launchPage != "feed" || next.launchRoot() != next.feed {
+		t.Errorf("抖音 opens on %s", next.launchRoot().title)
 	}
 }
 
@@ -66,10 +73,10 @@ func TestStartPageHidden1568(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.loadSettings(file)
-	a.switchMode(modeTikTok)
+	a.switchMode(modeDouyin)
 	tt.Frame()
-	if got := dockPageAt(t, a, modeTikTok); got != "tt-feed" {
-		t.Errorf("TikTok opens on %s, want tt-feed", got)
+	if a.pages[0] != a.feed {
+		t.Errorf("抖音 opens on %s, want 推荐", a.pages[0].title)
 	}
 	a.switchMode(modeBili)
 	tt.Frame()

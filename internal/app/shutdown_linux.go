@@ -3,9 +3,9 @@
 package app
 
 import (
+	"douyin/internal/media"
 	"log"
 	"time"
-	"douyin/internal/media"
 )
 
 func init() {

@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 // A search Douyin answers "not signed in" offers the login, and runs again
