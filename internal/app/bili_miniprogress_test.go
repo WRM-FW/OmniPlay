@@ -1,13 +1,13 @@
 package app
 
 import (
+	"douyin/internal/media"
 	"errors"
 	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/media"
 )
 
 // #335: when the controls hide, a thin progress line stays at the foot of

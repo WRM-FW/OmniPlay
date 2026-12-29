@@ -2,9 +2,9 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"fmt"
 	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 type biliCollectionKey struct {

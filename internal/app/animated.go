@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"github.com/egoist/mygo/ui"
+	"golang.org/x/image/webp"
 	"image"
 	"image/draw"
 	"io"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"golang.org/x/image/webp"
 )
 
 // A comment's moving picture, a GIF's or an animated WebP's, plays in a

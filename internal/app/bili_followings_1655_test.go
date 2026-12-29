@@ -3,9 +3,9 @@ package app
 import (
 	"cmp"
 	"context"
+	"douyin/internal/bili"
 	"fmt"
 	"testing"
-	"douyin/internal/bili"
 )
 
 // #1655: 动态's panel leads to every UP the account follows, listed in 我的

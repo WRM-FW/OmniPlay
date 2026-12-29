@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
+	"douyin/internal/aisub"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/aisub"
 )
 
 func TestAISubLocalSettingsAndStaleTest(t *testing.T) {

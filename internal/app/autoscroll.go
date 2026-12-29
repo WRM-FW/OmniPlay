@@ -1,10 +1,10 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"math"
 	"slices"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // Middle-button autoscroll over the video grids (#863) and the lists of the

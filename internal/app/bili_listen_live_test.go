@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/media"
 	"os"
 	"testing"
 	"time"
-	"douyin/internal/bili"
-	"douyin/internal/media"
 )
 
 func TestBiliListenRealMedia(t *testing.T) {

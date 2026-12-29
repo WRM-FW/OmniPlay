@@ -1,9 +1,9 @@
 package app
 
 import (
-	"testing"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/bili"
+	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 // The immersive layout keeps the side panel as the user last left it (#1732):

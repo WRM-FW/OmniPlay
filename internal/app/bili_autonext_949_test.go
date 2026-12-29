@@ -2,9 +2,9 @@ package app
 
 import (
 	"context"
-	"testing"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/bili"
+	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 // B 站 has its own 连播 (#949): a settings file from before it did takes

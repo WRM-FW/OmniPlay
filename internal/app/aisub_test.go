@@ -4,7 +4,6 @@ import (
 	"context"
 	"douyin/internal/aisub"
 	"douyin/internal/dy"
-	"douyin/internal/tiktok"
 	"encoding/json"
 	"fmt"
 	"github.com/egoist/mygo/ui"
@@ -492,11 +491,12 @@ func TestAISubAutomaticYieldsToNativeOnNextClip(t *testing.T) {
 		ready(t, s)
 	}
 	s := p.list[1]
+	s.v.ID = localIDPrefix + "native-1"
 	s.v.Subtitles = []dy.SubtitleTrack{{Lang: "zh", Label: "中文", URL: "https://example.test/track.vtt", Format: "webvtt"}}
 	s.subPicked = true
 	s.subLoadedURL = s.v.Subtitles[0].URL
-	s.subRawCues = []tiktok.SubtitleCue{{End: 10 * time.Second, Text: "原生字幕"}}
-	a := withRoots(&app{mode: modeTikTok, pages: []*page{p}, posted: make(chan func(), 16)})
+	s.subRawCues = []dy.SubtitleCue{{End: 10 * time.Second, Text: "原生字幕"}}
+	a := withRoots(&app{mode: modeDouyin, pages: []*page{p}, posted: make(chan func(), 16)})
 	a.aiSub.cfg = aisub.Config{BaseURL: "http://localhost:8080/v1", Model: "whisper-1"}
 	a.aiSub.autoEnable = true
 	eng := &fakeAISubEngine{hasCue: true, cue: aisub.Cue{Text: "自动字幕"}}
@@ -615,9 +615,9 @@ func customTranslateApp(baseURL string) *app {
 	return a
 }
 
-// With 自定义 AI 翻译 set up and no speech recognition, TikTok descriptions,
+// With 自定义 AI 翻译 set up and no speech recognition, foreign descriptions,
 // comments and subtitle tracks are translated by the custom endpoint.
-func TestCustomAITranslatesTikTokTextWithoutSpeechRecognition(t *testing.T) {
+func TestCustomAITranslatesForeignTextWithoutSpeechRecognition(t *testing.T) {
 	t.Parallel()
 	srv, requests := echoTranslator(t, false)
 	a := customTranslateApp(srv.URL + "/v1")
@@ -637,7 +637,7 @@ func TestCustomAITranslatesTikTokTextWithoutSpeechRecognition(t *testing.T) {
 	}
 
 	s.subLoadedURL = "vtt"
-	a.translateSubtitleCues(s, "vtt", []tiktok.SubtitleCue{{Text: "first"}, {Text: "已经是中文"}, {Text: "second"}})
+	a.translateSubtitleCues(s, "vtt", []dy.SubtitleCue{{Text: "first"}, {Text: "已经是中文"}, {Text: "second"}})
 	drainPostedUntil(t, a, 5*time.Second, func() bool { return !s.subTranslating })
 	if len(s.subTransCues) != 3 || s.subTransCues[0].Text != "译:first" || s.subTransCues[1].Text != "已经是中文" || s.subTransCues[2].Text != "译:second" {
 		t.Fatalf("subtitle translation = %+v", s.subTransCues)

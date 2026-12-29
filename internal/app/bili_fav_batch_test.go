@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"fmt"
 	"sync"
 	"testing"
 	"time"
-	"douyin/internal/bili"
 )
 
 type favBatchTestStore struct {

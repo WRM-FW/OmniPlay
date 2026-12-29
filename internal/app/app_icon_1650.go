@@ -20,7 +20,6 @@ var appIcons = []struct {
 	{"OmniPlay", logoLightPNG},
 	{"哔哩哔哩", biliLogoPNG},
 	{"抖音", douyinLogoPNG},
-	{"TikTok", tiktokLogoPNG},
 }
 
 // appIconPresets are appIcons at taskMgrIconSize, and appIconBitmaps as the

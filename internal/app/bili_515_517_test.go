@@ -2,14 +2,14 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/media"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"sync"
 	"testing"
 	"time"
-	"douyin/internal/bili"
-	"douyin/internal/media"
-	"github.com/egoist/mygo/ui"
 )
 
 // #515: Bilibili left dock offers a direct 稍后再看 entry beside 历史 and 下载列表,

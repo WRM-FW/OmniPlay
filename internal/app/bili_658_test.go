@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"fmt"
 	"testing"
 	"time"
-	"douyin/internal/bili"
 )
 
 type biliCatalogService struct{ *stubBiliService }

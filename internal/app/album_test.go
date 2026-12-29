@@ -3,7 +3,10 @@ package app
 import (
 	"bytes"
 	"context"
+	"douyin/internal/dy"
+	"douyin/internal/media"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/png"
 	"net/http"
@@ -16,9 +19,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
-	"douyin/internal/media"
 )
 
 // fakeMusic is a 图文 post's music that plays nothing, keeping what it was told.

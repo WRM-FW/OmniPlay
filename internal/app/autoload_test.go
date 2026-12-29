@@ -1,13 +1,13 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"sync/atomic"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // A 相关推荐 list too short to scroll fills itself a page at a time, without
@@ -85,4 +85,3 @@ func TestNotesLoadByThemselves(t *testing.T) {
 		t.Fatalf("重试: %v", err)
 	}
 }
-

@@ -1,10 +1,10 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 const albumMusic = "https://x.test/m.mp3"

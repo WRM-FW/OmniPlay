@@ -2,13 +2,13 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"fmt"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/bili"
 )
 
 func TestBiliFeedWideLayoutAndDensityColumns(t *testing.T) {

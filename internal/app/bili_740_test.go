@@ -3,14 +3,14 @@ package app
 import (
 	"bytes"
 	"context"
+	"douyin/internal/bili"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/png"
 	"slices"
 	"sync"
 	"testing"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 // openBiliPost opens post from 动态's 综合 in a Bilibili test app whose

@@ -2,13 +2,13 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/media"
 	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/bili"
-	"douyin/internal/media"
 )
 
 func TestBiliSinglePartQualityPickerAndTopDownloadsEntry(t *testing.T) {

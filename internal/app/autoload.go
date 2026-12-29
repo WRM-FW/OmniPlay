@@ -1,8 +1,8 @@
 package app
 
 import (
-	"time"
 	"github.com/egoist/mygo/ui"
+	"time"
 )
 
 const (

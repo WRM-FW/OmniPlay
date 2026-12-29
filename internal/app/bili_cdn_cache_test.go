@@ -3,6 +3,8 @@ package app
 import (
 	"bytes"
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/media"
 	"io"
 	"net/http"
 	"os"
@@ -11,8 +13,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/bili"
-	"douyin/internal/media"
 )
 
 func TestBiliCDNPlaybackCache(t *testing.T) {

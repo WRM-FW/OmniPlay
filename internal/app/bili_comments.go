@@ -1,14 +1,14 @@
 package app
 
 import (
+	"douyin/internal/bili"
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
-	"douyin/internal/bili"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 var (

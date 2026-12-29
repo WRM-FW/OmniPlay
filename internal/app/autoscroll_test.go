@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 func TestAutoScrollSpeed(t *testing.T) {
@@ -221,4 +221,3 @@ func TestAutoScrollDouyinGrid(t *testing.T) {
 		t.Fatal("going to 推荐 left autoscroll on")
 	}
 }
-

@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"douyin/internal/bili"
-	"github.com/egoist/mygo/ui"
 )
 
 // 选集 and 播放列表 open at the video playing, not at the first (#1476).

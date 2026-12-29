@@ -2,8 +2,8 @@ package app
 
 import (
 	"fmt"
-	"time"
 	"github.com/egoist/mygo/ui"
+	"time"
 )
 
 func (a *app) biliToggleChaptersMenu(bp *biliPlayer) {

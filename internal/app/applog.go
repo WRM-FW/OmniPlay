@@ -389,8 +389,6 @@ func feedbackModeLabel(m appMode) string {
 		return "哔哩哔哩"
 	case modeDouyin:
 		return "抖音"
-	case modeTikTok:
-		return "TikTok"
 	default:
 		return "不分模式（窗口、设置、快捷键等）"
 	}

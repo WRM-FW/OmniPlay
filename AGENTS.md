@@ -1,19 +1,19 @@
 # OmniPlay
 
-Windows-only Go desktop app: aggregate home + 哔哩哔哩 / 抖音 / TikTok.
+Windows-only Go desktop app: aggregate home + 哔哩哔哩 / 抖音.
 Derived from margbug01/MyDouyin (Apache-2.0, see NOTICE); other modes and
 platforms were removed — do not re-add them.
 
 ## Facts
 
-- Name/identifier/version: `mygo.json` — OmniPlay, `dev.wrmfw.omniplay`, 0.1.6.
+- Name/identifier/version: `mygo.json` — OmniPlay, `dev.wrmfw.omniplay`, 0.1.7.
 - No automatic updates and no sponsor links; new versions are manual downloads
   from GitHub Releases (WRM-FW/OmniPlay).
 - Logo is scheme B (superellipse stacked frames + play triangle), light cut
   only: `resources/icon.{svg,png,ico}` and `icon-light.{png,ico}`; it is the
   exe/tray static icon and the in-app logo.
 - UI: Windows 11 Fluent (Mica/Acrylic, Segoe UI Variable, system accent and
-  light/dark), NavigationView-style left rail: 主页 / 哔哩哔哩 / 抖音·TikTok.
+  light/dark), NavigationView-style left rail: 主页 / 哔哩哔哩 / 抖音.
 
 ## Build & verify
 

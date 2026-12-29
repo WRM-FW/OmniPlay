@@ -1,9 +1,9 @@
 package app
 
 import (
+	"douyin/internal/bili"
 	"testing"
 	"time"
-	"douyin/internal/bili"
 )
 
 // 屏蔽管理's rules go along in an exported settings file, joining those of the

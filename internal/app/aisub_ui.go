@@ -160,7 +160,7 @@ func (s *aiSubState) engineConfig() aisub.Config {
 }
 
 // customTranslation is the translator 设置 → AI 字幕 selects when it is custom
-// AI or local and ready. YouTube and TikTok subtitle, description and comment
+// AI or local and ready. Subtitle, description and comment
 // translation prefer it over the free chain; it needs no speech recognition.
 func (a *app) customTranslation() (aisub.Config, bool) {
 	cfg := a.aiSub.engineConfig()
@@ -314,7 +314,7 @@ func (a *app) aiSubRows(c *ui.Context, row func(string, string, func())) {
 	})
 	trNote := "内置免费翻译会联网发送字幕文本。离线可选本地模型翻译或仅转写"
 	if m := a.aiSub.cfg.TranslateMode; m == aisub.TranslateLLM || m == aisub.TranslateLocal {
-		trNote = "同时用于 TikTok 的外语字幕、简介和评论翻译，无需配置语音识别即可单独使用"
+		trNote = "同时用于外语字幕、简介和评论翻译，无需配置语音识别即可单独使用"
 	}
 	row("翻译方式", trNote, func() {
 		labels := make([]string, len(aiSubTranslateChoices))

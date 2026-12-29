@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 func biliChapterTestApp(t *testing.T, chaps []bili.Chapter, startAt time.Duration, multiPart bool) (*app, *biliPlayer, *fakeVideoPlayer, *ui.Tester) {

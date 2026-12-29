@@ -12,5 +12,5 @@
 
 - 新功能先开 issue 对齐再写代码；修 bug 可直接提 PR 并写明 `Fixes #编号`。
 - 一个 PR 只做一件事；新代码要接进真正的调用方。
-- OmniPlay 只做 Windows 桌面端与哔哩哔哩、YouTube、抖音、TikTok 四个平台，不接受新增平台/模式的 PR。
+- OmniPlay 只做 Windows 桌面端与哔哩哔哩、抖音两个平台，不接受新增平台/模式的 PR。
 - 提交前本地跑过相关测试与 `GOOS=windows GOARCH=amd64 go vet`。

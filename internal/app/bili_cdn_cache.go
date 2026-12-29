@@ -3,6 +3,8 @@ package app
 import (
 	"cmp"
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/media"
 	"fmt"
 	"io"
 	"maps"
@@ -12,8 +14,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"douyin/internal/bili"
-	"douyin/internal/media"
 )
 
 // Only hostnames and observations survive playback. Signed URLs and media

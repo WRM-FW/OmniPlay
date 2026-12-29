@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"douyin/internal/bili"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -15,7 +16,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/bili"
 )
 
 func TestBiliAppRecommendDefaultTogglePersistenceAndWebFallback(t *testing.T) {

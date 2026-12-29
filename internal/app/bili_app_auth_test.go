@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -10,7 +11,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/bili"
 )
 
 func newTestBiliAppAuthServer(t *testing.T) (*httptest.Server, *bili.Client, func() []string) {

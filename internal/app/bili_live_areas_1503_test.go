@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"errors"
 	"fmt"
 	"sync/atomic"
 	"testing"
-	"douyin/internal/bili"
 )
 
 func TestBiliLiveAreas1503(t *testing.T) {

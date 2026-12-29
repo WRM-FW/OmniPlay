@@ -1,12 +1,12 @@
 package app
 
 import (
-	"fmt"
-	"testing"
-	"time"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/bili"
 	"douyin/internal/dy"
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"testing"
+	"time"
 )
 
 // autoScrollPanelTester builds body as the window's root builds a page: the
@@ -155,4 +155,3 @@ func TestAutoScrollBiliComments1050(t *testing.T) {
 		t.Fatal("another video's comments left autoscroll on")
 	}
 }
-

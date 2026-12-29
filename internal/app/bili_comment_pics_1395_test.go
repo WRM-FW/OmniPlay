@@ -3,7 +3,9 @@ package app
 import (
 	"bytes"
 	"context"
+	"douyin/internal/bili"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/gif"
@@ -12,8 +14,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 // pictureBiliService records what a comment's pictures are sent as, and

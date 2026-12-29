@@ -1,14 +1,14 @@
 package app
 
 import (
+	"douyin/internal/bili"
+	"github.com/egoist/mygo"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
 	"time"
-	"github.com/egoist/mygo"
-	"douyin/internal/bili"
 )
 
 func newTestBiliMultiAccountServer(t *testing.T) (*httptest.Server, *bili.Client) {

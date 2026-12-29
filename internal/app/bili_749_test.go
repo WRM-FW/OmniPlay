@@ -1,9 +1,9 @@
 package app
 
 import (
+	"douyin/internal/bili"
 	"strings"
 	"testing"
-	"douyin/internal/bili"
 )
 
 // #749 with #740: a picture post whose text has an emote keeps its own title

@@ -1,11 +1,11 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 // shotTo keeps the tester's picture when MYDOUYIN_SHOTS names a folder.

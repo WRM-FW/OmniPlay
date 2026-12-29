@@ -32,7 +32,6 @@ import (
 	"douyin/internal/dy"
 	"douyin/internal/hub"
 	"douyin/internal/media"
-	"douyin/internal/tiktok"
 )
 
 // slot holds a feed entry, its playback state, and its player while visible.
@@ -82,8 +81,8 @@ type slot struct {
 	sidecars        *localSidecars
 	sidecarsLoading bool
 
-	subRawCues      []tiktok.SubtitleCue
-	subTransCues    []tiktok.SubtitleCue
+	subRawCues      []dy.SubtitleCue
+	subTransCues    []dy.SubtitleCue
 	subTrack        int
 	subPicked       bool
 	subLoading      bool
@@ -396,7 +395,7 @@ type app struct {
 	settingsRev               int          // the host's, counting its saved settings
 	hostRev                   int          // the settingsRev this window has taken
 	hostSaved                 settings     // the host's settings then
-	hostAccount               [2]string    // the accounts it has taken (adoptAccounts)
+	hostAccount               string       // the accounts it has taken (adoptAccounts)
 	settingsWin               *app         // the host's, the window showing its 设置, nil for itself
 	splitWin                  *mygo.Window // 分屏 popped out into an independent secondary window (#431)
 	mainVideo, pipVideo       nativeSurface
@@ -459,8 +458,8 @@ type app struct {
 	// updated in place without restarting mygo's AddToast fade-in (#1246).
 	saveProgress []saveProgressToast
 
-	dySync, ttSync accountSync    // when each platform's account and follows were last fetched (platform.go)
-	relations      relationDialog // the 关注 / 粉丝 lists, opened from the counts (orbit.go)
+	dySync    accountSync    // when the Douyin account and follows were last fetched (platform.go)
+	relations relationDialog // the 关注 / 粉丝 lists, opened from the counts (orbit.go)
 
 	pickPrev     pickPreview // which of 精选's covers plays, and how (#210)
 	pickLayout   pickLayout  // 精选's first card big, by the window, or as the others (#906)
@@ -487,7 +486,6 @@ type app struct {
 	buttonsHide  bool                     // the window's buttons hide until hovered, as last set (syncWindowButtons)
 	titleBarH    int                      // the window's buttons' height in DIPs, as last set (syncTitleBarHeight)
 	img          *images                  // covers and avatars
-	imgFailShown bool                     // a TikTok picture's failure was told once (imageFailed)
 	emoji        map[string]string        // Douyin's emoji by name, as [微笑], once a text asked for them (emojiSpans)
 	emojiList    []dy.Emoji               // Douyin's emojis in official order for the picker
 	emojiLoading bool                     // emoji list request in flight
@@ -648,52 +646,54 @@ type app struct {
 	videoMuteKey        string // temporary mute identity of the active non-short-video player
 	videoMuteAppliedKey string
 
-	dockLabels     bool          // 侧栏显示文字: the dock's names stay under its icons (#151)
-	theater        bool          // 网页全屏: the video fills the window, the dock and bars away
-	theaterPrev    bool          // theater as it was when full screen came on, which leaving it by toggle restores (#24)
-	tookScreen     bool          // the player made the window full screen, and takes it out again; false for one the user made so (#1544)
-	fsWasMaximized bool          // the window was maximized (or filled the work area) when the player took it full screen: leaving restores that, not the launch size healWindowBounds would shrink an oversized restored frame to
-	winFS          bool          // window full-screen state when win is nil (tests)
-	topLeftEnd     float32       // the top bar's left group's right edge, as laid out last (searchField)
-	topRightX      float32       // the top-right buttons' left edge, as laid out last
-	accountRect    ui.Rect       // the account card's box as laid out last, which the pointer may cross into from the picture (orbit.go)
-	accountMute    bool          // a press put the account card away until the pointer leaves the picture
-	mineFrom       []*page       // the pages 我的 was opened over, which its back button returns to
-	autoTheater    bool          // 网页全屏 came on as the window shrank, and goes as it grows (syncMinSize)
-	wasSmall       bool          // the window was smaller than the regular layout needs, as last laid out
-	lastMinW       int           // last modeMinSize width seen by syncMinSize
-	regularSize    [2]int        // the window's size as the regular layout last had it
-	minSize        [2]int        // the least size last given the window
-	winFrame       [2]int        // what a normal window's frame adds to its content, as last seen
-	windowBounds   *windowBounds // last normal native frame mirrored in settings.json (#1114)
-	barMoreOpen    bool          // the bar's menus
-	qualityOpen    bool
-	speedOpen      bool
-	volumeOpen     bool
-	chaptersOpen   bool
-	chaptersReveal bool
-	scaleOpen      bool
-	dyScale        dyScaleMode
-	zoomState      dyZoomState
-	zoomSlot       *slot        // the short video zoomState last showed over (#933)
-	menus          barMenus     // the main window's bar menus (#1296)
-	pipMenus       barMenus     // 小窗's
-	winMenus       *barMenus    // the menus of the window being built (beginMenus)
-	pip            *mygo.Window // 小窗, which shows the current video over other windows
-	pipOn          bool
-	pipGen         int              // counts setPip's turns: a window one made late is not the open 小窗 (#977)
-	pipWins        []pipWindow      // every 小窗 window opened that has not reported closed (#977)
-	newPip         func() pipWindow // a test's 小窗 window; nil opens a real one
-	pipPress       pipPress
-	pipUnpinned    bool       // false keeps 小窗 pinned over other windows by default (#531)
-	pipRatio       float64    // the width/height 小窗 was last shaped to (fitPip), 0 for none yet
-	pipShape       string     // 小窗方向, a pipShapes value: "" follows the picture (#371)
-	pipNavAt       time.Time  // 小窗's last wheel or ↑/↓ step (pipStep)
-	stealth        stealth    // 隐身模式 (#370)
-	pipThrough     pipThrough // 小窗鼠标穿透 (#1523)
-	alwaysOnTop    bool       // 窗口置顶: session-only, resets to false on restart
-	seeThrough     float64    // how see-through the main window is, 0 (opaque) to maxSeeThrough (#15)
-	pipSeeThrough  float64    // and 小窗, apart from it (#1725)
+	dockLabels     bool // 侧栏显示文字: the dock's names stay under its icons (#151)
+	theater        bool // 网页全屏: the video fills the window, the dock and bars away
+	theaterPrev    bool // theater as it was when full screen came on, which leaving it by toggle restores (#24)
+	tookScreen     bool // the player made the window full screen, and takes it out again; false for one the user made so (#1544)
+	fsWasMaximized bool // the window was maximized (or filled the work area) when the player took it full screen: leaving restores that, not the launch size healWindowBounds would shrink an oversized restored frame to
+	winFS          bool // window full-screen state when win is nil (tests)
+
+	fsHealSuppressUntil time.Time     // healWindowBounds stays out until then: leaving full screen fires OnUnmaximize and queues a heal that can run after Maximize is asked for but before IsMaximized reports it, shrinking the window back to the launch size (the small centered window)
+	topLeftEnd          float32       // the top bar's left group's right edge, as laid out last (searchField)
+	topRightX           float32       // the top-right buttons' left edge, as laid out last
+	accountRect         ui.Rect       // the account card's box as laid out last, which the pointer may cross into from the picture (orbit.go)
+	accountMute         bool          // a press put the account card away until the pointer leaves the picture
+	mineFrom            []*page       // the pages 我的 was opened over, which its back button returns to
+	autoTheater         bool          // 网页全屏 came on as the window shrank, and goes as it grows (syncMinSize)
+	wasSmall            bool          // the window was smaller than the regular layout needs, as last laid out
+	lastMinW            int           // last modeMinSize width seen by syncMinSize
+	regularSize         [2]int        // the window's size as the regular layout last had it
+	minSize             [2]int        // the least size last given the window
+	winFrame            [2]int        // what a normal window's frame adds to its content, as last seen
+	windowBounds        *windowBounds // last normal native frame mirrored in settings.json (#1114)
+	barMoreOpen         bool          // the bar's menus
+	qualityOpen         bool
+	speedOpen           bool
+	volumeOpen          bool
+	chaptersOpen        bool
+	chaptersReveal      bool
+	scaleOpen           bool
+	dyScale             dyScaleMode
+	zoomState           dyZoomState
+	zoomSlot            *slot        // the short video zoomState last showed over (#933)
+	menus               barMenus     // the main window's bar menus (#1296)
+	pipMenus            barMenus     // 小窗's
+	winMenus            *barMenus    // the menus of the window being built (beginMenus)
+	pip                 *mygo.Window // 小窗, which shows the current video over other windows
+	pipOn               bool
+	pipGen              int              // counts setPip's turns: a window one made late is not the open 小窗 (#977)
+	pipWins             []pipWindow      // every 小窗 window opened that has not reported closed (#977)
+	newPip              func() pipWindow // a test's 小窗 window; nil opens a real one
+	pipPress            pipPress
+	pipUnpinned         bool       // false keeps 小窗 pinned over other windows by default (#531)
+	pipRatio            float64    // the width/height 小窗 was last shaped to (fitPip), 0 for none yet
+	pipShape            string     // 小窗方向, a pipShapes value: "" follows the picture (#371)
+	pipNavAt            time.Time  // 小窗's last wheel or ↑/↓ step (pipStep)
+	stealth             stealth    // 隐身模式 (#370)
+	pipThrough          pipThrough // 小窗鼠标穿透 (#1523)
+	alwaysOnTop         bool       // 窗口置顶: session-only, resets to false on restart
+	seeThrough          float64    // how see-through the main window is, 0 (opaque) to maxSeeThrough (#15)
+	pipSeeThrough       float64    // and 小窗, apart from it (#1725)
 	// minimizeToTray hides the window in the tray as it is minimized, and
 	// trayKeepsPlaying keeps what plays playing there (#362).
 	// alwaysShowTray keeps the system tray icon resident from launch (#503).
@@ -819,7 +819,7 @@ type app struct {
 	// with rightClick: on, with no action chosen, it is 切换全屏.
 	rightClick, middleClick pictureAction
 	rightClickFullScreen    bool
-	stageWheel              stageWheel // 播放画面鼠标滚轮 over 抖音's and TikTok's picture (#972)
+	stageWheel              stageWheel // 播放画面鼠标滚轮 over 抖音's picture (#972)
 	stageClock              stageClock // 播放画面时间显示 (#1077)
 	stageClockLeft          bool       // its 时间显示位置 is 左上角
 	stageClockFixed         bool
@@ -863,7 +863,7 @@ type app struct {
 
 	// setLiked, setSaved, and setFollowed write to Douyin; a test puts its own.
 	// setSaved takes the whole item: Douyin wants its AwemeType (68 for a 图文
-	// post), TikTok its author's secUid.
+	// post).
 	setLiked           func(id string, on bool) error
 	setSaved           func(v dy.Video, on bool) error
 	setMusicSaved      func(id string, on bool) error
@@ -921,7 +921,7 @@ type app struct {
 	settingsSponsorOpen   bool            // collapsible B 站空降助手 panel (#278)
 	sponsor               sponsorSettings
 	settingsFile          string      // where the settings are kept, "" not to keep them
-	dl                    dyDownloads // 抖音 and TikTok's 下载列表 (dy_download.go)
+	dl                    dyDownloads // 抖音's 下载列表 (dy_download.go)
 	lv                    localVideos // 抖音's 本地, the videos of folders here (dy_local.go)
 	saved                 settings    // latest settings queued for disk
 	settingsSave          settingsWriter
@@ -947,6 +947,8 @@ type app struct {
 	gesture                       mouseGesture // the right button's press as it is drawn
 
 	mode                  appMode
+	returnHome            bool // the playing video was opened from the aggregate home: back from its player returns home, not to the platform page
+	pendingReturnHome     bool // returnHome fired; view switches next frame (back cannot call switchMainMode: initialization cycle)
 	browser               browserWorkspace
 	classicForward        []browserTabForwardEntry // 经典单窗口的前进历史 (#1180)
 	modeMemory            map[appMode]modeMemory
@@ -985,47 +987,32 @@ type app struct {
 	appliedThemeSourceSet bool
 	guestSigner           guestLiveSigner
 
-	// MyTikTok's state (platform.go, tt_web.go).
-	tt                 *tiktok.Client
-	ttWeb              ttWeb
-	overseas           overseasWeb
-	proxyURL           string
-	proxyDraft         string
-	ttRegion           string
-	ttRegionCustomOpen bool
-	ttRegionDraft      string
-	ttFeed             *page
-	ttFollow           *page
-	ttFollows          []dy.User // the TikTok accounts followed, atop its 关注
-	ttFollowMsg        string    // why they did not load
-	ttLive             *page
-	dySnap             *platformSnapshot
-	ttSnap             *platformSnapshot
-	subtitlesOff       bool
-	subSize            float32 // 字幕大小, a scale of subSizes; 0 for 标准
-	subTranslateOff    bool
-	ttAutoTranslate    bool         // TikTok 标题与评论自动翻译 (#1190)
-	ttAutoTransSet     bool         // whether settings supplied tiktokAutoTranslate
-	ttTrans            ttTransState // TikTok auto-translation cache & batch queue (#1190)
-	commentBilingual   bool         // 自动双语 on YouTube's comments and X's replies (#1510)
-	subtitleLang       string
-	subtitleOpen       bool
-	aiSub              aiSubState
-	subPanel           subPanel
-	fetchSubtitle      func(string) ([]tiktok.SubtitleCue, error)
-	translateCues      func([]tiktok.SubtitleCue, string) ([]tiktok.SubtitleCue, error)
-	translateText      func(string, string) (string, error)
-	settingsWasOpen    bool                                                 // as of the last frame, so the dialog knows it opened or closed
-	installHEVCExt     func(context.Context, bool, func(int)) (bool, error) // test hook; nil means media.InstallHEVC
-	douyinStarted      bool
-	newBiliService     func(bili.Config) bili.Service // desktop client or injected test service
-	openBiliStream     func(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error)
+	overseas         overseasWeb
+	proxyURL         string
+	proxyDraft       string
+	dySnap           *platformSnapshot
+	subtitlesOff     bool
+	subSize          float32 // 字幕大小, a scale of subSizes; 0 for 标准
+	subTranslateOff  bool
+	transCache       map[string]string // description/comment translations, by target+text (subtitles.go)
+	commentBilingual bool              // 自动双语 on YouTube's comments and X's replies (#1510)
+	subtitleLang     string
+	subtitleOpen     bool
+	aiSub            aiSubState
+	subPanel         subPanel
+	fetchSubtitle    func(string) ([]dy.SubtitleCue, error)
+	translateCues    func([]dy.SubtitleCue, string) ([]dy.SubtitleCue, error)
+	translateText    func(string, string) (string, error)
+	settingsWasOpen  bool                                                 // as of the last frame, so the dialog knows it opened or closed
+	installHEVCExt   func(context.Context, bool, func(int)) (bool, error) // test hook; nil means media.InstallHEVC
+	douyinStarted    bool
+	newBiliService   func(bili.Config) bili.Service // desktop client or injected test service
+	openBiliStream   func(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error)
 
 	biliGridDensity        string // "" (large), "medium", or "compact"
 	biliDynamicGridDensity string // "large", "medium" (default), or "compact"
 	biliWatchLayout        string // "" (classic wide) or "immersive" (full-height player + integrated sidebar)
 	biliImmersivePanel     string // the immersive sidebar as the user last left it: "open", "closed", "" never touched (#1732)
-
 
 	openExternalURL      func(rawURL string) error                                                                            // test hook for external browser launches
 	linkEmbeds           map[string]*linkEmbed                                                                                // what links in posts lead to, by address (link_embeds.go)
@@ -1036,7 +1023,7 @@ type app struct {
 	exposeStream         func(ctx context.Context, source string, opts media.StreamOptions, vod bool) (string, func(), error) // defaults to media.ExposeProxy
 	aggHome              aggHomeState
 	shortAgg             bool
-	shortList            ui.ListState // merged 抖音·TikTok aggregate feed is showing (short.go)
+	shortList            ui.ListState // merged 抖音 aggregate feed is showing (short.go)
 	ext                  extPlayback  // 外部播放器 (ext_player.go)
 	cli                  cliState     // CLI dispatch state (cli.go)
 
@@ -1640,7 +1627,7 @@ func (a *app) collect(s *slot) {
 }
 
 func (a *app) douyinFollowingUser(secUID string) dy.User {
-	if secUID != "" && !a.isTikTok() {
+	if secUID != "" {
 		for i := range a.follows {
 			if a.follows[i].ID == secUID {
 				return a.follows[i]
@@ -1718,8 +1705,6 @@ func (a *app) toggleFollow(secUID, uid, name string, fallback int) {
 	a.followBusy[secUID] = true
 	a.adjustProfileFollowers(secUID, step)
 
-	isTT := a.isTikTok()
-	ttClient := a.tt
 	var video *slot
 	nav := a.lastNav
 	if want && a.mode == modeDouyin {
@@ -1728,11 +1713,7 @@ func (a *app) toggleFollow(secUID, uid, name string, fallback int) {
 	go func() {
 		targetUID := uid
 		if targetUID == "" {
-			if isTT && ttClient != nil {
-				if u, err := ttClient.Profile(secUID); err == nil {
-					targetUID = u.UID
-				}
-			} else if !isTT && a.c != nil {
+			if a.c != nil {
 				if u, err := a.c.Profile(secUID); err == nil {
 					targetUID = u.UID
 				}
@@ -1750,9 +1731,6 @@ func (a *app) toggleFollow(secUID, uid, name string, fallback int) {
 				a.adjustProfileFollowers(secUID, -step)
 				a.toast = onOff(want, "关注", "取消关注") + "没成功：" + err.Error()
 				switch {
-				case errors.Is(err, tiktok.ErrNeedLogin):
-					a.signedIn = false
-					a.openTikTokLogin()
 				case errors.Is(err, dy.ErrNeedLogin):
 					a.recheckLogin(onOff(want, "关注", "取消关注"))
 				case a.verifyPassport(err, func(b []byte) {
@@ -1762,20 +1740,19 @@ func (a *app) toggleFollow(secUID, uid, name string, fallback int) {
 						return
 					}
 					a.adjustProfileFollowers(secUID, step)
-					a.followed(secUID, name, st, want, isTT, nil, time.Time{})
+					a.followed(secUID, name, st, want, nil, time.Time{})
 				}):
 				}
 				return
 			}
-			a.followed(secUID, name, st, want, isTT, video, nav)
+			a.followed(secUID, name, st, want, video, nav)
 		})
 	}()
 }
 
 // followed shows secUID's follow, st, as Douyin took it, and on a follow
 // from video's slot, still shown as nav left it, the follow's confirmation.
-// isTT is the platform the follow was sent on.
-func (a *app) followed(secUID, name string, st int, want, isTT bool, video *slot, nav time.Time) {
+func (a *app) followed(secUID, name string, st int, want bool, video *slot, nav time.Time) {
 	a.followState[secUID] = st
 	step := -1
 	if want {
@@ -1797,10 +1774,8 @@ func (a *app) followed(secUID, name string, st int, want, isTT bool, video *slot
 		a.toast = "已取消关注"
 	}
 	// 关注's list has changed: fetched now, or as 关注 is next entered.
-	if a.isTikTok() == isTT {
-		a.accountSync().follows.at = time.Time{}
-		a.refreshFollows()
-	}
+	a.accountSync().follows.at = time.Time{}
+	a.refreshFollows()
 }
 
 func (a *app) adjustProfileFollowers(secUID string, delta int) {
@@ -1877,11 +1852,6 @@ func (a *app) sendWrite(s *slot, busy, on *bool, n *int, send func(string, bool)
 			turn(on, n, had)
 			a.toast = onOff(want, "", "取消") + what + "没成功：" + err.Error()
 			switch {
-			case errors.Is(err, tiktok.ErrNeedLogin):
-				a.signedIn = false
-				a.openTikTokLogin()
-			case errors.Is(err, tiktok.ErrVerify):
-				a.verifyTikTok(id, nil)
 			case errors.Is(err, dy.ErrNeedLogin):
 				a.recheckLogin(onOff(want, "", "取消") + what)
 			case a.verifyPassport(err, func([]byte) {
@@ -1941,11 +1911,6 @@ func (a *app) toggleCommentLike(sh *sheet, id string, reply bool) {
 			}
 			a.toast = onOff(want, "", "取消") + "赞评论没成功：" + err.Error()
 			switch {
-			case errors.Is(err, tiktok.ErrNeedLogin):
-				a.signedIn = false
-				a.openTikTokLogin()
-			case errors.Is(err, tiktok.ErrVerify):
-				a.verifyTikTok(video, nil)
 			case errors.Is(err, dy.ErrNeedLogin):
 				a.recheckLogin(onOff(want, "", "取消") + "赞评论")
 			case a.verifyPassport(err, func([]byte) {
@@ -1968,7 +1933,7 @@ func (a *app) recheckLogin(what string) {
 		st := a.web.checkSignedIn(ctx)
 		cancel()
 		a.post(func() {
-			if a.acctGen == gen && !a.isTikTok() {
+			if a.acctGen == gen {
 				a.applyLoginRecheck(what, st)
 			}
 		})
@@ -2441,7 +2406,7 @@ func (a *app) setLoudnessNorm(on bool) {
 // toggleLater puts v in 稍后再看, or takes it out: at once on screen, then
 // on Douyin, the screen put back if Douyin did not take it.
 func (a *app) toggleLater(v dy.Video) {
-	if a.setLater == nil || a.isTikTok() || a.laterBusy[v.ID] || v.Live != nil { // setLater is Douyin's
+	if a.setLater == nil || a.laterBusy[v.ID] || v.Live != nil {
 		return
 	}
 	if a.later == nil {
@@ -2911,10 +2876,9 @@ func (a *app) settleSpeed(c *ui.Context) {
 }
 
 // applyRate plays every mode's videos at its rateOf, and the ones to come.
-// 抖音 and TikTok share a.pages, which hold the one of them showing.
 func (a *app) applyRate() {
 	a.speedBits.Store(math.Float64bits(a.rate()))
-	r := a.rateOf(onOff(a.mode == modeTikTok, modeTikTok, modeDouyin))
+	r := a.rateOf(modeDouyin)
 	for _, p := range a.pages {
 		for _, sl := range p.list {
 			if sl.ap != nil {
@@ -3056,7 +3020,7 @@ type sheet struct {
 
 	threads map[string]*thread       // the replies of comments, by comment ID, once asked for
 	liking  map[string]bool          // the comments, by ID, whose like is on its way
-	trans   map[string]*commentTrans // TikTok comments' translations, by comment ID, once asked for (#51)
+	trans   map[string]*commentTrans // comments' translations, by comment ID, once asked for (#51)
 	draft   commentDraft             // the comment being composed at the bottom of the panel
 
 	// tab is the tab asked for, which the tabs mark at once. While fading,
@@ -3102,11 +3066,11 @@ func (a *app) tabShows(t sheetTab, v dy.Video) bool {
 	}
 	switch t {
 	case sheetTabMix:
-		return !a.isTikTok() && v.Mix.ID != ""
+		return v.Mix.ID != ""
 	case sheetTabAuthor:
 		return v.AuthorID != ""
 	case sheetTabRelated:
-		return !a.isTikTok()
+		return true
 	case sheetTabSubtitles:
 		return a.subPanel.sidebar && v.Live == nil
 	}
@@ -3247,9 +3211,7 @@ type thread struct {
 func (a *app) videoSheet(s *slot) *sheet {
 	if s.comments == nil {
 		var next dy.Pager[dy.Comment]
-		if a.isTikTok() && a.tt != nil {
-			next = a.tt.Comments(s.v.ID)
-		} else if a.c != nil {
+		if a.c != nil {
 			next = a.c.Comments(s.v.ID)
 		}
 		s.comments = &sheet{total: s.v.Comments, next: next, done: next == nil, v: s.v, searchPrompt: s.v.CommentSearch}
@@ -3330,20 +3292,16 @@ func (a *app) showSheetTab(sh *sheet, t sheetTab) {
 		if len(sh.items) == 0 && sh.next != nil {
 			a.moreComments(sh)
 		}
-		if !a.isTikTok() && a.commentsOnPage() {
+		if a.commentsOnPage() {
 			a.web.warm()
 		}
 	} else if f := sh.feed(t); f != nil && len(f.items) == 0 && f.page == nil {
 		a.moreFeed(sh, t)
 	}
 	if f := sh.author; t == sheetTabAuthor {
-		if !a.isTikTok() {
-			// Reopening a cached grid must not resume a previous 正在播放
-			// request. A selected cover already plays on its own page (#955).
-			f.located, f.seeking, f.seekPages = false, false, 0
-		} else if !f.located && !f.seeking && !f.order.hot() {
-			f.seeking, f.seekPages = true, 0
-		}
+		// Reopening a cached grid must not resume a previous 正在播放
+		// request. A selected cover already plays on its own page (#955).
+		f.located, f.seeking, f.seekPages = false, false, 0
 	}
 }
 
@@ -3369,16 +3327,10 @@ func (a *app) loadAuthorProfile(sh *sheet) {
 	if f.profile != nil || by.AuthorID == "" {
 		return
 	}
-	var get func(string) (dy.User, error)
-	switch {
-	case a.isTikTok() && a.tt != nil:
-		tt, handle := a.tt, by.AuthorHandle
-		get = func(id string) (dy.User, error) { return tt.ProfileWithHandle(id, handle) }
-	case !a.isTikTok() && a.c != nil:
-		get = a.c.Profile
-	default:
+	if a.c == nil {
 		return
 	}
+	get := a.c.Profile
 	u, id := &dy.User{}, by.AuthorID
 	f.profile = u
 	go func() {
@@ -3391,7 +3343,7 @@ func (a *app) loadAuthorProfile(sh *sheet) {
 // loadCommentSearchPrompt asks Douyin for the 大家都在搜 word of sh's video,
 // once, when its feed entry carried none.
 func (a *app) loadCommentSearchPrompt(sh *sheet) {
-	if sh.searchAsked || sh.searchPrompt.Word != "" || a.isTikTok() || a.c == nil || sh.v.ID == "" {
+	if sh.searchAsked || sh.searchPrompt.Word != "" || a.c == nil || sh.v.ID == "" {
 		return
 	}
 	sh.searchAsked = true
@@ -3412,9 +3364,7 @@ func (a *app) prefetchComments(s *slot) {
 		return
 	}
 	var next dy.Pager[dy.Comment]
-	if a.isTikTok() && a.tt != nil {
-		next = a.tt.Comments(s.v.ID)
-	} else if a.c != nil {
+	if a.c != nil {
 		next = a.c.Comments(s.v.ID)
 	}
 	if next == nil {
@@ -3506,14 +3456,6 @@ func (a *app) moreReplies(th *thread) {
 			if err != nil {
 				th.msg = err.Error()
 				switch {
-				case errors.Is(err, tiktok.ErrVerify):
-					if th.verified {
-						th.msg = "验证过了，TikTok 仍限制回复加载，稍后可点「展开」重试"
-						th.verified = false
-					} else {
-						th.msg = "TikTok 需要验证，完成后会自动载入"
-						a.verifyTikTok(th.video, func() { th.verified = true; a.moreReplies(th) })
-					}
 				case !errors.Is(err, dy.ErrVerify):
 				case sh == nil || a.sheet != sh || sh.tab != sheetTabComments || !th.open:
 					th.verified = false
@@ -3552,12 +3494,6 @@ func (a *app) moreReplies(th *thread) {
 // another's (MyPosts).
 func (a *app) feedPager(sh *sheet, t sheetTab, start int64) dy.Pager[dy.Video] {
 	by := sh.worksOf().AuthorID
-	if a.isTikTok() {
-		if t == sheetTabAuthor && a.tt != nil {
-			return a.tt.Posts(by)
-		}
-		return nil
-	}
 	if a.c == nil {
 		return nil
 	}
@@ -3579,9 +3515,9 @@ func (a *app) feedPager(sh *sheet, t sheetTab, start int64) dy.Pager[dy.Video] {
 }
 
 // newerWorksPager pages upward from afterMs toward newer videos of sh's author
-// on Douyin; nil on TikTok or without a client.
+// on Douyin; nil without a client.
 func (a *app) newerWorksPager(sh *sheet, afterMs, ceilMs, hintSpanMs int64) func() ([]dy.Video, bool, error) {
-	if a.isTikTok() || a.c == nil || sh == nil || sh.worksOf().AuthorID == "" {
+	if a.c == nil || sh == nil || sh.worksOf().AuthorID == "" {
 		return nil
 	}
 	by := sh.worksOf().AuthorID
@@ -3766,13 +3702,6 @@ func (a *app) prependWorks(f *sheetFeed, batch []dy.Video) int {
 	return len(fresh)
 }
 
-// ttPostsHeldBack is what an author's videos say when TikTok answers them
-// empty, as it does a device it has flagged: its own web page shows the
-// profile with no videos and no captcha to pass, past five minutes and a
-// new ttwid, while For You and the comments still load (#60, 2026-12-03).
-// Nothing the app asks gets them, so it says so, not TikTok's raw reply.
-const ttPostsHeldBack = "TikTok 暂时不让这台设备看 TA 的作品（TikTok 网页上也一样），稍后再试"
-
 // moreFeed loads the next page of tab t's videos, through the page playing
 // them once there is one.
 func (a *app) moreFeed(sh *sheet, t sheetTab) {
@@ -3802,9 +3731,6 @@ func (a *app) moreFeed(sh *sheet, t sheetTab) {
 			}
 			if err != nil {
 				f.msg = err.Error()
-				if errors.Is(err, tiktok.ErrVerify) {
-					f.msg = ttPostsHeldBack
-				}
 				if p != nil {
 					p.msg = f.msg
 				}
@@ -3888,14 +3814,6 @@ func (a *app) moreComments(sh *sheet) {
 			if err != nil {
 				sh.msg = err.Error()
 				switch {
-				case errors.Is(err, tiktok.ErrVerify):
-					if sh.verified {
-						sh.msg = "验证过了，TikTok 仍限制评论加载，稍后可点「重试」或在设置中登录 TikTok"
-						sh.verified = false
-					} else if a.sheet == sh {
-						sh.msg = "TikTok 需要验证，完成后会自动载入"
-						a.verifyTikTok(sh.v.ID, func() { sh.verified = true; a.moreComments(sh) })
-					}
 				case !errors.Is(err, dy.ErrVerify):
 				case sh.verified:
 					sh.msg = "验证过了，抖音仍没给评论，稍后点「重试」再试"
@@ -3943,10 +3861,6 @@ func (a *app) escape() {
 	}
 	if a.hubUI.open {
 		a.hubUI.open = false
-		return
-	}
-	if a.ttWeb.layout {
-		a.ttWeb.layout = false
 		return
 	}
 	if a.brandMenuOpen {
@@ -4353,7 +4267,7 @@ func (a *app) pruneSkipped() {
 			prune(p)
 		}
 	}
-	for _, p := range []*page{a.feed, a.appFeed, a.nearby, a.picks, a.orbitPicks, a.follow, a.friends, a.drama, a.ttFeed, a.ttFollow} {
+	for _, p := range []*page{a.feed, a.appFeed, a.nearby, a.picks, a.orbitPicks, a.follow, a.friends, a.drama} {
 		prune(p)
 	}
 	for _, p := range a.tabPages {
@@ -4363,7 +4277,6 @@ func (a *app) pruneSkipped() {
 		prune(p)
 	}
 	pruneSnap(a.dySnap)
-	pruneSnap(a.ttSnap)
 
 	if curTouched && len(a.pages) > 0 {
 		a.fill()
@@ -4433,12 +4346,6 @@ func (a *app) more(p *page) {
 				log.Printf("%s: %s: %v", a.mode, p.title, err)
 				p.msg = err.Error()
 				switch {
-				case errors.Is(err, tiktok.ErrVerify) && p.authorID != "":
-					p.msg = ttPostsHeldBack
-				case errors.Is(err, tiktok.ErrNoSuchAPI): // asking again gets the same: stop, not retry each frame
-					p.msg, p.done = "TikTok 网页版已经没有这个列表的接口了，暂时看不了", true
-				case errors.Is(err, tiktok.ErrLiveList): // asking again only repeats it: stop, keeping the reason up
-					p.done = true
 				case !errors.Is(err, dy.ErrVerify) || p.verifyPath == "":
 				case p.verified: // passed, and held back still: stop auto-fetching so the panel never flashes (#421)
 					p.msg, p.verified, p.verifyHold = "验证过了，抖音仍没给结果，稍后再搜一次", false, true
@@ -4754,19 +4661,16 @@ func (a *app) setSearchVideos(p *page, on bool) {
 	a.refresh(p)
 }
 
-// launchPages are the roots 抖音 can open on at launch (#257), 引力场 as
-// before unless the settings pick another.
-var launchPages = []struct{ value, label string }{{"", "引力场"}, {"picks", "精选"}, {"feed", "推荐"}}
+// launchPages are the roots 抖音 can open on at launch (#257), 精选
+// unless the settings pick another.
+var launchPages = []struct{ value, label string }{{"", "精选"}, {"feed", "推荐"}}
 
 // launchRoot is the root 抖音 opens on at launch.
 func (a *app) launchRoot() *page {
-	switch a.launchPage {
-	case "picks":
-		return a.picks
-	case "feed":
+	if a.launchPage == "feed" {
 		return a.feed
 	}
-	return a.home
+	return a.picks
 }
 
 // appFeedPage is App 推荐, which refresh asks for a new batch.
@@ -4785,7 +4689,7 @@ func picksPage(c *dy.Client, title string, id int) *page {
 func (a *app) root(r *page) {
 	a.mentionSeq++
 	a.mineFrom = nil
-	if r == a.follow || r == a.ttFollow { // who is followed may have changed elsewhere
+	if r == a.follow { // who is followed may have changed elsewhere
 		a.refreshMe()
 		a.refreshFollows()
 	}
@@ -4908,7 +4812,7 @@ func (a *app) refreshKey() {
 		return
 	}
 	p := a.cur()
-	if p.restart == nil && p != a.feed && p != a.ttFeed || p.grid && p.playing {
+	if p.restart == nil && p != a.feed || p.grid && p.playing {
 		return
 	}
 	a.refresh(p)
@@ -4983,31 +4887,7 @@ func (a *app) loadAccount() {
 			if me.ID != "" {
 				a.rememberAccount(me)
 			}
-			a.setFollows(false, us, err)
-			if a.isTikTok() {
-				if a.dySnap == nil {
-					a.dySnap = &platformSnapshot{}
-				}
-				a.dySnap.me = me
-				if me.ID != "" && a.dySnap.mine == nil {
-					list := func(title string, from func() dy.Pager[dy.Video]) *page {
-						return &page{title: title, next: from(), grid: true, restart: from, covers: portraitCovers}
-					}
-					posts := list("作品", func() dy.Pager[dy.Video] { return a.c.MyPosts(me.ID) })
-					posts.authorID = me.ID
-					hist := list("观看历史", a.douyinHistoryPager)
-					hist.watchHistory, hist.allowLive = true, true
-					a.dySnap.mine = map[string]*page{
-						"作品":   posts,
-						"喜欢":   list("喜欢", func() dy.Pager[dy.Video] { return a.c.Liked(me.ID) }),
-						"收藏":   list("收藏", a.c.Collected),
-						"观看历史": hist,
-						"稍后再看": list("稍后再看", a.c.WatchLater),
-					}
-					a.dySnap.mineTab = "作品"
-				}
-				return
-			}
+			a.setFollows(us, err)
 			a.me = me
 			if unreadErr == nil && !a.notesReadSynced {
 				a.rawUnread = rawUnread
@@ -5079,6 +4959,7 @@ func (a *app) back() {
 		return
 	}
 	if len(a.pages) == 1 {
+		a.maybeReturnHome()
 		return
 	}
 	if a.cur().dmShares && a.dms != nil {
@@ -5092,6 +4973,19 @@ func (a *app) back() {
 	a.pages = a.pages[:len(a.pages)-1]
 	a.uncover()
 	a.fill()
+	if len(a.pages) == 1 {
+		a.maybeReturnHome()
+	}
+}
+
+// maybeReturnHome sends a video opened from the aggregate home back
+// there once its player page is closed, instead of landing on the
+// platform page underneath.
+func (a *app) maybeReturnHome() {
+	if a.returnHome && a.mode != modeHome {
+		a.returnHome = false
+		a.pendingReturnHome = true
+	}
 }
 
 // coveredPage is how a page was laid out when one of covers opened over it.
@@ -5180,8 +5074,8 @@ func (a *app) prepare(s *slot) {
 	}
 	var preload *media.WarmVideo
 	refetch := a.videoRefetch(v)
-	// Taken here, as refetch is: a mode switch writes a.mode and a.tt on
-	// this thread while the goroutine below builds.
+	// Taken here, as refetch is: a mode switch writes a.mode on this
+	// thread while the goroutine below builds.
 	vod := a.vodOptionsFunc()
 	if v.Live == nil && a.preload.matches(s, videoQuality(v, quality).URL) {
 		preload = a.preload.asset
@@ -5255,7 +5149,7 @@ func (a *app) prepare(s *slot) {
 			}
 		}
 		// Signed CDN addresses can expire in a long-lived feed too, Douyin's
-		// and TikTok's (#1063). Preflight already tried the backup URLs.
+		// Preflight already tried the backup URLs.
 		// Refresh the detail at most once.
 		expired := errors.Is(err, media.ErrSourceForbidden)
 		if err != nil && (cached || expired) && refreshedVideo == nil && v.Live == nil && v.ID != "" && refetch != nil && ctx.Err() == nil {
@@ -5308,7 +5202,7 @@ func (a *app) prepare(s *slot) {
 			if err == nil {
 				s.lastAt, s.resume = 0, 0
 				s.seekTarget, s.seeking = resume, resume > 0 && s.live != nil
-				if s.v.Live != nil && !s.reported && !a.isTikTok() {
+				if s.v.Live != nil && !s.reported {
 					s.reported = true
 					a.recordDouyinLiveWatch(s.v)
 				}
@@ -5570,8 +5464,8 @@ func (a *app) build(ctx context.Context, v dy.Video, vod func(dy.Video) media.St
 			Duration: v.Duration,
 		}
 	}
-	// A native player shows AVPlayerLayer, TikTok's too: a stream opened
-	// with pixels for it would keep a BGRA pool it never reads.
+	// A native player shows AVPlayerLayer: a stream opened with pixels for
+	// it would keep a BGRA pool it never reads.
 	var stream *media.Live
 	if preload != nil {
 		stream, err = preload.OpenContext(ctx, native)
@@ -6347,6 +6241,13 @@ func (a *app) watch(s *slot, at time.Duration) bool {
 		s.reported = true
 		a.markWatched(s.v)
 	}
+	if s.reported && aweme && s.v.Live == nil && int(at/(10*time.Second)) != int(s.lastAt/(10*time.Second)) {
+		// Keep 观看历史 progress current (Bilibili already reports its
+		// position; Douyin only recorded the open, so resume was 0).
+		a.recordItem(hub.Item{Source: hub.Douyin, ID: s.v.ID, Title: s.v.Desc,
+			Author: s.v.Author, UID: s.v.AuthorUID, Cover: s.v.Cover,
+			Duration: s.v.Duration, Progress: at, ContentKind: dyContentKind(s.v)})
+	}
 	looped = looped || at+time.Second < s.lastAt
 	if looped {
 		s.clearDanmaku()
@@ -6392,19 +6293,13 @@ func (a *app) search(q string) {
 		if a.hub != nil {
 			a.hub.RecordSearch(q, a.shortVideoSource())
 		}
-		if !a.isTikTok() && len(a.pages) > 0 && a.cur().isLiveOnly() {
+		if len(a.pages) > 0 && a.cur().isLiveOnly() {
 			p := a.searchPage(q)
 			p.title = "直播搜索：" + q
 			p.searchTab = "live"
 			p.liveOnly = true
 			p.covers = liveCovers
 			p.next = p.restart()
-			a.open(p)
-			a.loadSearchHeader(p)
-			return
-		}
-		if a.isTikTok() && a.tt != nil {
-			p := &page{title: "搜索：" + q, query: q, next: a.tt.Search(q), grid: true}
 			a.open(p)
 			a.loadSearchHeader(p)
 			return
@@ -6459,7 +6354,7 @@ func (a *app) scheduleSuggestions(delay, timeout time.Duration, fetch func(conte
 }
 
 func (a *app) suggest() {
-	if a.isTikTok() || a.c == nil {
+	if a.c == nil {
 		return
 	}
 	if strings.TrimSpace(a.query) == a.sugFor {
@@ -6480,8 +6375,8 @@ func (a *app) openAuthor(p *page, name, id string) {
 	a.openAuthorHandle(p, name, id, "")
 }
 
-// openAuthorHandle is openAuthor with an optional handle (TikTok uniqueId)
-// for falling back to /@handle when /api/user/detail/ returns empty.
+// openAuthorHandle is openAuthor with an optional handle, kept for callers
+// that carry one.
 func (a *app) openAuthorHandle(p *page, name, id, handle string) {
 	a.openAuthorAt(p, name, id, handle, dy.Video{})
 }
@@ -6502,16 +6397,6 @@ func (a *app) openAuthorAt(p *page, name, id, handle string, v dy.Video) {
 	}
 	if a.openAuthorFn != nil {
 		a.openAuthorFn(p, name, id)
-		return
-	}
-	if a.isTikTok() && a.tt != nil {
-		q := &page{title: "@" + name, authorID: id, next: a.tt.Posts(id), grid: true, covers: portraitCovers}
-		a.open(q)
-		go func() {
-			if u, err := a.tt.ProfileWithHandle(id, handle); err == nil {
-				a.post(func() { q.user = &u })
-			}
-		}()
 		return
 	}
 	if a.c != nil {
@@ -6734,15 +6619,8 @@ func (a *app) startDouyinServices() {
 			a.post(func() {
 				a.acctBusy = false
 				defer dmLoginChanged(a)
-				if a.isTikTok() {
-					if a.dySnap == nil {
-						a.dySnap = &platformSnapshot{}
-					}
-					a.dySnap.signedIn = signedIn
-				} else {
-					a.signedIn = signedIn
-					a.fill()
-				}
+				a.signedIn = signedIn
+				a.fill()
 				if signedIn {
 					a.loadAccount()
 				} else if a.mode == modeDouyin {
@@ -6809,7 +6687,7 @@ func (a *app) shutdown(source string) {
 	if a.davSync != nil {
 		a.davSync.auto.SetOn(false, 0)
 	}
-	a.web.closed, a.ttWeb.closed, a.guestSigner.closed = true, true, true
+	a.web.closed, a.guestSigner.closed = true, true
 	a.browserPrepareShutdown()
 	// Persist the last normal frame before any slow player or WebView teardown.
 	a.captureMainWindowBounds()
@@ -6860,7 +6738,6 @@ func (a *app) shutdown(source string) {
 		log.Print("douyin: exit media-stopped")
 	}
 	a.web.destroy()
-	a.ttWeb.destroy()
 	a.destroyGuestLiveSigner()
 	log.Print("douyin: exit webviews-destroyed")
 	if a.hostApp().overseas.bridge != nil {
@@ -7007,7 +6884,7 @@ func Run() error {
 	a.tabPages[0] = a.picks
 	a.appFeed = appFeedPage(c)
 	a.nearby = a.nearbyPage(c)
-	a.home = &page{title: "引力场", grid: true}
+	a.home = &page{title: "精选", grid: true}
 	a.orbitPicks = a.orbitPicksPage(c)
 	a.orbit = orbitState{source: orbitPicks}
 	a.loadOrbitCache()
@@ -7022,7 +6899,6 @@ func Run() error {
 	a.web.a = a
 	a.accounts = c.Accounts()
 	a.web.session.Store(douyinSession(a.accounts.Current))
-	a.ttWeb.a = a
 	c.SetWeb(&a.web)
 	a.loadSettings(settingsFile())
 	a.loadTaskMgrIcon()
@@ -7125,9 +7001,6 @@ func Run() error {
 		case modeBili:
 			a.ensureBili()
 			a.biliEnsureActiveLoaded()
-		case modeTikTok: // from Douyin's state, which it puts aside
-			a.mode = modeDouyin
-			a.switchMode(modeTikTok)
 		default:
 			a.startDouyinServices()
 		}

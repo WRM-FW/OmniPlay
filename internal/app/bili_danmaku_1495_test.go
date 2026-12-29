@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/bili"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
-	"douyin/internal/bili"
 )
 
 func TestBiliDanmakuPaintsFallbackInBothLayouts1495(t *testing.T) {

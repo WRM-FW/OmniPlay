@@ -2,9 +2,9 @@ package app
 
 import (
 	"context"
-	"testing"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/bili"
+	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 func TestBiliAutoNext(t *testing.T) {

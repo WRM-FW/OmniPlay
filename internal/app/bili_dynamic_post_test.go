@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"image/color"
 	"sync/atomic"
 	"testing"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 type biliPostService struct {

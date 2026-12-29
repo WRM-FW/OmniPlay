@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/aisub"
 	"errors"
 	"fmt"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"douyin/internal/aisub"
 )
 
 // Only the settings UI changes this state. The worker posts progress for the

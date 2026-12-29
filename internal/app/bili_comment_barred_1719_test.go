@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"os"
 	"path/filepath"
 	"testing"
-	"douyin/internal/bili"
 )
 
 type barredPostService struct {

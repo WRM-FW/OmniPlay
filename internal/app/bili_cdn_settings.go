@@ -4,13 +4,13 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"maps"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 type biliCDNSettings struct {

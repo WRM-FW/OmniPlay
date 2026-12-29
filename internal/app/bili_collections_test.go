@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 type stubBiliCollections struct {

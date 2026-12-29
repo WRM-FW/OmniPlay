@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
-	"fmt"
-	"strings"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/bili"
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"strings"
 )
 
 // biliLiveNav is the area the 直播 lobby lists, by Bilibili's own tree.

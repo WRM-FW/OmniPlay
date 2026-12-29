@@ -2,13 +2,13 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"sync/atomic"
 	"testing"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 // commentsApp1527 plays a video with 40 comments; the first has five replies,
