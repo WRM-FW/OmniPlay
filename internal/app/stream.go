@@ -554,31 +554,6 @@ func (p *streamPlayer) failWithStall(stall error, wait time.Duration, ready, buf
 	}
 }
 
-func (p *streamPlayer) bytesProgress() (int64, time.Time) {
-	if p.progressFn != nil {
-		return p.progressFn()
-	}
-	if p.live != nil {
-		return p.live.BytesProgress()
-	}
-	return 0, time.Time{}
-}
-
-func (p *streamPlayer) resetByteProgress() {
-	p.lastBytes, _ = p.bytesProgress()
-	p.lastByteAt = time.Time{}
-}
-
-func (p *streamPlayer) noteByteProgress(now time.Time) {
-	if p.room {
-		return
-	}
-	if b, _ := p.bytesProgress(); b > p.lastBytes {
-		p.lastBytes = b
-		p.lastByteAt = now
-	}
-}
-
 // noPictureWait returns how long p has waited without a new picture. For VOD
 // streams actively receiving upstream bytes, only zero-byte idle time counts
 // up to vodSlowMaxWait so 50-150 KB/s links are not killed by the 10 s stall
@@ -721,4 +696,29 @@ func seekSpinner(c *ui.Context, key string) {
 			ui.Spinner(c).Size(26, 26).TextColor(white).Label(tl("正在缓冲"))
 		})
 	})
+}
+
+func (p *streamPlayer) bytesProgress() (int64, time.Time) {
+	if p.progressFn != nil {
+		return p.progressFn()
+	}
+	if p.live != nil {
+		return p.live.BytesProgress()
+	}
+	return 0, time.Time{}
+}
+
+func (p *streamPlayer) resetByteProgress() {
+	p.lastBytes, _ = p.bytesProgress()
+	p.lastByteAt = time.Time{}
+}
+
+func (p *streamPlayer) noteByteProgress(now time.Time) {
+	if p.room {
+		return
+	}
+	if b, _ := p.bytesProgress(); b > p.lastBytes {
+		p.lastBytes = b
+		p.lastByteAt = now
+	}
 }

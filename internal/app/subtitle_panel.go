@@ -51,14 +51,6 @@ func (a *app) subSource() (title string, cues []subCue, at time.Duration) {
 				cues = append(cues, subCue{Start: c.From, End: c.To, Text: c.Text})
 			}
 		}
-	case modeYouTube:
-		if a.ytPlaying() && a.yt.player != nil {
-			yp := a.yt.player
-			title, at = yp.video.Title, yp.at()
-			for _, c := range yp.subCues {
-				cues = append(cues, subCue{Start: c.Start, End: c.End, Text: c.Text, Trans: c.Translated})
-			}
-		}
 	}
 	if ss := a.aiSub.session; a.aiSub.on && ss != nil {
 		cues = fromAICues(ss.Cues())

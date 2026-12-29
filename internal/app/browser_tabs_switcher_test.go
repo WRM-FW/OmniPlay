@@ -175,7 +175,8 @@ func TestBrowserTabsDragToReorderTopAndSideBar(t *testing.T) {
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
 	t2 := a.openModeBrowserTab(modeBili, true)
-	t3 := a.openModeBrowserTab(modeYouTube, true)
+	t3 := a.openModeBrowserTab(modeTikTok, true)
+	t1.customTitle, t2.customTitle, t3.customTitle = "拖拽一", "拖拽二", "拖拽三"
 	// Order is [t1, t3, t2] because background opens insert right after active t1.
 
 	tt := newTester(a)
@@ -245,7 +246,7 @@ func TestBrowserTabsGroupPillCollapseExpandAndContextMenu(t *testing.T) {
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
 	t2 := a.openModeBrowserTab(modeBili, true)
-	t3 := a.openModeBrowserTab(modeYouTube, true)
+	t3 := a.openModeBrowserTab(modeTikTok, true)
 
 	grp := &browserTabGroup{id: 1, name: "追番组", colorHex: "#3b82f6"}
 	a.browser.groups = []*browserTabGroup{grp}
@@ -356,7 +357,7 @@ func TestBrowserTabsSwitcherSearchFilterInlineMuteAndShortcuts(t *testing.T) {
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
 	t2 := a.openModeBrowserTab(modeBili, true)
-	t3 := a.openModeBrowserTab(modeYouTube, true)
+	t3 := a.openModeBrowserTab(modeTikTok, true)
 	t4 := a.openModeBrowserTab(modeTikTok, true)
 	t2.muted = true
 	t3.sleeping = true
@@ -415,28 +416,28 @@ func TestBrowserTabsSwitcherSearchFilterInlineMuteAndShortcuts(t *testing.T) {
 	}
 
 	// 3. Filter switcher list via live search query.
-	a.browser.switcherQuery = "YouTube"
+	a.browser.switcherQuery = "TikTok"
 	tt.Frame()
 	if tt.HasText("最近关闭") {
 		t.Fatal("expected '最近关闭' section hidden while search query is non-empty")
 	}
 	// Verify matching tab (t3) is present in the switcher popover and non-matching t2 is filtered out.
-	var foundYTInPopover, foundBiliInPopover bool
-	ytTitle := a.browserTabTitle(t3)
+	var foundTTInPopover, foundBiliInPopover bool
+	ttTitle := a.browserTabTitle(t3)
 	biliTitle := a.browserTabTitle(t2)
 	for _, item := range tt.AccessAll() {
 		if item.Bounds.Y <= browserTopBarHeight {
 			continue
 		}
-		if item.Name == ytTitle {
-			foundYTInPopover = true
+		if item.Name == ttTitle {
+			foundTTInPopover = true
 		}
 		if item.Name == biliTitle {
 			foundBiliInPopover = true
 		}
 	}
-	if !foundYTInPopover || foundBiliInPopover {
-		t.Fatalf("switcher filter mismatch: foundYT=%v foundBili=%v", foundYTInPopover, foundBiliInPopover)
+	if !foundTTInPopover || foundBiliInPopover {
+		t.Fatalf("switcher filter mismatch: foundTT=%v foundBili=%v", foundTTInPopover, foundBiliInPopover)
 	}
 
 	// 4. Esc closes switcher cleanly.

@@ -78,7 +78,7 @@ func TestMinimizeToTrayResumes1191(t *testing.T) {
 func TestTrayHushesBackgroundTab1191(t *testing.T) {
 	t.Parallel()
 	for _, keep := range []bool{false, true} {
-		a, _, _ := newTestBrowserApp()
+		a, _ := newTestBrowserApp()
 		factory, _ := fakeTrayFactory()
 		a.newTray, a.volume = factory, 0.8
 		a.setBrowserMode(true)
@@ -88,7 +88,7 @@ func TestTrayHushesBackgroundTab1191(t *testing.T) {
 			player: &biliPlayer{pl: players{vp: vp}},
 			stack:  []*biliPage{{kind: biliPagePlayer}},
 		}
-		a.openModeBrowserTab(modeYouTube, false)
+		a.openModeBrowserTab(modeTikTok, false)
 		a.browserApplyAllBackgroundVolumes()
 		if vp.volume == 0 {
 			t.Fatal("background B站 tab silent before the tray")

@@ -387,8 +387,6 @@ func feedbackModeLabel(m appMode) string {
 		return "聚合主页"
 	case modeBili:
 		return "哔哩哔哩"
-	case modeYouTube:
-		return "YouTube"
 	case modeDouyin:
 		return "抖音"
 	case modeTikTok:

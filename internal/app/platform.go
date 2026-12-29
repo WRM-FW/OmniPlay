@@ -109,11 +109,6 @@ func (a *app) applyProxySetting(raw string) error {
 			return err
 		}
 	}
-	if a.yt != nil && a.yt.svc != nil {
-		if err := a.yt.svc.SetProxy(trimmed); err != nil {
-			return err
-		}
-	}
 	if a.proxyURL != trimmed {
 		a.changeWebProxy(upstream)
 	}

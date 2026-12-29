@@ -2,7 +2,6 @@ package app
 
 import (
 	"douyin/internal/bili"
-	"douyin/internal/yt"
 
 )
 
@@ -126,21 +125,13 @@ func (a *app) clearRefreshHistories() {
 		}
 	}
 	seenBili := map[*biliApp]bool{}
-	seenYT := map[*ytApp]bool{}
 	clearBili := func(b *biliApp) {
 		if b != nil && !seenBili[b] {
 			seenBili[b] = true
 			b.refreshBack, b.refreshForward = nil, nil
 		}
 	}
-	clearYT := func(y *ytApp) {
-		if y != nil && !seenYT[y] {
-			seenYT[y] = true
-			y.refreshBack, y.refreshForward = nil, nil
-		}
-	}
 	clearBili(a.bili)
-	clearYT(a.yt)
 	for _, t := range a.browser.tabs {
 		if t == nil {
 			continue
@@ -157,7 +148,6 @@ func (a *app) clearRefreshHistories() {
 			}
 		}
 		clearBili(t.bili)
-		clearYT(t.yt)
 	}
 }
 
@@ -170,14 +160,6 @@ type biliRefreshSnapshot struct {
 	pgcType       int
 	pgcFollowList int
 	pgc           *biliPGCList
-}
-
-type ytRefreshSnapshot struct {
-	root       ytRootKind
-	exploreIdx int
-	mineTab    int
-	subsFilter ytSubsFilter
-	list       *ytVideoList
 }
 
 func cloneBiliVideoList(src *biliVideoList) *biliVideoList {
@@ -222,19 +204,6 @@ func cloneBiliDynamicState(src *biliDynamicState) *biliDynamicState {
 	}
 	copy.vl = cloneBiliVideoList(src.vl)
 	copy.ups = append([]bili.DynamicUp(nil), src.ups...)
-	return &copy
-}
-
-func cloneYTVideoList(src *ytVideoList) *ytVideoList {
-	if src == nil {
-		return nil
-	}
-	copy := *src
-	copy.items = append([]yt.Video(nil), src.items...)
-	copy.seen = map[string]bool{}
-	for key, value := range src.seen {
-		copy.seen[key] = value
-	}
 	return &copy
 }
 
@@ -374,94 +343,6 @@ func (a *app) biliRefreshHistoryGoForward() bool {
 	a.redraw()
 	return true
 }
-
-func (a *app) ytRefreshList(y *ytApp) *ytVideoList {
-	if y == nil || y.top() != nil {
-		return nil
-	}
-	return y.activeList()
-}
-
-func (a *app) pushYTRefreshSnapshot(y *ytApp) {
-	list := a.ytRefreshList(y)
-	if list == nil || !a.refreshSavesProgress {
-		return
-	}
-	y.refreshBack = append(y.refreshBack, ytRefreshSnapshot{
-		root: y.root, exploreIdx: y.exploreIdx, mineTab: y.mineTab,
-		subsFilter: cloneYTSubsFilter(y.subsFilter), list: cloneYTVideoList(list),
-	})
-	y.refreshForward = nil
-	if len(y.refreshBack) > maxRefreshSnapshots {
-		y.refreshBack = y.refreshBack[1:]
-	}
-}
-
-func cloneYTSubsFilter(src ytSubsFilter) ytSubsFilter {
-	copy := src
-	copy.channels = append([]yt.SubChannel(nil), src.channels...)
-	copy.tabs = append([]yt.ChannelTab(nil), src.tabs...)
-	return copy
-}
-
-func (a *app) setYTRefreshSnapshot(y *ytApp, snapshot ytRefreshSnapshot) {
-	if y == nil || snapshot.list == nil {
-		return
-	}
-	y.root, y.exploreIdx, y.mineTab = snapshot.root, snapshot.exploreIdx, snapshot.mineTab
-	y.subsFilter = cloneYTSubsFilter(snapshot.subsFilter)
-	current := y.activeList()
-	if current == nil {
-		return
-	}
-	*current = *cloneYTVideoList(snapshot.list)
-}
-
-func (a *app) ytRefreshHistoryGoBack() bool {
-	y := a.yt
-	if !a.refreshSavesProgress || y == nil || y.top() != nil || len(y.refreshBack) == 0 {
-		return false
-	}
-	current := a.ytRefreshList(y)
-	last := len(y.refreshBack) - 1
-	restored := y.refreshBack[last]
-	y.refreshBack = y.refreshBack[:last]
-	if current != nil {
-		y.refreshForward = append(y.refreshForward, ytRefreshSnapshot{
-			root: y.root, exploreIdx: y.exploreIdx, mineTab: y.mineTab,
-			subsFilter: cloneYTSubsFilter(y.subsFilter), list: cloneYTVideoList(current),
-		})
-	}
-	a.setYTRefreshSnapshot(y, restored)
-	a.ytEnsureActiveLoaded()
-	a.redraw()
-	return true
-}
-
-func (a *app) ytRefreshHistoryGoForward() bool {
-	y := a.yt
-	if !a.refreshSavesProgress || y == nil || y.top() != nil || len(y.refreshForward) == 0 {
-		return false
-	}
-	current := a.ytRefreshList(y)
-	last := len(y.refreshForward) - 1
-	restored := y.refreshForward[last]
-	y.refreshForward = y.refreshForward[:last]
-	if current != nil {
-		y.refreshBack = append(y.refreshBack, ytRefreshSnapshot{
-			root: y.root, exploreIdx: y.exploreIdx, mineTab: y.mineTab,
-			subsFilter: cloneYTSubsFilter(y.subsFilter), list: cloneYTVideoList(current),
-		})
-	}
-	a.setYTRefreshSnapshot(y, restored)
-	a.ytEnsureActiveLoaded()
-	a.redraw()
-	return true
-}
-
-
-
-
 
 
 

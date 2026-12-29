@@ -12,7 +12,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/bili"
-	"douyin/internal/yt"
 )
 
 // appMode selects which top-level surface is active in the window: the
@@ -22,19 +21,18 @@ type appMode uint16
 const (
 	modeHome appMode = iota
 	modeBili
-	modeYouTube
 	modeDouyin
 	modeTikTok
 )
 
-const modeCount = 5
+const modeCount = 4
 
-// builtinModes is the NavigationView order: 主页 / 哔哩哔哩 / YouTube / 抖音 / TikTok,
+// builtinModes is the NavigationView order: 主页 / 哔哩哔哩 / 抖音·TikTok,
 // also Ctrl+1..Ctrl+5.
-var builtinModes = []appMode{modeHome, modeBili, modeYouTube, modeDouyin, modeTikTok}
+var builtinModes = []appMode{modeHome, modeBili, modeDouyin, modeTikTok}
 
 // platformModes are the four content platforms, without the aggregate home.
-var platformModes = []appMode{modeBili, modeYouTube, modeDouyin, modeTikTok}
+var platformModes = []appMode{modeBili, modeDouyin, modeTikTok}
 
 func (m appMode) valid() bool { return int(m) < modeCount }
 
@@ -46,8 +44,6 @@ func (m appMode) String() string {
 	switch m {
 	case modeBili:
 		return "bilibili"
-	case modeYouTube:
-		return "youtube"
 	case modeDouyin:
 		return "douyin"
 	case modeTikTok:
@@ -66,8 +62,6 @@ func parseBuiltinAppMode(s string) (appMode, bool) {
 		return modeHome, true
 	case "bilibili", "bili":
 		return modeBili, true
-	case "youtube", "yt":
-		return modeYouTube, true
 	case "douyin", "dy", "mydouyin":
 		return modeDouyin, true
 	case "tiktok":
@@ -98,8 +92,6 @@ func modeTitle(m appMode) string {
 	switch m {
 	case modeBili:
 		return "哔哩哔哩"
-	case modeYouTube:
-		return "YouTube"
 	case modeDouyin:
 		return "抖音"
 	case modeTikTok:
@@ -114,8 +106,6 @@ func modeLogo(m appMode) *ui.Bitmap {
 	switch m {
 	case modeBili:
 		return biliLogo
-	case modeYouTube:
-		return youtubeLogo
 	case modeTikTok:
 		return tiktokLogo
 	case modeDouyin:
@@ -204,99 +194,11 @@ func (a *app) biliClose() {
 	a.bili = nil
 }
 
-func (a *app) ytDir() string {
-	if a.settingsFile == "" {
-		return ""
-	}
-	return filepath.Dir(a.settingsFile)
-}
-
-func (a *app) ytConfig() yt.Config {
-	return yt.Config{
-		ProfileDir: a.ytDir(),
-		ProxyURL:   strings.TrimSpace(a.proxyURL),
-		AllowAV1:   ytSupportsAV1Hardware(),
-		PreferH264: !ytSupportsAV1Hardware(),
-		WebCookies: a.ytWebSignIn,
-
-		AnonymousFirst: a.ytAnonymous.Load,
-	}
-}
-
 // ensureYT lazily creates the MyYouTube state and pure-Go YouTube client on
 // first entry into MyYouTube mode.
-func (a *app) ensureYT() *ytApp {
-	if a.yt != nil {
-		return a.yt
-	}
-	if a.host != nil {
-		a.yt = a.browserNewYTInstance()
-		a.ytWeb.seedSigning(a.yt.svc)
-		return a.yt
-	}
-	cfg := a.ytConfig()
-	y := newYTApp(cfg)
-	a.startInstance(y)
-	cfg.OnSessionExpired = func() {
-		a.post(func() {
-			if a.yt == y && !y.logoutBusy && !y.svc.HasSession() {
-				a.ytSyncSession()
-			}
-		})
-	}
-	newSvc := a.newYTService
-	if newSvc == nil {
-		newSvc = func(c yt.Config) yt.Service {
-			return yt.New(c)
-		}
-	}
-	y.svc = newSvc(cfg)
-	if a.ytWeb.a == nil {
-		a.ytWeb.a = a
-	}
-	a.ytWeb.seedSigning(y.svc)
-	y.initImages(a)
-	y.loadDownloads()
-	a.yt = y
-	return y
-}
-
 // ytSuspend releases active YouTube media playback when leaving MyYouTube mode,
 // keeping the player page on the stack so returning resumes cleanly.
-func (a *app) ytSuspend() {
-	if a.yt != nil {
-		a.yt.prefetch.close()
-		a.ytCloseLogin()
-		a.ytCloseVerify()
-		a.yt.accountOpen = false
-		a.yt.downloadsOpen, a.yt.downloadOptionsOpen = false, false
-		a.yt.downloadOptions = nil
-		a.ytCheckpoint()
-		if a.yt.player != nil {
-			yp := a.yt.player
-			if yp.pl.vp != nil && !yp.finished {
-				yp.resume = yp.at()
-			}
-			yp.releasePlayer()
-		}
-		a.yt.img.clear()
-	}
-	a.dropPicture(modeYouTube)
-}
-
 // ytClose cleans up YouTube resources on window close.
-func (a *app) ytClose() {
-	a.ytSuspend()
-	if a.yt != nil {
-		for _, job := range a.yt.downloads {
-			if job.cancel != nil {
-				job.cancel()
-			}
-		}
-	}
-	a.yt = nil
-}
-
 // modeAutoPlaysOnEnter reports whether entering m immediately starts playing
 // feed video without the user picking a card first.
 func modeAutoPlaysOnEnter(m appMode) bool {
@@ -375,14 +277,10 @@ func (a *app) changeMainMode(next appMode, returning bool) {
 	if (a.mode == modeTikTok) != (next == modeTikTok) {
 		a.swapVideoState(next == modeTikTok)
 	}
-	leftYouTube := a.mode == modeYouTube && next != modeYouTube && !(a.split.on && a.split.side == modeYouTube)
 	a.split.prev = a.mode
 	a.mode = next
 	a.restorePlatformVolume(next)
 	a.syncThemeSource()
-	if leftYouTube {
-		a.ytWeb.touch()
-	}
 	if a.win != nil {
 		a.win.SetTitle(a.osWindowTitle(tl(a.windowTitle())))
 	}
@@ -420,9 +318,6 @@ func (a *app) releaseIdleWebViews() {
 	if a.ttWeb.warmIdle() {
 		a.ttWeb.destroy()
 	}
-	if a.ytWeb.warmIdle() {
-		a.ytWeb.destroy()
-	}
 }
 
 // scheduleHeapTrim coalesces an asynchronous FreeOSMemory pass after dropping
@@ -452,7 +347,6 @@ type modeGroupID uint8
 const (
 	modeGroupHome modeGroupID = iota
 	modeGroupBili
-	modeGroupYouTube
 	modeGroupDouyin
 	modeGroupTikTok
 	modeGroupCount
@@ -541,14 +435,14 @@ func (a *app) groupPrimary(g modeGroup) appMode {
 	return g.modes[0]
 }
 
-// triggerModeGroupKey handles Ctrl+1..Ctrl+4: 主页 / 哔哩哔哩 / YouTube /
+// triggerModeGroupKey handles Ctrl+1..Ctrl+3: 主页 / 哔哩哔哩 /
 // 抖音·TikTok (the merged entry, opened as the user picked it).
 func (a *app) triggerModeGroupKey(idx int) {
 	switch idx {
-	case 0, 1, 2:
+	case 0, 1:
 		a.shortAgg = false
 		a.switchMode(builtinModes[idx])
-	case 3, 4: // Ctrl+5 was TikTok's; it lands on the merged entry too
+	case 2, 3, 4: // Ctrl+4/Ctrl+5 were 抖音/TikTok; they land on the merged entry too
 		a.openShortEntry()
 	}
 }
@@ -752,8 +646,6 @@ func (a *app) suspendMode(m appMode) {
 	case modeBili:
 		a.setPip(false)
 		a.biliSuspend()
-	case modeYouTube:
-		a.ytSuspend()
 	}
 }
 
@@ -769,11 +661,6 @@ func (a *app) enterMode(m appMode) {
 			a.biliLoadLiveStream(lp)
 			a.biliConnectLiveWS(lp)
 		}
-	case modeYouTube:
-		a.ensureYT()
-		a.ytRefreshStale()
-		a.ytEnsureActiveLoaded()
-		a.ytPrewarm()
 	case modeTikTok:
 		if a.win != nil && (!a.signedIn || a.me.ID == "") {
 			a.startTikTokLogin()
@@ -810,9 +697,8 @@ type modeAboutInfo struct {
 }
 
 var builtinModeAbout = [modeCount]modeAboutInfo{
-	modeHome:    {"主页", "四平台聚合推荐 · 搜索 · 继续观看"},
+	modeHome:    {"主页", "三平台聚合推荐 · 搜索 · 继续观看"},
 	modeBili:    {"哔哩哔哩", "首页 · 热门 · 弹幕 · 直播"},
-	modeYouTube: {"YouTube", "双语字幕 · 订阅 · 直播"},
 	modeDouyin:  {"抖音", "推荐 · 精选 · 直播"},
 	modeTikTok:  {"TikTok", "For You · 字幕翻译 · 直播"},
 }

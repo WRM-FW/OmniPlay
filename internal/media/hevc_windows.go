@@ -32,10 +32,6 @@ func SupportsHEVCHardware() bool { return hevcHardware() }
 // Media Foundation through bridges that carry H.264 and HEVC only.
 func SupportsAV1Hardware() bool { return false }
 
-// SABRSupportsAV1 reports whether a YouTube SABR stream in AV1 plays: the
-// AV1 Video Extension's decoder is installed and the default adapter has an
-// AV1 decode profile. AV1 goes through the muxed fMP4 bridge (sabrPlan).
-func SABRSupportsAV1() bool { return av1Hardware() }
 
 var av1Hardware = sync.OnceValue(func() bool {
 	return probeHardware(mfVideoFormatAV1, d3d11DecoderProfileAV1Profile0)

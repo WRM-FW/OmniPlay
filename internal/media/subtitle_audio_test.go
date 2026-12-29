@@ -151,7 +151,7 @@ func TestSubtitleAudioDecodesADTSAndRangedFMP4(t *testing.T) {
 	}
 }
 
-func TestSubtitleAudioReadsIndependentDASHAndSABRTracks(t *testing.T) {
+func TestSubtitleAudioReadsIndependentDASHTracks(t *testing.T) {
 	t.Parallel()
 	requireSubtitleDecoder(t)
 	ts := readSubtitleFixture(t, "../../testdata/ts/avc_aac.ts")
@@ -200,46 +200,6 @@ func TestSubtitleAudioReadsIndependentDASHAndSABRTracks(t *testing.T) {
 		assertSubtitlePCM(t, reader, ctx, time.Second)
 		if videoReads.Load() != before {
 			t.Fatal("subtitle audio fetched the DASH video track")
-		}
-	})
-	t.Run("SABR", func(t *testing.T) {
-		video, _, vidSegments, _ := makeSynthSABRMedia()
-		var calls atomic.Int32
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			calls.Add(1)
-			_, _ = io.Copy(io.Discard, r.Body)
-			parts := []umpPart{
-				buildSABRFormatInitMetaPart("clip", 136, 1, 8000, `video/mp4; codecs="avc1.4D401F"`),
-				buildSABRFormatInitMetaPart("clip", 140, 1, 8000, `audio/mp4; codecs="mp4a.40.2"`),
-			}
-			parts = append(parts, buildSABRMediaParts(1, "clip", 136, true, 0, 0, 0, video)...)
-			parts = append(parts, buildSABRMediaParts(2, "clip", 140, true, 0, 0, 0, init)...)
-			parts = append(parts, buildSABRMediaParts(3, "clip", 136, false, 1, 0, 8000, vidSegments[0])...)
-			parts = append(parts, buildSABRMediaParts(4, "clip", 140, false, 1, 0, 8000, fragment)...)
-			w.Header().Set("Content-Type", "application/vnd.yt-ump")
-			_, _ = w.Write(writeUMPParts(parts))
-		}))
-		defer srv.Close()
-		ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
-		defer cancel()
-		proxy, release, err := localProxy.registerOptions(ctx, "", StreamOptions{Client: srv.Client(), SABR: &SABRSource{
-			VideoID: "clip", StreamingURL: srv.URL + "/edge", UstreamerConfig: []byte("test"), Duration: 8 * time.Second, ForceMuxedFMP4: true,
-			Video: SABRTrack{Itag: 136, Width: 1280, Height: 720, FPS: 30, Codecs: "avc1.4D401F"},
-			Audio: &SABRTrack{Itag: 140, AudioChannels: 2, Codecs: "mp4a.40.2"},
-		}}, true)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer release()
-		before := calls.Load()
-		reader, err := OpenSubtitleAudio(ctx, subtitleTestPlayback{proxy}, "", StreamOptions{}, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer reader.Close()
-		assertSubtitlePCM(t, reader, ctx, time.Second)
-		if calls.Load() != before {
-			t.Fatal("subtitle audio missed the active SABR cache")
 		}
 	})
 }

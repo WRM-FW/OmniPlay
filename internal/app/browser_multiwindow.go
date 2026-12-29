@@ -116,7 +116,7 @@ func (a *app) openWindow(r mygo.Rectangle) *app {
 		openExternalURL: h.openExternalURL, quit: h.quit,
 		mode: modeDouyin,
 	}
-	w.web.a, w.ttWeb.a, w.ytWeb.a = w, w, w
+	w.web.a, w.ttWeb.a = w, w
 	if h.c != nil {
 		w.bindDouyin(h.c)
 		w.web.session.Store(h.web.session.Load())
@@ -198,8 +198,7 @@ func (a *app) letGo() {
 	if a.split.on {
 		a.splitClose()
 	}
-	a.ytWeb.closed, a.guestSigner.closed = true, true
-	a.ytWeb.destroy()
+	a.guestSigner.closed = true
 	a.destroyGuestLiveSigner()
 	a.followAway(false)
 	if a.awake != nil {

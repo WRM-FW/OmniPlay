@@ -12,14 +12,12 @@ import (
 	"time"
 	"unicode"
 
-	"douyin/internal/yt"
-
 	"golang.org/x/text/language"
 )
 
 var freeTranslation = newFreeTranslator(nil, 20*time.Second)
 
-func newFreeTranslator(base *http.Client, timeout time.Duration) *yt.Client {
+func newFreeTranslator(base *http.Client, timeout time.Duration) *freeTranslator {
 	transport := systemClient.Transport
 	if base != nil {
 		if base.Transport != nil {
@@ -29,17 +27,17 @@ func newFreeTranslator(base *http.Client, timeout time.Duration) *yt.Client {
 			timeout = base.Timeout
 		}
 	}
-	return yt.New(yt.Config{HTTPClient: &http.Client{
+	return &freeTranslator{http: &http.Client{
 		Transport:     transport,
 		Timeout:       timeout,
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse },
-	}})
+	}, cache: map[string]string{}}
 }
 
 type translator struct {
 	cfg  Config
 	http *http.Client
-	free *yt.Client
+	free *freeTranslator
 }
 
 func (t translator) translate(ctx context.Context, cues []Cue, preceding []string, detected string) ([]string, error) {
@@ -68,15 +66,11 @@ func (t translator) translate(ctx context.Context, cues []Cue, preceding []strin
 	case TranslateLLM:
 		values, err = translateLLM(ctx, t.http, t.cfg, preceding, lines)
 	default:
-		in := make([]yt.SubtitleCue, len(lines))
-		for i, text := range lines {
-			in[i].Text = text
+		free := t.free
+		if free == nil {
+			free = freeTranslation
 		}
-		var translated []yt.SubtitleCue
-		translated, err = t.free.TranslateSubtitlesFrom(ctx, in, source, t.cfg.TargetLang)
-		for _, cue := range translated {
-			values = append(values, cue.Translated)
-		}
+		values, err = free.translateLines(ctx, lines, source, t.cfg.TargetLang)
 	}
 	for i, value := range values {
 		out[indexes[i]] = strings.TrimSpace(value)

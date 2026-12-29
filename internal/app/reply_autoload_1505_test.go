@@ -1,12 +1,10 @@
 package app
 
 import (
-	"context"
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
-	"douyin/internal/yt"
 )
 
 // Replies opened under a comment page by their button alone in every mode,
@@ -25,15 +23,6 @@ func TestReplyThreadsPageByHand1505(t *testing.T) {
 			a.sheet = &sheet{threads: map[string]*thread{"cm": th}}
 			return func(c *ui.Context) { a.replyThreadActions(c, a.sheet, dy.Comment{ID: "cm", Replies: 200}) },
 				func() bool { return th.fetching }, func() bool { return th.open }
-		}},
-		{"youtube", "加载更多回复", "收起回复", func(t *testing.T, a *app) (func(*ui.Context), func() bool, func() bool) {
-			a.yt = &ytApp{svc: &stubYTService{commentsFn: func(context.Context, string) (yt.CommentPage, error) { return yt.CommentPage{}, nil }}}
-			th := &ytReplyThread{open: true, loaded: true, hasMore: true, cont: "c", seen: map[string]bool{}, items: []yt.Comment{{ID: "r", Text: "回复"}}}
-			yp := &ytPlayer{comments: &ytCommentFeed{threads: map[string]*ytReplyThread{"cm": th}}}
-			a.yt.player = yp
-			return func(c *ui.Context) {
-				a.ytCommentReplies(c, a.yt, yp, yt.Comment{ID: "cm", ReplyToken: "c", ReplyCount: 200})
-			}, func() bool { return th.loading }, func() bool { return th.open }
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

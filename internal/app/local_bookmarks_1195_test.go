@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"douyin/internal/hub"
 	"slices"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/hub"
 )
 
 func TestLocalBookmarks1195DouyinSignedOutCollectFallback(t *testing.T) {
@@ -48,7 +48,7 @@ func TestLocalBookmarks1195HubSwitchFilterSearchStarRowAndIncognito(t *testing.T
 
 	a.hub.Record(hub.Item{Source: hub.Douyin, ID: "v-hist", Title: "历史里的猫视频", Author: "铲屎官"})
 	a.hub.SaveBookmark(hub.Item{Source: hub.TikTok, ID: "r1", Title: "TikTok直播间", Author: "Japan · Music", Live: true})
-	a.hub.SaveBookmark(hub.Item{Source: hub.YouTube, ID: "s1", Title: "沙丘2预告", Author: "主站"})
+	a.hub.SaveBookmark(hub.Item{Source: hub.Bili, ID: "s1", Title: "沙丘2预告", Author: "主站"})
 	a.hub.SaveBookmark(hub.Item{Source: hub.Douyin, ID: "n9", Title: "京都赏樱攻略", Author: "旅行家", ContentKind: "gallery"})
 
 	tt := newTester(a)
@@ -84,12 +84,12 @@ func TestLocalBookmarks1195HubSwitchFilterSearchStarRowAndIncognito(t *testing.T
 	}
 
 	// 3) Source filter chips narrow the list.
-	if err := tt.Click("YouTube"); err != nil {
-		t.Fatalf("click YouTube chip: %v", err)
+	if err := tt.Click("哔哩哔哩"); err != nil {
+		t.Fatalf("click Bilibili chip: %v", err)
 	}
 	tt.Frame()
-	if a.hubUI.bookmarkFilter != hub.YouTube {
-		t.Fatalf("bookmarkFilter = %q, want youtube", a.hubUI.bookmarkFilter)
+	if a.hubUI.bookmarkFilter != hub.Bili {
+		t.Fatalf("bookmarkFilter = %q, want bilibili", a.hubUI.bookmarkFilter)
 	}
 	if !tt.HasText("沙丘2预告") || tt.HasText("TikTok直播间") || tt.HasText("京都赏樱攻略") {
 		t.Fatalf("filtered bookmarks mismatch: %q", tt.Texts())

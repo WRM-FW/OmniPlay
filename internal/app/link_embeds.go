@@ -15,7 +15,6 @@ import (
 	"golang.org/x/net/html"
 
 	"douyin/internal/netproxy"
-	"douyin/internal/yt"
 )
 
 // A link to one of the four platforms may show what it leads to under the
@@ -120,12 +119,6 @@ func (a *app) linkEmbedLoader(raw string) linkEmbedLoad {
 		})
 	}
 	switch {
-	case embedHost(host, []string{"youtube.com", "youtu.be"}):
-		id := yt.ExtractVideoID(raw)
-		if id == "" {
-			return nil
-		}
-		return oembed("https://www.youtube.com/oembed", "https://www.youtube.com/watch?v="+id)
 	case embedHost(host, []string{"tiktok.com"}) && strings.Contains(u.Path, "/video/"):
 		return oembed("https://www.tiktok.com/oembed", raw)
 	case embedHost(host, embedPages) && strings.Trim(u.Path, "/") != "":
@@ -142,7 +135,7 @@ func embedHost(host string, sites []string) bool {
 
 // embedRedirectHosts are where a preview request may be sent on: the page
 // platforms, and the oEmbed endpoints' own hosts.
-var embedRedirectHosts = []string{"bilibili.com", "youtube.com", "tiktok.com"}
+var embedRedirectHosts = []string{"bilibili.com", "tiktok.com"}
 
 func (a *app) linkEmbedClient() *http.Client {
 	tr := a.linkEmbedTransport

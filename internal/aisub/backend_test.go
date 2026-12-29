@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"douyin/internal/media"
-	"douyin/internal/yt"
 )
 
 func TestTranscriptionRequestsWAVAndReturnsMediaTimes(t *testing.T) {
@@ -161,7 +160,7 @@ func TestFreeTranslationFallbackCooldownAndCache(t *testing.T) {
 		}
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{"Retry-After": {"60"}}}, nil
 	})}
-	tr := translator{cfg: Config{TargetLang: "zh-CN"}, free: yt.New(yt.Config{HTTPClient: client})}
+	tr := translator{cfg: Config{TargetLang: "zh-CN"}, free: newFreeTranslator(client, 20*time.Second)}
 	for _, text := range []string{"こんにちは", "こんにちは", "おはよう"} {
 		translated, err := tr.translate(t.Context(), []Cue{{Text: text}, {Text: "原字幕是中文"}}, nil, "Japanese")
 		if err != nil || len(translated) != 2 || translated[0] != "你好" || translated[1] != "" {

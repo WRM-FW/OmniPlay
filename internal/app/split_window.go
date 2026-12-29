@@ -253,11 +253,9 @@ func (a *app) openSplitWindow(m appMode) {
 		a.mainVideo.player = nil
 		a.splitVideo.hide()
 		a.splitVideo.player = nil
-		leftYT := false
-		if old := a.split.side; a.split.on && old != modeNone && old != m {
+			if old := a.split.side; a.split.on && old != modeNone && old != m {
 			a.suspendMode(old)
-			leftYT = old == modeYouTube
-		}
+			}
 		wasSplit := a.split.on
 		a.split.on = true
 		a.split.detached = true
@@ -265,9 +263,6 @@ func (a *app) openSplitWindow(m appMode) {
 		back := a.fallbackMainMode(m)
 		a.moveMainToSide(back)
 		a.split.sideMuted, a.split.sideVolumeSet, a.split.picker.open = a.muted, false, false
-		if leftYT {
-			a.ytWeb.touch()
-		}
 		if !wasSplit {
 			a.split.winPinned = false
 		}

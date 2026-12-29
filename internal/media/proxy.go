@@ -66,7 +66,6 @@ type StreamOptions struct {
 	// are supported.
 	ResponseTransform *ResponseTransform
 	DASH              *DASHSource // optional split-track DASH stream bridged to HLS
-	SABR              *SABRSource // optional YouTube SABR stream bridged to HLS
 	FilterAds         bool        // strip short inserted HLS ad bursts on VOD playlists
 	// SplitAudio plays a VOD HLS or DASH stream's sound apart from its
 	// picture, where splitAudioSupported, so that a change of speed does not
@@ -169,7 +168,6 @@ type proxyRoute struct {
 	responseTransform *ResponseTransform
 	plan              *cencPlan
 	dash              *dashPlan
-	sabr              *sabrPlan
 	mkvPlan           *mkvPlan
 	flv               *flvPlan
 	ctx               context.Context
@@ -1738,7 +1736,7 @@ func singleLineHTTPURL(s string) string {
 	return s
 }
 
-// errNotMuxable is why the DASH or SABR bridge cannot serve its tracks as one
+// errNotMuxable is why the DASH bridge cannot serve its tracks as one
 // fMP4 stream: a codec the muxer does not carry.
 var errNotMuxable = errors.New("media: tracks cannot be muxed into one stream")
 
@@ -1748,7 +1746,7 @@ var errNotMuxable = errors.New("media: tracks cannot be muxed into one stream")
 // bytes go through as they are: only its headers are added and Range passed
 // on. Call release when the route is no longer needed.
 //
-// Split DASH and SABR tracks reach the player as one stream with both in
+// Split DASH tracks reach the player as one stream with both in
 // where the codecs allow: libavformat (mpv, IINA, mpv.net, MPC-HC) decodes
 // next to nothing of split HLS renditions from a start mid-way, as --start
 // asks (TestExposeProxyDASHPlaysWithBothTracksInFFmpeg).
@@ -1905,13 +1903,13 @@ func ExposePlaylist(titles []string, start int, at time.Duration, open func(cont
 // coreVODPassthrough is true for core API clients whose player handles raw
 // hev1 MP4 and MKV directly (e.g. Android TV Media3). Apple AVFoundation on
 // iOS needs hev1->hvc1 renaming and MKV-to-fMP4 remuxing, so passthrough stays
-// false on iOS while DASH/SABR still mux into single fMP4.
+// false on iOS while DASH still mux into single fMP4.
 var coreVODPassthrough = runtime.GOOS != "ios"
 
 // ExposeCoreProxy exposes an HTTP(S) media stream for core API clients such as
 // Android TV Media3 and iOS AVFoundation. Non-iOS VOD streams delegate to
 // ExposeProxy passthrough, while iOS VOD keeps hev1->hvc1 and MKV remuxing
-// active (and still muxes split DASH/SABR into a single fMP4); live streams
+// active (and still muxes split DASH into a single fMP4); live streams
 // keep native HTTP-FLV and endless MPEG-TS to HLS remuxing active.
 func ExposeCoreProxy(ctx context.Context, source string, opts StreamOptions, vod bool) (string, func(), error) {
 	if vod {
@@ -1931,7 +1929,7 @@ func ExposeCoreProxy(ctx context.Context, source string, opts StreamOptions, vod
 	return localProxy.registerOptions(ctx, source, opts, false)
 }
 
-// muxedForExternal is opts with its DASH or SABR tracks muxed into one fMP4
+// muxedForExternal is opts with its DASH tracks muxed into one fMP4
 // stream; false when opts has neither or a live SABR, which muxes not.
 func muxedForExternal(opts StreamOptions) (StreamOptions, bool) {
 	switch {
@@ -1939,10 +1937,6 @@ func muxedForExternal(opts StreamOptions) (StreamOptions, bool) {
 		d := *opts.DASH
 		d.ForceMuxedFMP4 = true
 		opts.DASH = &d
-	case opts.SABR != nil && !opts.SABR.Live:
-		s := *opts.SABR
-		s.ForceMuxedFMP4, s.ForceMPEGTS = true, false
-		opts.SABR = &s
 	default:
 		return opts, false
 	}
@@ -2035,7 +2029,7 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 	}
 	var sourceHost string
 	var sourcePrivate bool
-	if opts.DASH == nil && opts.SABR == nil {
+	if opts.DASH == nil {
 		u, err := url.Parse(source)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 			return "", nil, errors.New("media: unsupported stream URL")
@@ -2087,7 +2081,7 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 
 		segmentAudio: opts.onSegmentAudio,
 	}
-	if opts.ResponseTransform == nil && opts.SplitAudio && !opts.OneReader && vod && splitAudioSupported && !opts.passthrough && len(opts.DecryptKey) == 0 && opts.DASH == nil && opts.SABR == nil {
+	if opts.ResponseTransform == nil && opts.SplitAudio && !opts.OneReader && vod && splitAudioSupported && !opts.passthrough && len(opts.DecryptKey) == 0 && opts.DASH == nil {
 		route.split = &hlsSplit{ctx: routeCtx}
 	}
 
@@ -2105,37 +2099,6 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 		}
 		dp.setOnBytes(route.noteBytes)
 		route.dash = dp
-		p.mu.Lock()
-		p.routes[token] = route
-		p.mu.Unlock()
-
-		var once sync.Once
-		release := func() {
-			once.Do(func() {
-				p.mu.Lock()
-				delete(p.routes, token)
-				p.mu.Unlock()
-				routeCancel()
-			})
-		}
-		u := fmt.Sprintf("http://%s/s/%s/stream.m3u8", addr, token)
-		route.setPlayerURL(u)
-		return u, release, nil
-	}
-
-	if opts.SABR != nil {
-		// No deadline over the whole: before a video starts YouTube may hold it
-		// back as long as the ad it would have shown, 24 s and more (measured
-		// 2026-11-30), and each request has its own timeouts.
-		sp, serr := newSABRPlan(ctx, routeCtx, client, opts.SABR, hdrs)
-		if serr != nil {
-			routeCancel()
-			return "", nil, &SourceError{serr}
-		}
-		route.sabr = sp
-		if opts.SABR.Live {
-			go sp.followLive(routeCtx)
-		}
 		p.mu.Lock()
 		p.routes[token] = route
 		p.mu.Unlock()
@@ -2798,14 +2761,6 @@ func (p *streamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		stop := context.AfterFunc(route.ctx, cancel)
 		defer stop()
 		route.dash.serve(reqCtx, w, r, leaf)
-		return
-	}
-	if route.sabr != nil {
-		reqCtx, cancel := context.WithCancel(r.Context())
-		defer cancel()
-		stop := context.AfterFunc(route.ctx, cancel)
-		defer stop()
-		route.sabr.serve(reqCtx, w, r, leaf)
 		return
 	}
 	if route.mkvPlan != nil {

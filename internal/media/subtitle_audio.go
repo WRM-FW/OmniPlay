@@ -89,7 +89,7 @@ func OpenSubtitleAudio(ctx context.Context, active any, source string, opts Stre
 			return nil, errors.New("AI 字幕需要通过播放器代理读取 HLS 音频")
 		}
 		a.hls = &subtitleHLS{root: a.source, live: live, cache: make(map[string][]byte), timeline: make(map[int64]time.Duration)}
-		if route.sabr != nil && route.sabr.audio != nil || route.dash != nil && route.dash.audio != nil {
+		if route.dash != nil && route.dash.audio != nil {
 			a.hls.media = a.source[:strings.LastIndexByte(a.source, '/')+1] + "audio.m3u8"
 		}
 	} else if route != nil && route.mp4 != nil && route.mp4.active.Load() {

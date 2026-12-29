@@ -18,7 +18,6 @@ import (
 	"runtime"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -34,7 +33,6 @@ import (
 	"douyin/internal/hub"
 	"douyin/internal/media"
 	"douyin/internal/tiktok"
-	"douyin/internal/yt"
 )
 
 // slot holds a feed entry, its playback state, and its player while visible.
@@ -613,8 +611,6 @@ type app struct {
 
 	quality              string  // the definition chosen, "" or "智能" for Douyin's pick
 	liveQuality          string  // the live room definition chosen, "" or "智能" for live default
-	ytQuality            int     // MyYouTube's 固定画质: the height each video starts at, 0 for 自动 (#128)
-	ytTheater            bool    // MyYouTube opens videos in 剧场, as its 剧场 button last left it (#130)
 	volume               float64 // 0 to maxVolume()
 	muted                bool
 	muteOnStartup        bool
@@ -984,8 +980,6 @@ type app struct {
 	biliAudioQuality      string
 	pgcQuery              bili.PGCIndexQuery
 	pgcFilterOpen         bool
-	yt                    *ytApp
-	ytWeb                 ytWeb
 	appliedThemeSource    mygo.ThemeSource
 	appliedThemeSourceSet bool
 	guestSigner           guestLiveSigner
@@ -1009,9 +1003,6 @@ type app struct {
 	subtitlesOff       bool
 	subSize            float32 // 字幕大小, a scale of subSizes; 0 for 标准
 	subTranslateOff    bool
-	ytSubtitlesOff     bool // MyYouTube's own, apart from TikTok's above (#758)
-	ytSubTranslateOff  bool
-	ytSubTransOnly     bool         // 仅显示译文: MyYouTube's subtitles without the original under them
 	ttAutoTranslate    bool         // TikTok 标题与评论自动翻译 (#1190)
 	ttAutoTransSet     bool         // whether settings supplied tiktokAutoTranslate
 	ttTrans            ttTransState // TikTok auto-translation cache & batch queue (#1190)
@@ -1034,15 +1025,7 @@ type app struct {
 	biliWatchLayout        string // "" (classic wide) or "immersive" (full-height player + integrated sidebar)
 	biliImmersivePanel     string // the immersive sidebar as the user last left it: "open", "closed", "" never touched (#1732)
 
-	// ytAnonymous has MyYouTube play without its logins until YouTube wants
-	// one: 播放时携带 YouTube 登录态 off (#1349). Watch reads it off the UI thread.
-	ytAnonymous atomic.Bool
 
-	newYTService  func(yt.Config) yt.Service // test hook for lazy YouTube service creation
-	openYTStream  func(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error)
-	prepareYTSABR func(ctx context.Context, svc yt.Service, ws *yt.WatchSession) (string, []byte, error)
-	// saveYTSABR is media.DownloadSABR; tests can supply a local downloader.
-	saveYTSABR           func(ctx context.Context, client *http.Client, headers map[string]string, src media.SABRSource, dst string, progress func(done, total time.Duration)) error
 	openExternalURL      func(rawURL string) error                                                                            // test hook for external browser launches
 	linkEmbeds           map[string]*linkEmbed                                                                                // what links in posts lead to, by address (link_embeds.go)
 	linkEmbedSlots       chan struct{}                                                                                        // how many are asked for at once
@@ -2440,7 +2423,6 @@ func (a *app) setVolume(v float64, muted bool) {
 	}
 	a.applyDyMusicVolume()
 	a.biliApplyVolume(a.sound(modeBili))
-	a.ytApplyVolume(a.sound(modeYouTube))
 	if a.browser.on {
 		for _, w := range a.allWindows() { // a tab moved to another window has its own mute there
 			w.browserApplyAllBackgroundVolumes()
@@ -2943,7 +2925,6 @@ func (a *app) applyRate() {
 		}
 	}
 	a.biliApplySpeed(a.rateOf(modeBili))
-	a.ytApplySpeed(a.rateOf(modeYouTube))
 }
 
 func (s *slot) pruneDanmaku(at, flightDur time.Duration) {
@@ -4021,35 +4002,6 @@ func (a *app) escape() {
 		after := 0
 		if a.bili != nil {
 			after = len(a.bili.stack)
-		}
-		if after == before {
-			a.refreshAtEscapeRoot()
-		}
-		return
-	}
-	if a.mode == modeYouTube {
-		if a.yt != nil {
-			if a.yt.loginOpen {
-				a.ytCloseLogin()
-				return
-			}
-			if a.yt.accountOpen {
-				a.yt.accountOpen = false
-				return
-			}
-		}
-		if a.enlarged() {
-			a.setFullScreen(false)
-			return
-		}
-		before := 0
-		if a.yt != nil {
-			before = len(a.yt.stack)
-		}
-		a.ytPop()
-		after := 0
-		if a.yt != nil {
-			after = len(a.yt.stack)
 		}
 		if after == before {
 			a.refreshAtEscapeRoot()
@@ -5852,9 +5804,6 @@ func (a *app) syncAwake() {
 	case a.biliLivePlaying() && a.bili.live != nil:
 		vp := a.bili.live.pl.vp
 		on, display = vp != nil && vp.Playing(), true
-	case a.ytPlaying() && a.yt.player != nil:
-		vp := a.yt.player.pl.vp
-		on, display = vp != nil && vp.Playing(), true
 	}
 	if !on && a.dyMusicSounds() {
 		on = true // sound alone: the display may sleep
@@ -6224,8 +6173,6 @@ func (a *app) awayPlaybackActive() bool {
 		return a.bili.player != nil && !a.bili.player.paused && !a.bili.player.finished
 	case a.biliLivePlaying():
 		return a.bili.live != nil && !a.bili.live.paused
-	case a.ytPlaying():
-		return a.yt.player != nil && !a.yt.player.paused && !a.yt.player.finished
 	}
 	return false
 }
@@ -6287,11 +6234,6 @@ func (a *app) followVideo() {
 	case a.biliLivePlaying():
 		if lp := a.bili.live; lp != nil && !lp.paused {
 			follow(lp.pl.vp)
-		}
-	case a.ytPlaying():
-		if yp := a.yt.player; yp != nil && !yp.paused {
-			follow(yp.pl.vp)
-			a.ytTick(yp, yp.at(), yp.duration())
 		}
 	case a.isShortVideo() && !a.paused && len(a.pages) > 0:
 		p := a.cur()
@@ -6662,115 +6604,6 @@ func (a *app) selfCheck(dir string) {
 // quits. DY_YT_SAVE=1 downloads each instead, as the 下载 button does
 // (#58). DY_YT_SHOT=file.png saves the home first, once its avatars are in. Run it with HOME pointed at a copy holding youtube-session.json and
 // settings in the YouTube mode, so the user's own logins are not touched.
-func (a *app) ytCheck(ids []string) {
-	time.Sleep(2 * time.Second) // the window up
-	wait := func(what string, start time.Time, limit time.Duration, done func(yp *ytPlayer) bool) bool {
-		for time.Since(start) < limit {
-			var ok bool
-			var msg string
-			a.call(func() {
-				if yp := a.yt.player; yp != nil {
-					ok, msg = done(yp), yp.errMsg
-				}
-			})
-			if ok {
-				log.Printf("yt check: %s after %v", what, time.Since(start).Round(10*time.Millisecond))
-				return true
-			}
-			if msg != "" {
-				log.Printf("yt check: %s failed after %v: %s", what, time.Since(start).Round(10*time.Millisecond), msg)
-				return false
-			}
-			time.Sleep(20 * time.Millisecond)
-		}
-		log.Printf("yt check: %s not within %v", what, limit)
-		return false
-	}
-	if shot := os.Getenv("DY_YT_SHOT"); shot != "" { // the home, once its avatars are in
-		a.call(func() { mygo.App.Focus(); a.switchMode(modeYouTube) })
-		for start := time.Now(); time.Since(start) < 20*time.Second; time.Sleep(200 * time.Millisecond) {
-			var n, with int
-			a.call(func() {
-				for _, v := range a.yt.home.items {
-					n++
-					if v.AuthorAvatar != "" {
-						with++
-					}
-				}
-			})
-			if n > 0 && with == n {
-				break
-			}
-		}
-		time.Sleep(2 * time.Second) // the avatar pictures down
-		b, err := a.capture(a.win)
-		if err == nil {
-			err = os.WriteFile(shot, b, 0o644)
-		}
-		log.Println("yt check: home shot", err)
-	}
-	for _, id := range ids {
-		start := time.Now()
-		a.call(func() {
-			mygo.App.Focus()
-			a.switchMode(modeYouTube)
-			a.ytOpenVideo(yt.Video{ID: id})
-		})
-		if !wait(id+" first picture", start, time.Minute, func(yp *ytPlayer) bool { return videoPictureReady(yp.pl.vp) }) {
-			os.Exit(1)
-		}
-		if os.Getenv("DY_YT_SAVE") != "" {
-			start := time.Now()
-			a.call(func() {
-				a.ytChooseDownload(a.yt.player)
-				if a.yt.downloadOptionsOpen {
-					a.yt.downloadOptionsOpen = false
-					a.ytQueueDownload(a.yt.downloadOptions)
-				}
-			})
-			for saving := true; saving && time.Since(start) < time.Hour; time.Sleep(200 * time.Millisecond) {
-				a.call(func() { saving = a.yt.downloading(id) })
-			}
-			continue
-		}
-		if sec, err := strconv.Atoi(os.Getenv("DY_YT_PLAY")); err == nil {
-			until := time.Duration(sec) * time.Second
-			if !wait(fmt.Sprintf("%s plays to %v", id, until), time.Now(), until+30*time.Second, func(yp *ytPlayer) bool {
-				return yp.pl.live != nil && yp.pl.live.Position() > until
-			}) {
-				os.Exit(1)
-			}
-			continue
-		}
-		time.Sleep(3 * time.Second)
-		var target time.Duration
-		start = time.Now()
-		a.call(func() {
-			yp := a.yt.player
-			target = yp.duration() * 6 / 10
-			if sec, err := strconv.Atoi(os.Getenv("DY_YT_SEEK")); err == nil {
-				target = time.Duration(sec) * time.Second
-			}
-			yp.jump(target)
-		})
-		shot := os.Getenv("DY_YT_SEEK_SHOT") // the window as the seek waits, once its spinner shows
-		if !wait(fmt.Sprintf("%s plays on from %v", id, target.Round(time.Second)), start, time.Minute, func(yp *ytPlayer) bool {
-			if yp.seekWait.waits && time.Since(start) > seekSpinnerAfter+150*time.Millisecond && shot != "" {
-				b, err := a.capture(a.win)
-				if err == nil {
-					err = os.WriteFile(shot, b, 0o644)
-				}
-				log.Printf("yt check: seek shot at %v: %v", time.Since(start).Round(10*time.Millisecond), err)
-				shot = ""
-			}
-			return !yp.seeking && !yp.seekWait.waits && yp.pl.live != nil && yp.pl.live.Position() > target+time.Second
-		}) {
-			os.Exit(1)
-		}
-	}
-	os.Exit(0)
-}
-
 // Never log a request URL, cookie value or a server-supplied error message.
 func authFailure(err error) string {
 	var netErr net.Error
@@ -6975,7 +6808,7 @@ func (a *app) shutdown(source string) {
 	if a.davSync != nil {
 		a.davSync.auto.SetOn(false, 0)
 	}
-	a.web.closed, a.ttWeb.closed, a.ytWeb.closed, a.guestSigner.closed = true, true, true, true
+	a.web.closed, a.ttWeb.closed, a.guestSigner.closed = true, true, true
 	a.browserPrepareShutdown()
 	// Persist the last normal frame before any slow player or WebView teardown.
 	a.captureMainWindowBounds()
@@ -7020,7 +6853,6 @@ func (a *app) shutdown(source string) {
 	a.closeSplitWindow()
 	a.browserShutdownBackgroundTabs()
 	a.biliClose()
-	a.ytClose()
 	if a.win != nil && shutdownPlayback != nil && !shutdownPlayback() {
 		log.Print("douyin: exit media-timeout")
 	} else {
@@ -7028,7 +6860,6 @@ func (a *app) shutdown(source string) {
 	}
 	a.web.destroy()
 	a.ttWeb.destroy()
-	a.ytWeb.destroy()
 	a.destroyGuestLiveSigner()
 	log.Print("douyin: exit webviews-destroyed")
 	if a.hostApp().overseas.bridge != nil {
@@ -7089,12 +6920,13 @@ func (a *app) windowOptions() mygo.WindowOptions {
 		Height:    launchWinH,
 		MinWidth:  minWinW,
 		MinHeight: minWinH,
-		// Native window controls stay (Snap Layouts hover included); the view
-		// draws under them and reserves their corner.
+		// The view draws its own Win11 caption buttons (caption.go) and
+		// reserves their corner.
 		// Windows 11 Fluent: Mica behind the NavigationView column; the
 		// content paints its own opaque surface over it.
 		Vibrancy:             mygo.VibrancySidebar,
 		TitleBarStyle:        mygo.TitleBarHidden,
+		HideWindowButtons:    true, // caption.go draws Win11 full-bleed buttons
 		TitleBarHeight:       topBarHeight,
 		TrafficLightPosition: &mygo.Point{X: 18, Y: 18},
 		BackgroundColor:      onOff(a.effectiveThemeFor(a.mode) == "dark" || a.effectiveThemeFor(a.mode) == "" && mygo.Theme.IsDark(), darkPal.bgHex, lightPal.bgHex),
@@ -7194,7 +7026,6 @@ func Run() error {
 	a.accounts = c.Accounts()
 	a.web.session.Store(douyinSession(a.accounts.Current))
 	a.ttWeb.a = a
-	a.ytWeb.a = a
 	c.SetWeb(&a.web)
 	a.loadSettings(settingsFile())
 	a.loadTaskMgrIcon()
@@ -7297,10 +7128,6 @@ func Run() error {
 		case modeBili:
 			a.ensureBili()
 			a.biliEnsureActiveLoaded()
-		case modeYouTube:
-			a.ensureYT()
-			a.ytEnsureActiveLoaded()
-			a.ytPrewarm()
 		case modeTikTok: // from Douyin's state, which it puts aside
 			a.mode = modeDouyin
 			a.switchMode(modeTikTok)
@@ -7326,7 +7153,6 @@ func Run() error {
 			go a.watchedCheck(id)
 		}
 		if ids := os.Getenv("DY_YT_CHECK"); ids != "" {
-			go a.ytCheck(strings.Split(ids, ","))
 		}
 	})
 	log.Println("omniplay: running")

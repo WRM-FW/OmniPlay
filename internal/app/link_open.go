@@ -9,7 +9,6 @@ import (
 
 	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/yt"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -131,8 +130,6 @@ func (a *app) linkNamesContent(raw string) bool {
 			biliLivePattern.MatchString(raw) || biliSpacePattern.MatchString(raw) ||
 			biliEPPattern.MatchString(u.Path) || biliSSPattern.MatchString(u.Path) ||
 			host == "search.bilibili.com" && u.Query().Get("keyword") != ""
-	case hostMatchesDomain(host, "youtube.com") || host == "youtu.be" || hostMatchesDomain(host, "youtube-nocookie.com"):
-		return yt.ExtractVideoID(raw) != ""
 	case hostMatchesDomain(host, "douyin.com") || hostMatchesDomain(host, "iesdouyin.com"):
 		if m := dyUserLink.FindStringSubmatch(u.Path); m != nil && m[1] != "self" {
 			return true

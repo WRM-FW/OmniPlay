@@ -1,17 +1,17 @@
 package app
 
 import (
-	"math"
-	"testing"
 	"douyin/internal/bili"
 	"douyin/internal/dy"
+	"math"
+	"testing"
 )
 
 // #1615: playing on after a pause keeps 标签页音量 and the tab's mute, in the
 // feed and in a long video, shown or behind another tab.
 func TestTabVolumeKeptOnResume1615(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 	a.setVolume(0.8, false)
 	near := func(got, want float64) bool { return math.Abs(got-want) < 1e-9 }

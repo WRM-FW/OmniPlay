@@ -19,7 +19,6 @@ var appIcons = []struct {
 }{
 	{"OmniPlay", logoLightPNG},
 	{"哔哩哔哩", biliLogoPNG},
-	{"YouTube", youtubeLogoPNG},
 	{"抖音", douyinLogoPNG},
 	{"TikTok", tiktokLogoPNG},
 }
@@ -81,7 +80,7 @@ func (a *app) pickAppIcon(i int) {
 
 func (a *app) appIconRow(s *settingsUI) {
 	icon := a.hostApp().taskMgrIcon
-	note := "使用 OmniPlay 或四个平台的图标。窗口、任务栏和托盘立即更换，任务管理器在重启应用后更换"
+	note := "使用 OmniPlay 或三个平台的图标。窗口、任务栏和托盘立即更换，任务管理器在重启应用后更换"
 	s.row("应用图标", note, func() {
 		ui.Row(s.c.Key("appIcons")).Width(5 * 64).Shrink(0).Wrap().Children(func() {
 			for i, preset := range appIcons {

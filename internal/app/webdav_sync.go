@@ -304,7 +304,7 @@ func (a *app) webdavSyncRows(c *ui.Context, row func(string, string, func()), bu
 			status = fmt.Sprintf(tl("上次同步 %s · 上传 %d / 拉取 %d"), st.At.Local().Format("01-02 15:04"), st.Up, st.Down)
 		}
 	}
-	row("坚果云 / WebDAV 自动同步", "启动、切回窗口和内容变动后自动比对，只传有变化的部分：四平台登录账号、观看记录、收藏和设置，全部用账号口令加密。每台电脑填同一个地址和口令", func() {
+	row("坚果云 / WebDAV 自动同步", "启动、切回窗口和内容变动后自动比对，只传有变化的部分：三平台登录账号、观看记录、收藏和设置，全部用账号口令加密。每台电脑填同一个地址和口令", func() {
 		on := b.dav.AutoSync
 		if ui.Switch(c.Key("davAutoSync"), &on).Label(tl("自动同步开关")).Changed() {
 			a.setAutoSync(on)

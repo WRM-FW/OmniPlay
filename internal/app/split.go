@@ -7,7 +7,6 @@ import (
 	"time"
 	"github.com/egoist/mygo/ui"
 	"douyin/internal/media"
-	"douyin/internal/yt"
 )
 
 // 分屏 (#166) shares the window between two modes. The main pane is a.mode
@@ -123,7 +122,7 @@ func (a *app) defaultSplitSide() appMode {
 }
 
 // sideModes are the built-in modes the side pane can show, in the mode menu's order.
-var sideModes = []appMode{modeBili, modeYouTube}
+var sideModes = []appMode{modeBili}
 
 // sideable reports whether m can show in the side pane.
 func sideable(m appMode) bool {
@@ -234,8 +233,6 @@ func (a *app) redrawerMode(m appMode) {
 		if a.bili.live != nil {
 			a.bili.live.drawerInit = false
 		}
-	case m == modeYouTube && a.yt != nil && a.yt.player != nil:
-		a.yt.player.drawerInit = false
 	}
 }
 
@@ -336,17 +333,12 @@ func (a *app) splitPin() {
 		a.splitVideo.hide()
 		a.splitVideo.player = nil
 	}
-	leftYT := false
 	if old := a.split.side; old != modeNone && old != pin {
 		a.suspendMode(old)
-		leftYT = old == modeYouTube
 	}
 	back := a.fallbackMainMode(pin)
 	a.moveMainToSide(back)
 	a.split.sideMuted, a.split.sideVolumeSet, a.split.picker.open = a.muted, false, false
-	if leftYT {
-		a.ytWeb.touch()
-	}
 	a.switchMode(back) // leaves pin alone: it is the side now
 	a.syncSplitWindowTitle()
 }
@@ -358,16 +350,11 @@ func (a *app) splitSetSide(m appMode) {
 	}
 	a.splitVideo.hide()
 	a.splitVideo.player = nil
-	leftYT := false
 	if old := a.split.side; old != modeNone {
 		a.suspendMode(old)
-		leftYT = old == modeYouTube
 	}
 	a.split.setSide(m)
 	a.split.picker.open = false
-	if leftYT {
-		a.ytWeb.touch()
-	}
 	a.enterMode(m)
 	a.setVolume(a.volume, a.muted)
 	a.syncSplitWindowTitle()
@@ -421,9 +408,6 @@ func (a *app) splitClose() {
 	a.split.on, a.split.zoomed, a.split.detached = false, false, false
 	a.split.winPinned, a.split.winFS, a.split.badgeMenu = false, false, false
 	a.split.setSide(modeNone)
-	if side == modeYouTube && a.mode != modeYouTube {
-		a.ytWeb.touch()
-	}
 	a.splitVideo.hide()
 	a.splitVideo.player = nil
 	a.closeSplitWindow()
@@ -549,32 +533,6 @@ func (a *app) playback(m appMode) (sidePlay, bool) {
 				return a.bili.img, bp.frames
 			},
 		}, true
-	case modeYouTube:
-		if a.yt == nil || a.yt.player == nil {
-			break
-		}
-		yp := a.yt.player
-		i := yp.trackIndex() // in its playlist, whose 上一首 and 下一首 step goes to
-		return sidePlay{
-			target: rotationTarget{yp, 0},
-			vp:     yp.pl.vp, title: yp.video.Title, artist: yp.video.Author, err: errText(yp.pl.vp, yp.errMsg, ""), paused: yp.paused, loading: yp.loading,
-			at: yp.at(), dur: yp.duration(), toggle: a.ytTogglePlay,
-			step: func(d int) {
-				if j := yp.trackIndex() + d; j >= 0 && j < len(yp.playlist.Items) {
-					a.ytStartVideo(yp.playlist.Items[j], 0, yp)
-				}
-			},
-			canPrev: i > 0, canNext: i >= 0 && i+1 < len(yp.playlist.Items),
-			seek:    func(t time.Duration) { yp.jump(max(0, t)); a.ytCheckpoint() },
-			tick:    func() { follow(yp.pl.vp); a.ytUpdatePlayback(yp, yp.at(), yp.duration()) },
-			quality: yt.QualityLabel(yp.curHeight, yp.curFPS), qualities: a.ytSideQualities(yp),
-			frames: func(time.Duration) (*images, *media.Frames) {
-				if yp.session == nil {
-					return nil, nil
-				}
-				return a.yt.img, yp.session.Frames
-			},
-		}, true
 	}
 	return sidePlay{}, false
 }
@@ -623,15 +581,14 @@ func (a *app) sidePane(c *ui.Context, sp sidePlay, playing bool, sideW float32) 
 	surface.rotation = &a.split.rotation
 	surface.rotation.show(sp.target, sp.vp)
 	// The side's picture sits above the window's web views: a main-pane dialog
-	// with one (a login, YouTube's verification) would show the video in its
+	// with one (a login) would show the video in its
 	// place (#339). When detached into a.splitWin, main-window dialogs are in
 	// a.win and never blank a.splitWin's video.
 	if detached {
 		surface.off = false
 	} else {
 		surface.off = a.settingsOpen || a.upd.dialogOpen || a.hubUI.open || a.bookmarkPick.open || a.picViewer.open || a.loginOpen ||
-			a.biliModalOpen() || a.ytModalOpen() ||
-			a.mode == modeYouTube && a.yt != nil && a.yt.verify != nil
+			a.biliModalOpen()
 	}
 	side := a.split.side
 	button := func(icon *ui.SVG, label string) bool {
@@ -813,7 +770,7 @@ func (a *app) sideEmpty(c *ui.Context, sp sidePlay, playing bool) {
 		// A player page has no mode menu at its top left, so the way there
 		// is the player bar's button, the shortcut, or the button below
 		// while the main pane plays (#288).
-		ui.Text(c, tl("在主栏打开B站或YouTube的视频，点播放栏里的「固定到分屏」放到这里")).
+		ui.Text(c, tl("在主栏打开B站的视频，点播放栏里的「固定到分屏」放到这里")).
 			FontSize(12).TextColor(pal.muted).TextAlign(ui.Center)
 		if k := a.splitKeyName(); k != "" {
 			ui.Text(c, tl("分屏快捷键："+k)).FontSize(12).TextColor(pal.muted)

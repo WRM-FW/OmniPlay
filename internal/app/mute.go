@@ -85,10 +85,6 @@ func (a *app) temporaryMuteKey() string {
 			bp := a.bili.player
 			key = fmt.Sprintf("bili:%p:%s:%d:%d", bp, bp.video.BVID, bp.partIdx, bp.pgcEpIdx)
 		}
-	case modeYouTube:
-		if a.yt != nil && a.yt.player != nil {
-			key = fmt.Sprintf("youtube:%p:%s", a.yt.player, a.yt.player.video.ID)
-		}
 	}
 	if key != "" && a.browser.on {
 		key = fmt.Sprintf("tab:%d:%s", a.browser.activeID, key)

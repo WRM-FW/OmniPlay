@@ -1,13 +1,13 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 // #166: 分屏 in the player's bar moves the video playing in B站 beside 抖音, where it plays on
@@ -269,8 +269,8 @@ func TestEachModeKeepsItsOwnSpeed(t *testing.T) {
 	flushTestSettings(t, a)
 	next := &app{}
 	next.loadSettings(a.settingsFile)
-	if next.speedOf(modeBili) != 2 || next.speedOf(modeDouyin) != 1.5 || next.speedOf(modeYouTube) != 1 {
-		t.Fatalf("read back: B站 %v, 抖音 %v, YouTube %v", next.speedOf(modeBili), next.speedOf(modeDouyin), next.speedOf(modeYouTube))
+	if next.speedOf(modeBili) != 2 || next.speedOf(modeDouyin) != 1.5 || next.speedOf(modeTikTok) != 1 {
+		t.Fatalf("read back: B站 %v, 抖音 %v, TikTok %v", next.speedOf(modeBili), next.speedOf(modeDouyin), next.speedOf(modeTikTok))
 	}
 
 	old := filepath.Join(t.TempDir(), "settings.json")
@@ -286,50 +286,15 @@ func TestEachModeKeepsItsOwnSpeed(t *testing.T) {
 	}
 }
 
-func TestSplitYouTubeWebViewIdleTimeout(t *testing.T) {
-	t.Parallel()
-	a := &app{mode: modeDouyin}
-	a.ytWeb.a = a
-	a.split = splitState{on: true, side: modeYouTube}
-
-	if got := a.ytWeb.idleTimeout(); got != ytWebIdleInYT {
-		t.Fatalf("YouTube in split side idleTimeout = %v, want %v", got, ytWebIdleInYT)
-	}
-
-	genBefore := a.ytWeb.idleGen
-	a.splitClose()
-	if a.ytWeb.idleGen == genBefore {
-		t.Fatal("splitClose did not reschedule ytWeb idle timer")
-	}
-	if got := a.ytWeb.idleTimeout(); got != ytWebIdleAway {
-		t.Fatalf("after splitClose idleTimeout = %v, want %v", got, ytWebIdleAway)
-	}
-
-	// Switching the side pane away from YouTube also shortens idle timeout.
-	a.split = splitState{on: true, side: modeYouTube}
-	genBefore = a.ytWeb.idleGen
-	a.splitSetSide(modeBili)
-	if a.ytWeb.idleGen == genBefore {
-		t.Fatal("splitSetSide did not reschedule ytWeb idle timer")
-	}
-	if got := a.ytWeb.idleTimeout(); got != ytWebIdleAway {
-		t.Fatalf("after splitSetSide idleTimeout = %v, want %v", got, ytWebIdleAway)
-	}
-}
-
-// #288: with YouTube beside and a B 站 video playing in the main pane, as the
-// report's screenshot has it, the player page has no mode menu at its top
-// left. The empty side pane offers to take the video and names 分屏's key,
-// which moves it beside, and closes 分屏 once the main pane plays nothing.
 func TestSplitTakesTheMainPanesBiliVideo(t *testing.T) {
 	t.Parallel()
 	a, tt := newBiliPlayingApp(t, &stubBiliService{})
-	a.switchMode(modeDouyin)
-	a.splitOpen()
-	a.splitSetSide(modeYouTube)
-	a.switchMode(modeBili)
+	// 分屏 open beside the playing B站 main pane, its side still empty: B站
+	// is the only mode that goes beside, so nothing else can fill it first.
+	a.split.on = true
+	a.split.setSide(modeNone)
 	tt.Frame()
-	if !a.split.on || a.split.side != modeYouTube || a.mode != modeBili || !a.biliPlaying() {
+	if !a.split.on || a.split.side != modeNone || a.mode != modeBili || !a.biliPlaying() {
 		t.Fatalf("setup: on %v, side %v, main %v, B 站 playing %v", a.split.on, a.split.side, a.mode, a.biliPlaying())
 	}
 	shot(t, tt, "split-bili-main.png")
@@ -414,14 +379,16 @@ func TestSplitTopBarLayoutAndOpaqueTheme(t *testing.T) {
 	shot(t, tt, "split-topbar-dark.png")
 }
 
-func TestSplitOpenFromIdleBiliPicksAnotherMode(t *testing.T) {
+// B站 is the only mode that goes beside, so 分屏 opened from an idle B站
+// main pane waits with an empty side for a video to pin.
+func TestSplitOpenFromIdleBiliWaitsForAVideo(t *testing.T) {
 	t.Parallel()
 	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
 	a.switchMode(modeBili)
 	tt.Frame()
 	a.splitOpen()
 	tt.Frame()
-	if !a.split.on || a.mode != modeBili || !sideable(a.split.side) || a.split.side == modeBili {
+	if !a.split.on || a.mode != modeBili || a.split.side != modeNone {
 		t.Fatalf("splitOpen from idle B站: on=%v main=%v side=%v", a.split.on, a.mode, a.split.side)
 	}
 }

@@ -947,7 +947,7 @@ func TestBiliModeSwitchLazyInitAndPersistence(t *testing.T) {
 		t.Fatalf("expected lazy bili init in Douyin mode, got initCalls=%d", initCalls)
 	}
 
-	// Cmd+2 enters Bilibili (Ctrl+1..4: 主页/哔哩哔哩/YouTube/抖音·TikTok).
+	// Cmd+2 enters Bilibili (Ctrl+1..4: 主页/哔哩哔哩/抖音/TikTok).
 	tt.Key(ui.Cmd, ui.Key2)
 	tt.Frame()
 	if a.mode != modeBili || a.windowTitle() != "哔哩哔哩" || a.brandLogo() != biliLogo {

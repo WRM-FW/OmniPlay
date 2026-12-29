@@ -130,11 +130,11 @@ func TestOnlyLoginsAreSealedOrOpened(t *testing.T) {
 		"Douyin/cookies.json":                true,
 		"Douyin/bilibili-session.json":       true,
 		"Douyin/bilibili-device.json":        true,
-		"Douyin/bilibili-accounts.json":      true, // every login, beside the one in use
-		"Douyin/youtube-accounts.json":       true,
+		"Douyin/bilibili-accounts.json":      true,  // every login, beside the one in use
+		"Douyin/youtube-accounts.json":       false, // removed mode: old logins ignored
 		"Douyin/accounts.json":               false, // names WebView sessions of one computer
 		"Douyin/huya-cookies.json":           true,
-		"Douyin/youtube-session.json":        true,
+		"Douyin/youtube-session.json":        false, // removed mode: old logins ignored
 		"Douyin/fanqie/fanqie-session.json":  false, // a removed mode
 		"TikTok/cookies.json":                true,
 		"Douyin/settings.json":               false,

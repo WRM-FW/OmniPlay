@@ -13,7 +13,6 @@ var enText = mergeEnText(
 	enTextCommentPic1259,
 	enTextBili,
 	enTextBiliCDN,
-	enTextYouTube,
 	enTextSettings,
 	enTextWindowKeys1254,
 	enTextMedia,

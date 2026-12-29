@@ -302,7 +302,7 @@ func (p *SourcePlayer) show(f ui.VideoFrame) {
 }
 
 func sourceReaderCandidate(vod bool, proxyURL string, opts StreamOptions) bool {
-	if !vod || opts.SourceReader || opts.ManualReaderFallback || opts.SABR != nil {
+	if !vod || opts.SourceReader || opts.ManualReaderFallback {
 		return false
 	}
 	if opts.DASH == nil {

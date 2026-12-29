@@ -158,10 +158,6 @@ func (a *app) playToggle() func() {
 		if lp := a.bili.live; lp != nil && !lp.paused {
 			toggle = a.biliToggleLivePlay
 		}
-	case a.ytPlaying():
-		if yp := a.yt.player; yp != nil && !yp.paused && !yp.finished {
-			toggle = a.ytTogglePlay
-		}
 	}
 	return toggle
 }
@@ -354,8 +350,6 @@ func (a *app) mainPlaybackLive() bool {
 			s = a.searchInline
 		}
 		return s != nil && s.v.Live != nil
-	case a.ytPlaying():
-		return a.yt.player.isLive()
 	default:
 		return a.biliLivePlaying()
 	}
@@ -535,9 +529,6 @@ func (a *app) mainPlayControl() (toggle func(), playing bool) {
 	case a.biliLivePlaying():
 		lp := a.bili.live
 		return a.biliToggleLivePlay, lp != nil && !lp.paused
-	case a.ytPlaying():
-		yp := a.yt.player
-		return a.ytTogglePlay, yp != nil && !yp.paused && !yp.finished
 	}
 	return nil, false
 }

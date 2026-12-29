@@ -2,8 +2,12 @@ package app
 
 import (
 	"context"
+	"douyin/internal/aisub"
+	"douyin/internal/dy"
+	"douyin/internal/tiktok"
 	"encoding/json"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -11,11 +15,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/aisub"
-	"douyin/internal/dy"
-	"douyin/internal/tiktok"
-	"douyin/internal/yt"
 )
 
 type fakeAISubEngine struct {
@@ -445,13 +444,13 @@ func TestAISubManualToggleSurvivesFeedNavigation(t *testing.T) {
 		a.settingsOpen = false
 		tt.Frame()
 	}
-	yt := &ytPlayer{}
-	yt.video.ID = "other-player"
+	bp := &biliPlayer{}
+	bp.video.BVID = "other-player"
 	ui.NewTester(func(c *ui.Context) {
-		a.syncAndDrawAISubtitle(c, "yt", yt.aiSubSource(), 0, false, false, 0, 720)
+		a.syncAndDrawAISubtitle(c, "bili", bp.aiSubSource(), 0, false, false, 0, 720)
 	}, 960, 720).Frame()
 	if a.aiSub.on || len(eng.starts) != 1 {
-		t.Fatal("closing subtitles in Douyin restarted the engine in YouTube")
+		t.Fatal("closing subtitles in Douyin restarted the engine in Bilibili")
 	}
 	flushTestSettings(t, a)
 	restarted := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 16)})
@@ -645,49 +644,5 @@ func TestCustomAITranslatesTikTokTextWithoutSpeechRecognition(t *testing.T) {
 	}
 	if requests.Load() != 3 {
 		t.Fatalf("custom endpoint got %d requests, want one per translation", requests.Load())
-	}
-}
-
-// YouTube subtitles use the custom translator instead of the free chain, and
-// fall back to the free chain when the custom endpoint fails.
-func TestYouTubeSubtitlesPreferCustomAITranslation(t *testing.T) {
-	t.Parallel()
-	var freeCalls atomic.Int32
-	svc := &stubYTService{
-		fetchSubFn: func(context.Context, yt.SubtitleTrack) ([]yt.SubtitleCue, error) {
-			return []yt.SubtitleCue{{End: 5 * time.Second, Text: "Hello YouTube"}}, nil
-		},
-		transSubFn: func(_ context.Context, cues []yt.SubtitleCue, _ string) ([]yt.SubtitleCue, error) {
-			freeCalls.Add(1)
-			out := make([]yt.SubtitleCue, len(cues))
-			for i, c := range cues {
-				c.Translated = "免费:" + c.Text
-				out[i] = c
-			}
-			return out, nil
-		},
-	}
-	for _, tc := range []struct {
-		name      string
-		fail      bool
-		want      string
-		wantFree  int32
-		wantAsked bool
-	}{
-		{"custom", false, "译:Hello YouTube", 0, true},
-		{"custom fails", true, "免费:Hello YouTube", 1, true},
-	} {
-		freeCalls.Store(0)
-		srv, requests := echoTranslator(t, tc.fail)
-		a := customTranslateApp(srv.URL + "/v1/chat/completions")
-		yp := &ytPlayer{subtitles: []yt.SubtitleTrack{{Lang: "en"}}}
-		a.yt = &ytApp{svc: svc, player: yp}
-		a.ytSelectSubtitle(yp, 0)
-		drainPostedUntil(t, a, 10*time.Second, func() bool {
-			return len(yp.subCues) == 1 && yp.subCues[0].Translated != ""
-		})
-		if got := yp.subCues[0].Translated; got != tc.want || freeCalls.Load() != tc.wantFree || (requests.Load() > 0) != tc.wantAsked {
-			t.Fatalf("%s: Translated=%q free=%d custom=%d", tc.name, got, freeCalls.Load(), requests.Load())
-		}
 	}
 }

@@ -1,10 +1,9 @@
 package app
 
 import (
-	"path/filepath"
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 func barTarget(t *testing.T, tt *ui.Tester, label string) ui.Rect {
@@ -115,40 +114,5 @@ func TestBarMenuEscapeBeforeFullScreen(t *testing.T) {
 	tt.Frame()
 	if a.fullScreen() {
 		t.Fatal("second Escape did not leave full screen")
-	}
-}
-
-// #1296: YouTube's menus rise from their own button at any window size, and
-// a click on 剧场 closes the one open as it turns the theater on.
-func TestYouTubeMenusFollowTheirButtons(t *testing.T) {
-	t.Parallel()
-	a, tt, _ := ytPlayerHarness(t, filepath.Join(t.TempDir(), "settings.json"), nil, nil)
-	yp := ytOpenAndWait(t, a, tt, "first")
-	for _, size := range [][2]int{{1280, 820}, {900, 640}} {
-		tt.SetSize(size[0], size[1])
-		tt.Move(400, 300)
-		tt.Frame()
-		for _, pill := range []struct {
-			label string
-			open  *bool
-		}{{"倍速", &yp.speedOpen}, {"字幕", &yp.subtitleOpen}, {"音量", &yp.volumeOpen}} {
-			b := barTarget(t, tt, pill.label)
-			hoverOver(tt, b)
-			p := a.menus.panel
-			if !*pill.open || p.W == 0 {
-				t.Fatalf("%dx%d: hovering %s did not open its menu", size[0], size[1], pill.label)
-			}
-			if mid, at := p.X+p.W/2, b.X+b.W/2; mid < at-1 || mid > at+1 || p.Y+p.H > b.Y {
-				t.Fatalf("%dx%d: %s's menu %+v is not above its button %+v", size[0], size[1], pill.label, p, b)
-			}
-		}
-	}
-	theater := a.theater
-	if err := tt.Click(onOff(theater, "退出剧场", "剧场")); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if yp.speedOpen || yp.subtitleOpen || yp.volumeOpen || a.theater == theater {
-		t.Fatalf("click on 剧场: menus open %v %v %v, theater %v; want all closed, theater %v", yp.speedOpen, yp.subtitleOpen, yp.volumeOpen, a.theater, !theater)
 	}
 }

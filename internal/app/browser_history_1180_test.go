@@ -1,13 +1,13 @@
 package app
 
 import (
-	"testing"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 func TestBrowserHistory1180ClassicBackForwardAndNewNavigation(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.browser.on = false
 	search := &page{title: "搜索：猫", grid: true, query: "猫"}
 	a.pages = append(a.pages, search)
@@ -32,7 +32,7 @@ func TestBrowserHistory1180GridVideoRestoresOnForward(t *testing.T) {
 	t.Parallel()
 	for _, browserMode := range []bool{false, true} {
 		t.Run(onOff(browserMode, "browser", "classic"), func(t *testing.T) {
-			a, _, _ := newTestBrowserApp()
+			a, _ := newTestBrowserApp()
 			a.browser.on = browserMode
 			a.paused = true
 			playing := &page{title: "推荐", grid: true, playing: true, idx: 3, paused: true}

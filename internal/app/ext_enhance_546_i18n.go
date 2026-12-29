@@ -5,7 +5,6 @@ package app
 // interpolation, #546) without modifying i18n_en.go.
 func init() {
 	entries := map[string]string{
-		"抖音、TikTok、B 站与 YouTube 的「外部播放」共用": "Shared by \"External playback\" across Douyin, TikTok, Bilibili, and YouTube",
 		"超分（mpv）": "Super resolution (mpv)",
 		"自动为外部 mpv 附加超分参数，支持内置画质超分、Windows RTX 超分与 Anime4K": "Automatically passes super-resolution flags to mpv (built-in high-quality scaling, Windows RTX VSR, or Anime4K)",
 		"mpv 超分模式选择": "mpv super resolution choice",

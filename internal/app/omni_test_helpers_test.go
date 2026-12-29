@@ -2,14 +2,13 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/media"
+	"github.com/egoist/mygo/ui"
 	"strings"
 	"sync"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
-	"douyin/internal/media"
-	"douyin/internal/yt"
 )
 
 // Shared test helpers that used to live in the removed Hongguo / TVBox test
@@ -198,9 +197,6 @@ type openedStreamRecord struct {
 func stubOfflineServices(a *app) {
 	if a.newBiliService == nil {
 		a.newBiliService = func(bili.Config) bili.Service { return &stubBiliService{} }
-	}
-	if a.newYTService == nil {
-		a.newYTService = func(yt.Config) yt.Service { return &stubYTService{} }
 	}
 }
 

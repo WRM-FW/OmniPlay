@@ -1,11 +1,10 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/yt"
 )
 
 func TestMouseGestureRecognizes1130(t *testing.T) {
@@ -72,10 +71,9 @@ func gestureApp(t *testing.T) (*app, *ui.Tester) {
 		posted:       make(chan func(), 128),
 		settingsFile: filepath.Join(t.TempDir(), "settings.json"),
 		now:          func() time.Time { return time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC) },
-		newYTService: func(yt.Config) yt.Service { return &stubYTService{} },
 	})
 	stubOfflineServices(a)
-	t.Cleanup(func() { a.ytClose(); stopSettingsSave(a) })
+	t.Cleanup(func() { stopSettingsSave(a) })
 	tt := newTester(a)
 	a.fill()
 	settleList(t, a, tt, a.feed)

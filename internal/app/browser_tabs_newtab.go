@@ -35,7 +35,6 @@ type browserOmniboxChip struct {
 var browserOmniboxChips = []browserOmniboxChip{
 	{key: "all", label: "全部", prefix: ""},
 	{key: "bili", label: "B站 b:", prefix: "b: "},
-	{key: "yt", label: "YouTube yt:", prefix: "yt: "},
 	{key: "dy", label: "抖音 dy:", prefix: "dy: "},
 	{key: "tt", label: "TikTok tt:", prefix: "tt: "},
 }

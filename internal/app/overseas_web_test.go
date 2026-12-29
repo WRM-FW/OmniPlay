@@ -1,12 +1,12 @@
 package app
 
 import (
-	"errors"
-	"strings"
-	"testing"
-	"github.com/egoist/mygo"
 	"douyin/internal/dy"
 	"douyin/internal/tiktok"
+	"errors"
+	"github.com/egoist/mygo"
+	"strings"
+	"testing"
 )
 
 func TestOverseasSessionFallback(t *testing.T) {
@@ -71,8 +71,6 @@ func TestOverseasSessionSwitch(t *testing.T) {
 		delete(jar, key{m, strings.TrimPrefix(c.Domain, ".")})
 		return nil
 	}
-	ytCookie := mygo.Cookie{Name: "SAPISID", Value: "default", Domain: ".youtube.com", Path: "/"}
-	setOverseasCookie(mygo.Cookies, ytCookie)
 	a := &app{tt: tt}
 	a.ttWeb.a = a
 	// An isolated session lets this test run repeatedly in one process. The
@@ -85,7 +83,20 @@ func TestOverseasSessionSwitch(t *testing.T) {
 	}
 	defer bridge.close()
 	a.overseas.bridge = bridge
-	webSignIn := a.ytConfig().WebCookies
+	// signIn is the TikTok session cookie in whichever session is active.
+	signIn := func() string {
+		s := mygo.DefaultSession()
+		if a.overseas.active {
+			s = proxySession
+		}
+		cs, _ := overseasCookies(s, "tiktok.com")
+		for _, c := range cs {
+			if c.Name == "sessionid" {
+				return c.Value
+			}
+		}
+		return ""
+	}
 	apply := func(raw string, want *mygo.Session) {
 		t.Helper()
 		if err := a.applyProxySetting(raw); err != nil {
@@ -101,8 +112,8 @@ func TestOverseasSessionSwitch(t *testing.T) {
 		}
 	}
 	apply("", nil)
-	if webSignIn() != "SAPISID=default" {
-		t.Fatal("missing default YouTube login")
+	if signIn() != "" {
+		t.Fatal("a TikTok login showed before any page asked")
 	}
 	const httpURL = "http://127.0.0.1:7890"
 	if err := a.applyProxySetting(httpURL); err != nil {
@@ -113,24 +124,17 @@ func TestOverseasSessionSwitch(t *testing.T) {
 		t.Fatal("TikTok restore before first page failed")
 	}
 	apply(httpURL, proxySession)
-	if webSignIn() != "SAPISID=default" {
-		t.Fatal("YouTube login not copied")
+	if signIn() != "disk" {
+		t.Fatal("TikTok login not copied to the proxy session")
 	}
-	ytCookie.Value = "verified"
-	setOverseasCookie(proxySession.Cookies, ytCookie)
+	setOverseasCookie(proxySession.Cookies, mygo.Cookie{Name: "sessionid", Value: "verified", Domain: ".tiktok.com", Path: "/"})
 	a.ttWeb.layout, a.ttWeb.login = true, true
-	destroyed := false
-	a.ytWeb.a = a
-	a.ytWeb.v = &ytSigningView{Destroy: func() { destroyed = true }}
 	apply("socks5://127.0.0.1:7890", proxySession)
-	if !destroyed || a.ytWeb.v != nil {
-		t.Fatal("proxy change retained the YouTube signing view")
-	}
-	if a.ttWeb.layout || a.ttWeb.login || webSignIn() != "SAPISID=verified" {
+	if a.ttWeb.layout || a.ttWeb.login || signIn() != "verified" {
 		t.Fatal("proxy change retained old dialog or lost active sign-in")
 	}
 	apply("", nil)
-	if webSignIn() != "SAPISID=verified" {
+	if signIn() != "verified" {
 		t.Fatal("verification lost on return to system proxy")
 	}
 	if cs, err := a.ttWeb.Cookies(); err != nil || !tiktok.LoggedIn(cs) {
@@ -141,10 +145,9 @@ func TestOverseasSessionSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	clearOverseasCookies(proxySession, "tiktok.com")
-	clearOverseasCookies(proxySession, "youtube.com")
 	apply("", nil)
 	apply(httpURL, proxySession)
-	if len(jar) != 0 || webSignIn() != "" {
+	if len(jar) != 0 || signIn() != "" {
 		t.Fatal("signed-out cookies resurrected")
 	}
 

@@ -2,7 +2,6 @@ package app
 
 import (
 	"douyin/internal/media"
-	"douyin/internal/yt"
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"math"
@@ -507,12 +506,4 @@ func (a *app) biliSideEpisodes(bp *biliPlayer) func() []sideOption {
 	return nil
 }
 
-func (a *app) ytSideQualities(yp *ytPlayer) func() []sideOption {
-	return func() []sideOption {
-		out := []sideOption{{label: "自动", on: yp.wantHeight == 0, pick: func() { a.ytSetQuality(0) }}}
-		for _, h := range yp.heights {
-			out = append(out, sideOption{label: yt.QualityLabel(h, 0), on: yp.wantHeight == h, pick: func() { a.ytSetQuality(h) }})
-		}
-		return out
-	}
-}
+

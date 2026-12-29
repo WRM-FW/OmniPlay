@@ -63,15 +63,6 @@ func (a *app) classicGoBack() bool {
 		a.redraw()
 		return true
 
-	case modeYouTube:
-		if a.yt == nil || len(a.yt.stack) == 0 {
-			return false
-		}
-		a.pushClassicForward(browserTabForwardEntry{ytPage: a.yt.top()})
-		a.ytPop()
-		a.redraw()
-		return true
-
 	default:
 		return false
 	}
@@ -127,19 +118,6 @@ func (a *app) classicGoForward() bool {
 		a.redraw()
 		return true
 
-	case modeYouTube:
-		if a.yt == nil || entry.ytPage == nil {
-			return false
-		}
-		if entry.ytPage.kind == ytPagePlayer && entry.ytPage.video.ID != "" && a.yt.svc != nil {
-			a.ytOpenVideo(entry.ytPage.video)
-		} else {
-			a.yt.stack = append(a.yt.stack, entry.ytPage)
-			a.ytEnsureActiveLoaded()
-		}
-		a.redraw()
-		return true
-
 	default:
 		return false
 	}
@@ -158,8 +136,6 @@ func (a *app) navigationGoBack() bool {
 		return a.refreshHistoryGoBack()
 	case a.mode == modeBili:
 		return a.biliRefreshHistoryGoBack()
-	case a.mode == modeYouTube:
-		return a.ytRefreshHistoryGoBack()
 	}
 	return false
 }
@@ -177,8 +153,6 @@ func (a *app) navigationGoForward() bool {
 		return a.refreshHistoryGoForward()
 	case a.mode == modeBili:
 		return a.biliRefreshHistoryGoForward()
-	case a.mode == modeYouTube:
-		return a.ytRefreshHistoryGoForward()
 	}
 	return false
 }

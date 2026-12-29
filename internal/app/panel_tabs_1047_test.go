@@ -1,9 +1,9 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 func nextTab(tt *ui.Tester) { tt.Key(ui.Ctrl, ui.KeyTab) }
@@ -132,32 +132,6 @@ func TestPanelTabs1047Bili(t *testing.T) {
 	}
 }
 
-// #1047: YouTube's side panel, with no 合辑 or 章节, goes between 评论 and
-// 相关推荐.
-func TestPanelTabs1047YouTube(t *testing.T) {
-	t.Parallel()
-	a, tt, _ := ytPlayerHarness(t, "", nil, nil)
-	yp := ytOpenAndWait(t, a, tt, "first")
-	yp.drawerOpen, yp.drawerTab = true, ytDrawerTabComments
-	tt.Frame()
-	for i, want := range []int{ytDrawerTabRelated, ytDrawerTabComments} {
-		nextTab(tt)
-		tt.Frame()
-		if yp.drawerTab != want {
-			t.Fatalf("Ctrl+Tab %d: tab %d; want %d", i+1, yp.drawerTab, want)
-		}
-	}
-	prevTab(tt)
-	tt.Frame()
-	if yp.drawerTab != ytDrawerTabRelated {
-		t.Fatalf("Ctrl+Shift+Tab from 评论: tab %d; want 相关推荐", yp.drawerTab)
-	}
-}
-
-// #1047: both keys are bound in 设置 → 快捷键 → 窗口, Ctrl+Tab and
-// Ctrl+Shift+Tab by default: one taken by the other asks to 交换, a key
-// recorded replaces the default, Backspace leaves none and 恢复默认 brings
-// them back. A key without Ctrl, Alt or ⌘ leaves a focused field its typing.
 func TestPanelTabs1047Rebind(t *testing.T) {
 	t.Parallel()
 	e := sheetTabsEnv(t, 420, false)

@@ -1,16 +1,6 @@
 package app
 
-import (
-	"context"
-	"slices"
-	"strings"
-	"time"
-
-	"github.com/egoist/mygo/ui"
-
-	"douyin/internal/aisub"
-	"douyin/internal/yt"
-)
+import "github.com/egoist/mygo/ui"
 
 // 一键翻译 and 自动双语 over YouTube's comments and X's replies (#1510).
 // 一键翻译 translates every foreign comment loaded; 自动双语, a setting,
@@ -30,19 +20,6 @@ const (
 // and drops what is still queued.
 func (a *app) setCommentBilingual(on bool) {
 	a.commentBilingual = on
-	if a.yt != nil && a.yt.player != nil && a.yt.player.comments != nil {
-		cf := a.yt.player.comments
-		cf.transSeen = 0
-		if !on {
-			for _, cm := range cf.transQueue {
-				delete(cf.trans, cm.ID)
-			}
-			cf.transQueue = nil
-		}
-		for _, t := range cf.trans {
-			t.show = on && t.text != ""
-		}
-	}
 	a.saveSettings()
 }
 
@@ -67,141 +44,6 @@ func (a *app) commentTransBar(c *ui.Context, key string, busy bool, padX float32
 	})
 	ui.Box(c).FillWidth().Height(1).Background(pal.hairline)
 	return all
-}
-
-// ---------- YouTube ----------
-
-// allLoaded is every comment that has come, the replies of open threads with
-// their comment.
-func (f *ytCommentFeed) allLoaded() []yt.Comment {
-	out := slices.Clone(f.items)
-	for _, cm := range f.items {
-		if th := f.threads[cm.ID]; th != nil && th.open {
-			out = append(out, th.items...)
-		}
-	}
-	return out
-}
-
-// ytCommentTransBar draws the bar over yp's comments and moves their queue on.
-func (a *app) ytCommentTransBar(c *ui.Context, yp *ytPlayer) {
-	cf := yp.comments
-	if len(cf.items) == 0 {
-		return
-	}
-	busy := cf.transRunning > 0 || len(cf.transQueue) > 0
-	if a.commentTransBar(c, "yt-cm-trans", busy, cmPadX) {
-		if !a.ytQueueComments(cf, true) {
-			a.toast = "没有需要翻译的评论"
-		}
-	}
-	if a.commentBilingual {
-		n := len(cf.items)
-		for _, th := range cf.threads {
-			if th.open {
-				n += len(th.items)
-			}
-		}
-		if n != cf.transSeen {
-			cf.transSeen = n
-			a.ytQueueComments(cf, false)
-		}
-	}
-	a.ytSendCommentQueue(yp)
-}
-
-// ytQueueComments queues the foreign comments not translated yet, those that
-// failed too when all is set, which also shows the translations hidden. It
-// reports whether there was anything to do.
-func (a *app) ytQueueComments(cf *ytCommentFeed, all bool) (found bool) {
-	target := a.ytCommentTarget()
-	for _, cm := range cf.allLoaded() {
-		t := cf.trans[cm.ID]
-		switch {
-		case t != nil && t.text != "":
-			if all {
-				found, t.show = true, true
-			}
-			continue
-		case t != nil && (t.busy || !all), cm.ID == "", !ytCommentNeedsTranslation(cm.Text, target):
-			continue
-		}
-		if cf.trans == nil {
-			cf.trans = map[string]*ytCommentTrans{}
-		}
-		cf.trans[cm.ID] = &ytCommentTrans{busy: true}
-		cf.transQueue = append(cf.transQueue, cm)
-		found = true
-	}
-	return found
-}
-
-// ytSendCommentQueue sends the next batches. One that fails whole fails the
-// rest of the queue with it: every translator behind it has just refused.
-func (a *app) ytSendCommentQueue(yp *ytPlayer) {
-	cf := yp.comments
-	if a.yt == nil || a.yt.svc == nil {
-		return
-	}
-	svc, target := a.yt.svc, a.ytCommentTarget()
-	for cf.transRunning < commentTransParallel && len(cf.transQueue) > 0 {
-		n := min(ytCommentTransBatch, len(cf.transQueue))
-		batch := slices.Clone(cf.transQueue[:n])
-		cf.transQueue = cf.transQueue[n:]
-		cues := make([]yt.SubtitleCue, n)
-		for i, cm := range batch {
-			cues[i].Text = cm.Text
-		}
-		custom, useCustom := a.customTranslation()
-		bilingual := a.commentBilingual
-		cf.transRunning++
-		go func() {
-			out := ytTranslateCues(svc, custom, useCustom, cues, target)
-			a.post(func() {
-				cf.transRunning--
-				failed := 0
-				for i, cm := range batch {
-					t := cf.trans[cm.ID]
-					if t == nil {
-						continue
-					}
-					t.busy, t.text = false, out[i]
-					t.failed = t.text == ""
-					t.show = !t.failed && (a.commentBilingual || !bilingual)
-					if t.failed {
-						failed++
-					}
-				}
-				if failed == len(batch) {
-					for _, cm := range cf.transQueue {
-						if t := cf.trans[cm.ID]; t != nil {
-							t.busy, t.failed = false, true
-						}
-					}
-					cf.transQueue = nil
-				}
-			})
-		}()
-	}
-}
-
-// ytTranslateCues is cues' translations, in order, "" for one that failed.
-func ytTranslateCues(svc yt.Service, custom aisub.Config, useCustom bool, cues []yt.SubtitleCue, target string) []string {
-	var got []yt.SubtitleCue
-	if useCustom {
-		got = ytCustomTranslate(svc, custom, cues, target)
-	} else {
-		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-		got, _ = svc.TranslateSubtitles(ctx, cues, target)
-		cancel()
-	}
-	out := make([]string, len(cues))
-	if len(got) == len(cues) {
-		for i := range got {
-			out[i] = strings.TrimSpace(got[i].Translated)
-		}
-	}
-	return out
 }
 
 // ---------- X ----------

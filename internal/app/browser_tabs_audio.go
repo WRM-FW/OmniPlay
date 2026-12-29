@@ -148,15 +148,6 @@ func (a *app) browserApplyTabVolume(t *browserTab) {
 			}
 		}
 
-	case modeYouTube:
-		y := t.yt
-		if active && a.yt != nil {
-			y = a.yt
-		}
-		if y != nil && y.player != nil {
-			y.player.applyVolume(gain, muted)
-		}
-
 	}
 }
 
@@ -218,17 +209,6 @@ func (a *app) browserTickBackgroundTabs(now time.Time) {
 			}
 		case modeBili:
 			a.browserTickBackgroundBili(t)
-		case modeYouTube:
-			if t.yt != nil && t.yt.player != nil {
-				yp := t.yt.player
-				tickVP(yp.pl.vp)
-				muted := yp.sponsor.muted
-				a.browserWithTab(t, func() { a.ytTick(yp, yp.at(), yp.duration()) })
-				yp.pictured = yp.pictured || yp.pl.vp != nil && yp.reload.played > 0
-				if muted && !yp.sponsor.muted {
-					a.browserApplyTabVolume(t) // the segment muted is over
-				}
-			}
 		}
 
 		if sleepAfter > 0 && !t.pinned && !t.noAutoSleep && !a.browserTabPlaying(t) && !t.lastActiveAt.IsZero() && now.Sub(t.lastActiveAt) >= sleepAfter {
@@ -359,13 +339,6 @@ func (a *app) browserCheckpointBackgroundTab(t *browserTab) {
 				defer func() { a.bili = orig }()
 				a.biliReportProgress(bp, pos, true)
 			}
-		}
-	case modeYouTube:
-		if t.yt != nil && t.yt.player != nil {
-			orig := a.yt
-			a.yt = t.yt
-			defer func() { a.yt = orig }()
-			a.ytCheckpoint()
 		}
 	}
 }
@@ -515,28 +488,6 @@ func (a *app) browserTabPreview(t *browserTab) browserTabPreviewInfo {
 				}
 			} else if top := b.top(); top != nil {
 				info.coverURL = browserFirstNonEmpty(top.video.Cover, top.live.Cover)
-			}
-		}
-
-	case modeYouTube:
-		y := t.yt
-		if active && a.yt != nil {
-			y = a.yt
-		}
-		if y != nil {
-			info.coverImg = y.img
-			if yp := y.player; yp != nil {
-				info.coverURL = browserFirstNonEmpty(yp.detail.Cover, yp.video.Cover)
-				if dur := yp.duration(); dur > 0 {
-					info.hasProg = true
-					info.at = yp.at()
-					info.dur = dur
-				}
-				if yp.paused && !yp.finished {
-					hasPausedPlayer = true
-				}
-			} else if top := y.top(); top != nil {
-				info.coverURL = top.video.Cover
 			}
 		}
 
@@ -740,12 +691,6 @@ func (a *app) browserTabCanGoBack(t *browserTab) bool {
 			b = a.bili
 		}
 		return b != nil && len(b.stack) > 0
-	case modeYouTube:
-		y := t.yt
-		if active && a.yt != nil {
-			y = a.yt
-		}
-		return y != nil && len(y.stack) > 0
 	default:
 		return false
 	}
@@ -797,15 +742,6 @@ func (a *app) browserTabGoBack() bool {
 		}
 		browserPushForward(cur, browserTabForwardEntry{biliPage: a.bili.top()})
 		a.biliPop()
-		a.redraw()
-		return true
-
-	case modeYouTube:
-		if a.yt == nil || len(a.yt.stack) == 0 {
-			return false
-		}
-		browserPushForward(cur, browserTabForwardEntry{ytPage: a.yt.top()})
-		a.ytPop()
 		a.redraw()
 		return true
 
@@ -867,19 +803,6 @@ func (a *app) browserTabGoForward() bool {
 		a.redraw()
 		return true
 
-	case modeYouTube:
-		if a.yt == nil || entry.ytPage == nil {
-			return false
-		}
-		if entry.ytPage.kind == ytPagePlayer && entry.ytPage.video.ID != "" && a.yt.svc != nil {
-			a.ytOpenVideo(entry.ytPage.video)
-		} else {
-			a.yt.stack = append(a.yt.stack, entry.ytPage)
-			a.ytEnsureActiveLoaded()
-		}
-		a.redraw()
-		return true
-
 	default:
 		return false
 	}
@@ -900,8 +823,6 @@ func (a *app) browserReloadActiveTab() bool {
 		a.refreshKey()
 	case modeBili:
 		a.biliRefreshKey()
-	case modeYouTube:
-		a.ytRefreshKey()
 	}
 	a.redraw()
 	return true

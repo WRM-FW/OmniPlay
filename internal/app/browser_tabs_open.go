@@ -15,7 +15,6 @@ import (
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 	"douyin/internal/hub"
-	"douyin/internal/yt"
 )
 
 // browser_tabs_open.go owns browser-style background/foreground link opening
@@ -28,8 +27,8 @@ var (
 	browserDouyinLiveRe         = regexp.MustCompile(`(?i)live\.douyin\.com/([A-Za-z0-9_.\-]+)`)
 	browserTikTokVideoRe        = regexp.MustCompile(`(?i)/video/(\d{6,})`)
 	browserTikTokUserRe         = regexp.MustCompile(`(?i)/@([A-Za-z0-9_.\-]+)`)
-	browserBareURLHostRe        = regexp.MustCompile(`(?i)^(?:www\.|m\.|mobile\.|v\.|vm\.|vt\.|live\.|space\.)?(?:bilibili\.com|b23\.tv|youtube\.com|youtu\.be|douyin\.com|iesdouyin\.com|tiktok\.com)/`)
-	browserOmniboxEmptyPrefixRe = regexp.MustCompile(`(?i)^(?:home|omni|b|bili|bilibili|yt|youtube|dy|douyin|tt|tiktok)\s*[:：]\s*$`)
+	browserBareURLHostRe        = regexp.MustCompile(`(?i)^(?:www\.|m\.|mobile\.|v\.|vm\.|vt\.|live\.|space\.)?(?:bilibili\.com|b23\.tv|douyin\.com|iesdouyin\.com|tiktok\.com)/`)
+	browserOmniboxEmptyPrefixRe = regexp.MustCompile(`(?i)^(?:home|omni|b|bili|bilibili|dy|douyin|tt|tiktok)\s*[:：]\s*$`)
 )
 
 // browserCardInput attaches the middle-click new-tab gesture to el when Browser
@@ -115,43 +114,6 @@ func (a *app) browserCardWithCoverMenu(el ui.Element, im *images, cover, prefix,
 // browserYTCardMenu preserves classic ytCardMenu when Browser Mode is off and
 // appends YouTube's existing cover/hide/history items to the tab context menu
 // when Browser Mode is on.
-func (a *app) browserYTCardMenu(el ui.Element, y *ytApp, v yt.Video, openInTab func(background bool)) {
-	if !a.browser.on || openInTab == nil {
-		a.ytCardMenu(el, y, v)
-		return
-	}
-	a.browserCardInput(el, openInTab)
-	_, canHide := y.svc.(ytHiding)
-	history := y.showingHistory()
-	hasCover := y.img != nil && strings.TrimSpace(v.Cover) != ""
-	hasYTActions := hasCover || (canHide && v.ID != "")
-	el.ContextMenu(func(m *ui.Menu) {
-		a.browserAddTabMenuItems(m, openInTab)
-		if !hasYTActions {
-			return
-		}
-		m.Separator()
-		if hasCover && m.Item(tl("下载封面")).Chosen() {
-			a.downloadCover(v.Cover, "YouTube", v.Title, v.ID, y.img.fetch)
-		}
-		if !canHide || v.ID == "" {
-			return
-		}
-		if history {
-			if m.Item(tl("从观看记录中移除")).Chosen() {
-				a.ytRemoveFromHistory(v)
-			}
-			return
-		}
-		if m.Item(tl("不感兴趣")).Chosen() {
-			a.ytNotInterested(v)
-		}
-		if v.ChannelID != "" && m.Item(tl("不看此频道")).Chosen() {
-			a.ytBlockChannel(v)
-		}
-	})
-}
-
 // browserDyCardMenu preserves classic dyCoverMenu when Browser Mode is off and
 // attaches new-tab gestures plus a combined context menu when Browser Mode is on.
 func (a *app) browserDyCardMenu(el ui.Element, p *page, s *slot, cover string, openInTab func(background bool)) {
@@ -279,32 +241,6 @@ func (a *app) browserOpenBiliSpaceTabWithAvatar(mid int64, name, avatar string, 
 	return t
 }
 
-func (a *app) browserOpenYTVideoTab(v yt.Video, background bool) *browserTab {
-	if strings.TrimSpace(v.ID) == "" {
-		return nil
-	}
-	t := a.openModeBrowserTab(modeYouTube, background)
-	t.lastActiveAt = a.clockNow()
-	t.customTitle = browserSingleLineTitle(ytFirstNonEmpty(v.Title, v.ID))
-	a.browserRunBackgroundSafe(t, background, func() {
-		a.ytOpenVideo(v)
-	})
-	return t
-}
-
-func (a *app) browserOpenYTChannelTab(channelID, name, avatar string, background bool) *browserTab {
-	if strings.TrimSpace(channelID) == "" {
-		return nil
-	}
-	t := a.openModeBrowserTab(modeYouTube, background)
-	t.lastActiveAt = a.clockNow()
-	t.customTitle = browserSingleLineTitle(ytFirstNonEmpty(name, channelID))
-	a.browserRunBackgroundSafe(t, background, func() {
-		a.ytOpenChannel(channelID, name, avatar)
-	})
-	return t
-}
-
 func (a *app) browserOpenDouyinVideoTab(mode appMode, v dy.Video, background bool) *browserTab {
 	if mode != modeTikTok {
 		mode = modeDouyin
@@ -415,8 +351,6 @@ func (a *app) browserHubItemMode(it hub.Item) appMode {
 	switch it.Source {
 	case hub.Bili:
 		return modeBili
-	case hub.YouTube:
-		return modeYouTube
 	case hub.Douyin:
 		return modeDouyin
 	case hub.TikTok:
@@ -591,8 +525,6 @@ func browserMatchClipboardURL(raw string) (candidate string, platformLabel strin
 		switch {
 		case host == "b23.tv" || strings.HasSuffix(host, ".b23.tv") || hostMatchesDomain(host, "bilibili.com") || bili.IsShortLink(cand):
 			return cand, "哔哩哔哩", true
-		case hostMatchesDomain(host, "youtube.com") || host == "youtu.be" || hostMatchesDomain(host, "youtube-nocookie.com"):
-			return cand, "YouTube", true
 		case hostMatchesDomain(host, "douyin.com") || hostMatchesDomain(host, "iesdouyin.com"):
 			return cand, "抖音", true
 		case hostMatchesDomain(host, "tiktok.com"):
@@ -725,8 +657,6 @@ func (a *app) browserRunModeSearch(mode appMode, q string, background bool) {
 		}
 	case modeBili:
 		a.biliSearch(q)
-	case modeYouTube:
-		a.ytSearch(q)
 	}
 }
 
@@ -765,8 +695,6 @@ func parseBrowserOmniboxPrefix(raw string) (appMode, string, bool) {
 		return modeHome, rest, true
 	case "b", "bili", "bilibili":
 		return modeBili, rest, true
-	case "yt", "youtube":
-		return modeYouTube, rest, true
 	case "dy", "douyin":
 		return modeDouyin, rest, true
 	case "tt", "tiktok":
@@ -846,7 +774,7 @@ func (a *app) browserOpenOmnibox(raw string, background bool) bool {
 		return false
 	}
 
-	// 1. Platform search prefixes (home:, b:, yt:, dy:, tt:).
+	// 1. Platform search prefixes (home:, b:, dy:, tt:).
 	if mode, rest, ok := parseBrowserOmniboxPrefix(q); ok {
 		t := a.browserTargetTab(mode, rest, background)
 		a.browserRunSearchInTab(t, mode, rest, background)
@@ -938,21 +866,6 @@ func (a *app) browserOpenOmnibox(raw string, background bool) bool {
 					if !a.biliOpenLink(candidate) {
 						a.biliSearch(candidate)
 					}
-				})
-				return true
-
-			// YouTube: watch, youtu.be, shorts, live, embed, or general youtube.com URL.
-			case hostMatchesDomain(host, "youtube.com") || host == "youtu.be" || hostMatchesDomain(host, "youtube-nocookie.com"):
-				if vid := yt.ExtractVideoID(candidate); vid != "" {
-					t := a.browserTargetTab(modeYouTube, vid, background)
-					a.browserRunBackgroundSafe(t, background, func() {
-						a.ytOpenVideo(yt.Video{ID: vid, Title: vid})
-					})
-					return true
-				}
-				t := a.browserTargetTab(modeYouTube, "YouTube", background)
-				a.browserRunBackgroundSafe(t, background, func() {
-					a.ytSearch(candidate)
 				})
 				return true
 

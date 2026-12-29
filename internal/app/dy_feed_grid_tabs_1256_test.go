@@ -41,7 +41,7 @@ func TestFeedGridPreservedOnBrowserSessionRestore1256(t *testing.T) {
 			t.Parallel()
 			file := filepath.Join(t.TempDir(), "settings.json")
 
-			first, _, _ := newTestBrowserApp()
+			first, _ := newTestBrowserApp()
 			first.loadSettings(file)
 			first.setBrowserMode(true)
 			first.launchPage = "feed"
@@ -61,7 +61,7 @@ func TestFeedGridPreservedOnBrowserSessionRestore1256(t *testing.T) {
 			}
 
 			// Cold restart: loadSettings stashes pendingRestore, then WhenReady restores tabs.
-			second, _, _ := newTestBrowserApp()
+			second, _ := newTestBrowserApp()
 			second.loadSettings(file)
 			second.browserMaybeRestoreOnReady()
 
@@ -114,7 +114,7 @@ func TestFeedGridAppliedToNewAndDuplicatedDouyinTabs1256(t *testing.T) {
 	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.loadSettings(file)
 	a.setBrowserMode(true)
 	a.setFeedCardRatio("4:3")
@@ -148,7 +148,7 @@ func TestFeedGridAppliedToNewAndDuplicatedDouyinTabs1256(t *testing.T) {
 // open Douyin tabs (active and background) so switching tabs never reverts the view.
 func TestFeedGridAndRatioSyncAcrossOpenDouyinTabs1256(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 	dy1 := a.browser.tabs[0]
 	dy2 := a.openModeBrowserTab(modeDouyin, false)

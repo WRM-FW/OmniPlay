@@ -29,7 +29,7 @@ func TestBrowserTabsQuickModeShortcutAndOpenPosition1178(t *testing.T) {
 
 	a.activateBrowserTab(first.id)
 	a.setBrowserTabOpenPosition(browserTabsEnd)
-	last := a.openModeBrowserTab(modeYouTube, false)
+	last := a.openModeBrowserTab(modeTikTok, false)
 	if a.browser.tabs[len(a.browser.tabs)-1] != last {
 		t.Fatalf("end placement did not append: last=%p want=%p tabs=%+v", a.browser.tabs[len(a.browser.tabs)-1], last, a.browser.tabs)
 	}

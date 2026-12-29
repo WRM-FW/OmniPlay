@@ -92,22 +92,11 @@ func (a *app) hasActiveDownloads() bool {
 			return true
 		}
 	}
-	if a.yt != nil {
-		for _, j := range a.yt.downloads {
-			if j.cancel != nil {
-				return true
-			}
-		}
-	}
 	return false
 }
 
 // openDownloadsList opens the download manager dialog for the current mode (#479).
 func (a *app) openDownloadsList() {
-	if a.mode == modeYouTube && a.yt != nil {
-		a.yt.downloadsOpen = true
-		return
-	}
 	a.dl.open = true
 }
 
@@ -137,9 +126,6 @@ func (a *app) playLocalDownloadedVideo(dst, title, author string) {
 		return
 	}
 	a.dl.open = false
-	if a.yt != nil {
-		a.yt.downloadsOpen = false
-	}
 	if !a.isShortVideo() {
 		a.switchMainMode(modeDouyin)
 	}

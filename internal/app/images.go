@@ -475,10 +475,6 @@ func decodePictureEdge(data []byte, maxEdge int) (*ui.Bitmap, error) {
 	return bmp, err
 }
 
-func decodePictureEdgeBytes(data []byte, maxEdge int) (*ui.Bitmap, []byte, error) {
-	return decodePictureBytes(data, maxEdge, false)
-}
-
 // fitPicture is the size a w×h picture decodes to, never scaled up: its
 // longer side at most edge or, across, its shorter side at most edge and
 // its longer at most readLongEdge.
@@ -502,6 +498,79 @@ func fitPicture(w, h, edge int, across bool) (int, int) {
 
 // decodePictureBytes decodes data with its longer side up to maxEdge or,
 // across, its shorter side up to maxEdge and its longer up to readLongEdge.
+// isSVG reports whether data is an SVG document, as 知乎 sends its formulas.
+func isSVG(data []byte) bool {
+	head := bytes.TrimSpace(bytes.TrimPrefix(data[:min(len(data), 1024)], []byte("\xef\xbb\xbf")))
+	if bytes.HasPrefix(head, []byte("<svg")) {
+		return true
+	}
+	return (bytes.HasPrefix(head, []byte("<?xml")) || bytes.HasPrefix(head, []byte("<!--")) || bytes.HasPrefix(head, []byte("<!DOCTYPE svg"))) &&
+		bytes.Contains(head, []byte("<svg"))
+}
+
+// svgPicture draws an SVG document at twice its size, to stay sharp, as a PNG
+// on white: a formula is black on nothing, which a dark page would hide.
+func svgPicture(data []byte, maxEdge int, across bool) ([]byte, error) {
+	s, err := ui.ParseSVG(data)
+	if err != nil {
+		return nil, err
+	}
+	const margin = 8
+	sw, sh := s.Size()
+	if !(sw > 0 && sh > 0 && sw <= readLongEdge && sh <= readLongEdge) {
+		return nil, fmt.Errorf("SVG size out of bounds: %gx%g", sw, sh)
+	}
+	w, h := fitPicture(max(1, int(2*sw)), max(1, int(2*sh)), max(1, maxEdge-2*margin), across)
+	if int64(w)*int64(h) > maxPicturePixels {
+		return nil, fmt.Errorf("SVG size out of bounds: %gx%g", sw, sh)
+	}
+	img := image.NewRGBA(image.Rect(0, 0, w+2*margin, h+2*margin))
+	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
+	draw.Draw(img, image.Rect(margin, margin, margin+w, margin+h), s.Image(w, h, nil), image.Point{}, draw.Over)
+	var buf bytes.Buffer
+	err = png.Encode(&buf, img)
+	return buf.Bytes(), err
+}
+
+// webPPreview rewrites the first frame of an animated WebP as a still WebP.
+// The shared image cache keeps a single preview, as it does for a GIF.
+func webPPreview(data []byte) []byte {
+	const frameHeaderSize = 16
+	if len(data) < webPHeader || string(data[:4]) != "RIFF" || string(data[8:16]) != "WEBPVP8X" ||
+		binary.LittleEndian.Uint32(data[16:20]) != 10 || data[20]&0x02 == 0 {
+		return data
+	}
+	for chunks := data[webPHeader:]; len(chunks) >= 8; {
+		size := uint64(binary.LittleEndian.Uint32(chunks[4:8]))
+		padded := size + size%2
+		if padded > uint64(len(chunks)-8) {
+			break
+		}
+		if string(chunks[:4]) == "ANMF" && size >= frameHeaderSize+8 {
+			frame := chunks[8 : 8+size]
+			var dims [6]byte // the frame's dimensions, without its canvas offset
+			copy(dims[:], frame[6:12])
+			return webPStill(nil, data, dims, frame[frameHeaderSize:])
+		}
+		chunks = chunks[8+padded:]
+	}
+	return data
+}
+
+func isOpaqueRGBA(img *image.RGBA) bool {
+	pix := img.Pix
+	for i := 3; i < len(pix); i += 4 {
+		if pix[i] != 0xff {
+			return false
+		}
+	}
+	return true
+}
+
+func decodePictureEdgeBytes(data []byte, maxEdge int) (*ui.Bitmap, []byte, error) {
+	return decodePictureBytes(data, maxEdge, false)
+}
+
 func decodePictureBytes(data []byte, maxEdge int, across bool) (*ui.Bitmap, []byte, error) {
 	if isSVG(data) {
 		var err error
@@ -576,73 +645,4 @@ func decodePictureBytes(data []byte, maxEdge int, across bool) (*ui.Bitmap, []by
 		}
 	}
 	return ui.NewBitmap(small), nil, nil
-}
-
-// isSVG reports whether data is an SVG document, as 知乎 sends its formulas.
-func isSVG(data []byte) bool {
-	head := bytes.TrimSpace(bytes.TrimPrefix(data[:min(len(data), 1024)], []byte("\xef\xbb\xbf")))
-	if bytes.HasPrefix(head, []byte("<svg")) {
-		return true
-	}
-	return (bytes.HasPrefix(head, []byte("<?xml")) || bytes.HasPrefix(head, []byte("<!--")) || bytes.HasPrefix(head, []byte("<!DOCTYPE svg"))) &&
-		bytes.Contains(head, []byte("<svg"))
-}
-
-// svgPicture draws an SVG document at twice its size, to stay sharp, as a PNG
-// on white: a formula is black on nothing, which a dark page would hide.
-func svgPicture(data []byte, maxEdge int, across bool) ([]byte, error) {
-	s, err := ui.ParseSVG(data)
-	if err != nil {
-		return nil, err
-	}
-	const margin = 8
-	sw, sh := s.Size()
-	if !(sw > 0 && sh > 0 && sw <= readLongEdge && sh <= readLongEdge) {
-		return nil, fmt.Errorf("SVG size out of bounds: %gx%g", sw, sh)
-	}
-	w, h := fitPicture(max(1, int(2*sw)), max(1, int(2*sh)), max(1, maxEdge-2*margin), across)
-	if int64(w)*int64(h) > maxPicturePixels {
-		return nil, fmt.Errorf("SVG size out of bounds: %gx%g", sw, sh)
-	}
-	img := image.NewRGBA(image.Rect(0, 0, w+2*margin, h+2*margin))
-	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
-	draw.Draw(img, image.Rect(margin, margin, margin+w, margin+h), s.Image(w, h, nil), image.Point{}, draw.Over)
-	var buf bytes.Buffer
-	err = png.Encode(&buf, img)
-	return buf.Bytes(), err
-}
-
-// webPPreview rewrites the first frame of an animated WebP as a still WebP.
-// The shared image cache keeps a single preview, as it does for a GIF.
-func webPPreview(data []byte) []byte {
-	const frameHeaderSize = 16
-	if len(data) < webPHeader || string(data[:4]) != "RIFF" || string(data[8:16]) != "WEBPVP8X" ||
-		binary.LittleEndian.Uint32(data[16:20]) != 10 || data[20]&0x02 == 0 {
-		return data
-	}
-	for chunks := data[webPHeader:]; len(chunks) >= 8; {
-		size := uint64(binary.LittleEndian.Uint32(chunks[4:8]))
-		padded := size + size%2
-		if padded > uint64(len(chunks)-8) {
-			break
-		}
-		if string(chunks[:4]) == "ANMF" && size >= frameHeaderSize+8 {
-			frame := chunks[8 : 8+size]
-			var dims [6]byte // the frame's dimensions, without its canvas offset
-			copy(dims[:], frame[6:12])
-			return webPStill(nil, data, dims, frame[frameHeaderSize:])
-		}
-		chunks = chunks[8+padded:]
-	}
-	return data
-}
-
-func isOpaqueRGBA(img *image.RGBA) bool {
-	pix := img.Pix
-	for i := 3; i < len(pix); i += 4 {
-		if pix[i] != 0xff {
-			return false
-		}
-	}
-	return true
 }

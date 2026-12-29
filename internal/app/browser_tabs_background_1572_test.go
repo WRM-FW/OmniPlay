@@ -9,34 +9,26 @@ import (
 
 	"douyin/internal/bili"
 	"douyin/internal/media"
-	"douyin/internal/yt"
 )
 
-// newYTBackgroundApp plays every YouTube video in a fake player, once a value
-// comes from gate when there is one.
-func newYTBackgroundApp(gate chan struct{}) (*app, *[]*fakeHGVideoPlayer) {
-	a, _, svc := newTestBrowserApp()
+// newBiliBackgroundApp plays every Bilibili video in a fake player, once a
+// value comes from gate when there is one.
+func newBiliBackgroundApp(gate chan struct{}) (*app, *[]*fakeHGVideoPlayer) {
+	a, svc := newTestBrowserApp()
 	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 	a.now = func() time.Time { return now }
 	a.volume = 0.8
-	svc.watchFn = func(_ context.Context, id string) (*yt.WatchSession, error) {
-		return &yt.WatchSession{
-			VideoID: id, ServerABRURL: "https://example.com/sabr", UstreamerConfig: []byte{1},
-			Detail: yt.VideoDetail{
-				Video:   yt.Video{ID: id, Title: id, DurationSec: 100},
-				Related: []yt.Video{{ID: "NEXT", Title: "NEXT"}},
-			},
-			Formats: []yt.Format{
-				{Itag: 137, IsVideo: true, MimeType: "video/mp4", Codecs: "avc1.640028", Width: 1920, Height: 1080, FPS: 30, Bitrate: 4_000_000},
-				{Itag: 140, IsAudio: true, MimeType: "audio/mp4", Codecs: "mp4a.40.2", Bitrate: 128_000},
-			},
+	svc.detailFn = func(_ context.Context, bvid string) (bili.VideoDetail, error) {
+		return bili.VideoDetail{
+			Video: bili.Video{BVID: bvid, Title: bvid, CID: 1, Duration: 100 * time.Second},
+			Pages: []bili.Page{{CID: 1, Part: "正片"}},
 		}, nil
 	}
-	a.prepareYTSABR = func(_ context.Context, _ yt.Service, ws *yt.WatchSession) (string, []byte, error) {
-		return ws.ServerABRURL, []byte{1}, nil
+	svc.playURLFn = func(_ context.Context, bvid string, _ int64, _ int) (bili.Playback, error) {
+		return bili.Playback{URL: "https://example.com/" + bvid + ".mp4", Duration: 100 * time.Second}, nil
 	}
 	var opened []*fakeHGVideoPlayer
-	a.openYTStream = func(ctx context.Context, _ string, _ media.StreamOptions, _ bool) (players, error) {
+	a.openBiliStream = func(ctx context.Context, _ string, _ media.StreamOptions, _ bool) (players, error) {
 		if gate != nil {
 			select {
 			case <-gate:
@@ -52,33 +44,30 @@ func newYTBackgroundApp(gate chan struct{}) (*app, *[]*fakeHGVideoPlayer) {
 	return a, &opened
 }
 
-// A YouTube video still loading as another YouTube tab shows plays in its own
-// tab, at that tab's volume, and leaves the shown one alone (#1572).
-func TestBrowserTabsYouTubeLoadsInBackground(t *testing.T) {
+// A Bilibili video still loading as another Bilibili tab shows plays in its
+// own tab, at that tab's volume, and leaves the shown one alone (#1572).
+func TestBrowserTabsBiliLoadsInBackground(t *testing.T) {
 	t.Parallel()
 	gate := make(chan struct{})
-	a, _ := newYTBackgroundApp(gate)
-	loading := a.openModeBrowserTab(modeYouTube, false)
-	a.ytOpenVideo(yt.Video{ID: "A"})
-	yp := loading.yt
-	if yp == nil {
-		yp = a.yt
-	}
-	shown := a.openModeBrowserTab(modeYouTube, false)
+	a, _ := newBiliBackgroundApp(gate)
+	loading := a.openModeBrowserTab(modeBili, false)
+	a.biliOpenVideo(bili.Video{BVID: "BV_A", Title: "A", CID: 1})
+	b := loading.bili
+	shown := a.openModeBrowserTab(modeBili, false)
 	loading.muted = true
-	if a.yt != shown.yt || a.yt == yp {
+	if a.bili != shown.bili || a.bili == b {
 		t.Fatal("the second tab should have a session of its own")
 	}
 	close(gate)
-	waitPosted(t, a, func() bool { return !yp.player.loading })
-	fp, ok := yp.player.pl.vp.(*fakeHGVideoPlayer)
-	if !ok || fp.closed || !fp.playing || yp.player.errMsg != "" {
-		t.Fatalf("background video did not play: vp=%v err=%q", yp.player.pl.vp, yp.player.errMsg)
+	waitPosted(t, a, func() bool { return b.player != nil && !b.player.loading && b.player.pl.vp != nil })
+	fp, ok := b.player.pl.vp.(*fakeHGVideoPlayer)
+	if !ok || fp.closed || !fp.playing || b.player.errMsg != "" {
+		t.Fatalf("background video did not play: vp=%v err=%q", b.player.pl.vp, b.player.errMsg)
 	}
 	if !fp.muted {
 		t.Fatal("a muted tab's video came on with sound")
 	}
-	if a.yt != shown.yt || a.yt.player != nil {
+	if a.bili != shown.bili || a.bili.player != nil {
 		t.Fatal("the shown tab changed")
 	}
 }
@@ -87,79 +76,26 @@ func TestBrowserTabsYouTubeLoadsInBackground(t *testing.T) {
 func TestBrowserTabsClosedTabDropsLoadingVideo(t *testing.T) {
 	t.Parallel()
 	gate := make(chan struct{})
-	a, opened := newYTBackgroundApp(nil)
-	a.openYTStream = func(context.Context, string, media.StreamOptions, bool) (players, error) {
+	a, opened := newBiliBackgroundApp(nil)
+	a.openBiliStream = func(context.Context, string, media.StreamOptions, bool) (players, error) {
 		<-gate // deaf to the cancel, as a stream just opened is
 		fp := &fakeHGVideoPlayer{dur: 100 * time.Second}
 		a.post(func() { *opened = append(*opened, fp) })
 		return players{vp: fp}, nil
 	}
-	loading := a.openModeBrowserTab(modeYouTube, false)
-	a.ytOpenVideo(yt.Video{ID: "A"})
-	a.openModeBrowserTab(modeYouTube, false)
+	loading := a.openModeBrowserTab(modeBili, false)
+	a.biliOpenVideo(bili.Video{BVID: "BV_A", Title: "A", CID: 1})
+	a.openModeBrowserTab(modeBili, false)
 	a.closeBrowserTab(loading.id)
 	close(gate)
 	waitPosted(t, a, func() bool { return len(*opened) == 1 && (*opened)[0].closed })
 }
 
-// A background YouTube video that fails opens again where it last played, once, and a
-// second failure right after shows; one that ends plays the next.
-func TestBrowserTabsYouTubeRecoversAndAdvancesInBackground(t *testing.T) {
-	t.Parallel()
-	a, opened := newYTBackgroundApp(nil)
-	a.autoNext = true
-	now := a.clockNow()
-	tab := a.openModeBrowserTab(modeYouTube, false)
-	a.ytOpenVideo(yt.Video{ID: "A"})
-	y := a.yt
-	waitPosted(t, a, func() bool { return y.player.pl.vp != nil })
-	shown := a.openModeBrowserTab(modeYouTube, false)
-	tick := func() {
-		now = now.Add(time.Second)
-		a.browserTickBackgroundTabs(now)
-	}
-	at := func(pos time.Duration, err error) {
-		fp := y.player.pl.vp.(*fakeHGVideoPlayer)
-		fp.pos, fp.err = pos, err
-	}
-
-	// Its AV1 plays, unseen: failing later is not the decoder's doing (#1072).
-	y.cfg.AllowAV1, y.player.streamAV1, y.player.pictured = true, true, false
-	first := y.player.pl.vp.(*fakeHGVideoPlayer)
-	y.player.pl.vp = noPicturePlayer{first}
-	first.pos = time.Second
-	tick()
-	first.pos, first.err = 2*time.Second, errors.New("502 Bad Gateway")
-	tick()
-	if !y.cfg.AllowAV1 {
-		t.Fatal("a network failure turned AV1 off")
-	}
-	waitPosted(t, a, func() bool { return len(*opened) == 2 && y.player.pl.vp != nil })
-	if fp := (*opened)[1]; !(*opened)[0].closed || !fp.playing || len(fp.seeks) != 1 || fp.seeks[0] != time.Second {
-		t.Fatalf("reopened: old closed=%v playing=%v seeks=%v", (*opened)[0].closed, fp.playing, fp.seeks)
-	}
-	at(3*time.Second, errors.New("502 Bad Gateway"))
-	tick()
-	if y.player.errMsg == "" || y.player.pl.vp != nil {
-		t.Fatal("a second failure should show, not open forever")
-	}
-
-	a.activateBrowserTab(tab.id)
-	a.ytLoadWatchAndPlay(y.player, 0)
-	waitPosted(t, a, func() bool { return y.player.pl.vp != nil })
-	a.activateBrowserTab(shown.id)
-	at(100*time.Second, io.EOF)
-	tick()
-	waitPosted(t, a, func() bool { return y.player.video.ID == "NEXT" && y.player.pl.vp != nil })
-	if a.yt != shown.yt || a.yt.player != nil || y.player.paused {
-		t.Fatalf("next video: shown tab kept=%v paused=%v", a.yt == shown.yt, y.player.paused)
-	}
-}
-
-// The other modes' players drop nothing either as a tab of their mode shows.
+// A background Bilibili video that ends plays the next part in its own
+// tab, and one that fails opens again where it last played.
 func TestBrowserTabsBiliAdvancesBehindBiliTab(t *testing.T) {
 	t.Parallel()
-	a, svc, _ := newTestBrowserApp()
+	a, svc := newTestBrowserApp()
 	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 	a.now = func() time.Time { return now }
 	a.biliAutoNext = true

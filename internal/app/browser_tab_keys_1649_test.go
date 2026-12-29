@@ -1,8 +1,8 @@
 package app
 
 import (
-	"testing"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 // #1649: in 浏览器标签页模式, a key the user gave another action does that, saved
@@ -14,7 +14,7 @@ func TestBrowserTabNumbersYieldToCustomKeys1649(t *testing.T) {
 	a.setBrowserMode(true)
 	first := a.browser.tabs[0]
 	a.openModeBrowserTab(modeBili, false)
-	a.openModeBrowserTab(modeYouTube, false)
+	a.openModeBrowserTab(modeTikTok, false)
 	tt := newTester(a)
 	press := func(k keyCombo) {
 		tt.Frame()

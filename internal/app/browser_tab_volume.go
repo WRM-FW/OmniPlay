@@ -43,8 +43,6 @@ func (a *app) soundTab(m appMode) *browserTab {
 	case modeDouyin, modeTikTok: // only the tab shown has theirs in place
 	case modeBili:
 		s = a.bili
-	case modeYouTube:
-		s = a.yt
 	}
 	if t := a.browserBackgroundTabOf(s); t != nil {
 		return t

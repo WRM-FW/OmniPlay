@@ -8,7 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// The sidebars of TikTok and YouTube: what each lists, and which of it is
+// The sidebar of TikTok: what each lists, and which of it is
 // hidden (#1540). 抖音 and B 站 keep an order of their own; the aggregate
 // home has no sidebar entries.
 
@@ -24,14 +24,6 @@ var modeDockCatalogs = map[appMode]*dockCatalog{
 		{id: "tt-feed", icon: iconSpark, label: "For You", isPage: true, root: 0},
 		{id: "tt-follow", icon: iconFollow, label: "关注", isPage: true, root: 1},
 		{id: "tt-live", icon: iconLive, label: "直播", isPage: true, root: 2},
-	}),
-	modeYouTube: newDockCatalog([]dockSpec{
-		dockSpecHist, dockSpecLocalFav, dockSpecDownloads,
-		{id: "home", icon: iconCompass, label: "首页", isPage: true, root: int(ytRootHome)},
-		{id: "explore", icon: iconSpark, label: "探索", isPage: true, root: int(ytRootExplore)},
-		{id: "subs", icon: iconFollow, label: "订阅", isPage: true, root: int(ytRootSubs)},
-		{id: "live", icon: iconLive, label: "直播", isPage: true, root: int(ytRootLive)},
-		{id: "mine", icon: iconUser, label: "我的", isPage: true, root: int(ytRootMine)},
 	}),
 }
 
@@ -174,8 +166,6 @@ func (a *app) modeDockState(m appMode) func(dockSpec) dockState {
 	switch {
 	case m == modeTikTok && a.isTikTok():
 		return a.ttDockState
-	case m == modeYouTube && a.yt != nil:
-		return a.ytDockState(a.yt)
 	}
 	return nil
 }
@@ -232,18 +222,11 @@ func (a *app) shownDockRoot(m appMode, cur int) int {
 
 // landDock moves m, open but not on screen, off a page its sidebar hides.
 func (a *app) landDock(m appMode) {
-	if m == modeYouTube {
-		a.landInstance(a.yt)
-	}
 }
 
 // landInstance has a mode's instance, new or off screen, start at a page its
 // sidebar shows. It loads nothing.
-func (a *app) landInstance(inst any) {
-	if x, ok := inst.(*ytApp); ok && x != nil {
-		x.root = ytRootKind(a.shownDockRoot(modeYouTube, int(x.root)))
-	}
-}
+func (a *app) landInstance(inst any) {}
 
 // dockLayoutOf is what m's sidebar can list and what it hides of it: false
 // for a mode without one, and for 抖音, whose pages are not its roots.
@@ -270,12 +253,7 @@ func (a *app) startRoot(m appMode, cur int) int {
 
 // startInstance has a mode's new instance start at the mode's 启动页, or at
 // another page its sidebar shows. It loads nothing.
-func (a *app) startInstance(inst any) {
-	if x, ok := inst.(*ytApp); ok && x != nil {
-		x.root = ytRootKind(a.startRoot(modeYouTube, int(x.root)))
-	}
-	a.landInstance(inst)
-}
+func (a *app) startInstance(inst any) { a.landInstance(inst) }
 
 // setStartPage has m open on its page id from the next launch, "" for the one
 // it opens on by itself. The map is never written to: the settings saved

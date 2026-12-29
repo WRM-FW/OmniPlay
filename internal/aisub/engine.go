@@ -12,7 +12,6 @@ import (
 
 	"douyin/internal/media"
 	"douyin/internal/netproxy"
-	"douyin/internal/yt"
 )
 
 type subtitleAudio interface {
@@ -96,8 +95,8 @@ func (e subtitleEngine) TestConfig(ctx context.Context, cfg Config) (message str
 		}
 		return "语音识别和 AI 翻译接口连接成功", nil
 	case TranslateFree:
-		res, err := newFreeTranslator(e.freeHTTP, 4*time.Second).TranslateSubtitlesFrom(ctx, []yt.SubtitleCue{{Text: probeText}}, probeSource, cfg.TargetLang)
-		if err != nil || len(res) == 0 || strings.TrimSpace(res[0].Translated) == "" {
+		res, err := newFreeTranslator(e.freeHTTP, 4*time.Second).translateLines(ctx, []string{probeText}, probeSource, cfg.TargetLang)
+		if err != nil || len(res) == 0 || strings.TrimSpace(res[0]) == "" {
 			return "", errors.New("语音识别可用，但内置免费翻译连接失败，请检查海外代理或改用自定义 AI 翻译")
 		}
 		return "语音识别和免费翻译连接成功", nil

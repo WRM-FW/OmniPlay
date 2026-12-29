@@ -11,14 +11,13 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/bili"
-	"douyin/internal/yt"
 )
 
 func TestBrowserTabsPersistSettingsRoundTrip(t *testing.T) {
 	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.loadSettings(file)
 
 	// Default value of BrowserRestoreSession must be true when absent from disk.
@@ -32,6 +31,7 @@ func TestBrowserTabsPersistSettingsRoundTrip(t *testing.T) {
 		t.Fatalf("expected BrowserSleepMinutes to default to 0, got %d", a.browser.sleepMinutes)
 	}
 
+	a.mode = modeDouyin
 	a.setBrowserMode(true)
 	a.browser.autoPip = true
 	a.browser.sleepMinutes = 30
@@ -42,10 +42,11 @@ func TestBrowserTabsPersistSettingsRoundTrip(t *testing.T) {
 	a.browser.nextGroupID = 6
 
 	dyTab := a.browser.tabs[0]
+	dyTab.mode = modeDouyin
 	dyTab.pinned = true
 	dyTab.groupID = 2
 	dyTab.customTitle = "我的抖音"
-	a.pages = append(a.pages, &page{title: "搜索：猫猫", grid: true, query: "猫猫"})
+	a.pages = []*page{a.feed, {title: "搜索：猫猫", grid: true, query: "猫猫"}}
 
 	biliTab := a.openModeBrowserTab(modeBili, false)
 	biliTab.muted = true
@@ -107,7 +108,7 @@ func TestBrowserTabsPersistSettingsRoundTrip(t *testing.T) {
 	if err := os.WriteFile(file, badBytes, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	checkNorm, _, _ := newTestBrowserApp()
+	checkNorm, _ := newTestBrowserApp()
 	checkNorm.loadSettings(file)
 	if checkNorm.browser.sleepMinutes != 0 {
 		t.Fatalf("invalid sleepMinutes 1441 normalized to %d, want 0", checkNorm.browser.sleepMinutes)
@@ -119,8 +120,9 @@ func TestBrowserTabsPersistRestoreAcrossRestart(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "settings.json")
 
 	// Session 1: create groups + 3 tabs with distinct modes, pinned/muted/group/query/target.
-	first, _, _ := newTestBrowserApp()
+	first, _ := newTestBrowserApp()
 	first.loadSettings(file)
+	first.mode = modeDouyin
 	first.setBrowserMode(true)
 	first.browser.groups = []*browserTabGroup{
 		{id: 3, name: "工作", colorHex: "#22c55e", collapsed: true},
@@ -129,10 +131,11 @@ func TestBrowserTabsPersistRestoreAcrossRestart(t *testing.T) {
 	first.browser.nextGroupID = 8
 
 	t0 := first.browser.tabs[0]
+	t0.mode = modeDouyin
 	t0.pinned = true
 	t0.groupID = 3
 	t0.customTitle = "抖音猫猫"
-	first.pages = append(first.pages, &page{title: "搜索：猫猫", grid: true, query: "猫猫"})
+	first.pages = []*page{first.feed, {title: "搜索：猫猫", grid: true, query: "猫猫"}}
 
 	t1 := first.openModeBrowserTab(modeBili, false)
 	t1.muted = true
@@ -145,21 +148,16 @@ func TestBrowserTabsPersistRestoreAcrossRestart(t *testing.T) {
 		results: newBiliVideoList(),
 	})
 
-	t2 := first.openModeBrowserTab(modeYouTube, false)
-	t2.customTitle = "YT Video"
-	first.yt.player = &ytPlayer{video: yt.Video{ID: "dQw4w9WgXcQ", Title: "YT Video"}}
-	first.yt.stack = append(first.yt.stack, &ytPage{
-		kind:  ytPagePlayer,
-		title: "YT Video",
-		video: yt.Video{ID: "dQw4w9WgXcQ", Title: "YT Video"},
-	})
+	t2 := first.openModeBrowserTab(modeTikTok, false)
+	t2.customTitle = "TikTok Video"
+	first.pages = append(first.pages, &page{title: "搜索：synthwave", grid: true, query: "synthwave"})
 
 	// Activate tab 1 (Bili) as the active tab before closing.
 	first.activateBrowserTab(t1.id)
 	flushTestSettings(t, first)
 
 	// Session 2: cold restart (a.win == nil during loadSettings -> stashes pending restore).
-	second, _, _ := newTestBrowserApp()
+	second, _ := newTestBrowserApp()
 	second.loadSettings(file)
 	if !second.browser.on || !second.browser.restoreSession {
 		t.Fatalf("expected browser on & restoreSession true after loadSettings")
@@ -201,13 +199,13 @@ func TestBrowserTabsPersistRestoreAcrossRestart(t *testing.T) {
 	if second.bili == nil || second.bili.top() == nil || second.bili.top().query != "golang" {
 		t.Fatalf("expected active restored Bili tab to restore search query 'golang', got bili=%v", second.bili)
 	}
-	if r2.mode != modeYouTube || !r2.sleeping || r2.yt != nil {
-		t.Fatalf("restored background tab 2 mismatch: mode=%v sleeping=%v hasYT=%v", r2.mode, r2.sleeping, r2.yt != nil)
+	if r2.mode != modeTikTok || !r2.sleeping || r2.short != nil {
+		t.Fatalf("restored background tab 2 mismatch: mode=%v sleeping=%v hasShort=%v", r2.mode, r2.sleeping, r2.short != nil)
 	}
 
-	// Sleeping tabs' saved Query/TargetID must survive re-export even before wakeup.
+	// Sleeping tabs' saved Query must survive re-export even before wakeup.
 	reTabs, _, _ := second.browserExportSavedSession()
-	if len(reTabs) != 3 || reTabs[0].Query != "猫猫" || reTabs[2].TargetID != "dQw4w9WgXcQ" {
+	if len(reTabs) != 3 || reTabs[0].Query != "猫猫" || reTabs[2].Query != "synthwave" {
 		t.Fatalf("re-exported sleeping tab context lost: %+v", reTabs)
 	}
 
@@ -231,7 +229,7 @@ func TestBrowserTabsPersistRestoreAcrossRestart(t *testing.T) {
 	if strings.Contains(string(rawOff), "browserSavedTabs") || strings.Contains(string(rawOff), "browserSavedGroups") {
 		t.Fatalf("expected saved tabs/groups omitted when restoreSession=false, got:\n%s", string(rawOff))
 	}
-	third, _, _ := newTestBrowserApp()
+	third, _ := newTestBrowserApp()
 	third.loadSettings(file)
 	third.browserMaybeRestoreOnReady()
 	if third.browser.restoreSession {
@@ -251,8 +249,8 @@ func TestBrowserTabsPersistExtractAllModesAndCap(t *testing.T) {
 		live:  &biliLivePlayer{room: bili.LiveRoom{RoomID: 889900}},
 		stack: []*biliPage{{kind: biliPageLive, live: bili.LiveRoom{RoomID: 889900}}},
 	}
-	ytSearch := &ytApp{
-		stack: []*ytPage{{kind: ytPageSearch, query: "synthwave"}},
+	biliSearch := &biliApp{
+		stack: []*biliPage{{kind: biliPageSearch, query: "synthwave", results: newBiliVideoList()}},
 	}
 	ttSearch := &shortTabSession{
 		mode:  modeTikTok,
@@ -263,7 +261,7 @@ func TestBrowserTabsPersistExtractAllModesAndCap(t *testing.T) {
 		nil, // skipped safely
 		{id: 1, kind: browserTabMode, mode: modeHome},
 		{id: 2, kind: browserTabMode, mode: modeBili, bili: biliLive},
-		{id: 3, kind: browserTabMode, mode: modeYouTube, yt: ytSearch},
+		{id: 3, kind: browserTabMode, mode: modeBili, bili: biliSearch},
 		{id: 4, kind: browserTabMode, mode: modeTikTok, short: ttSearch},
 		{id: 5, kind: browserTabMode, mode: modeDouyin}, // nil short session: must not panic
 	}
@@ -283,7 +281,7 @@ func TestBrowserTabsPersistExtractAllModesAndCap(t *testing.T) {
 		t.Fatalf("bili live target = %q, want live:889900", exported[1].TargetID)
 	}
 	if exported[2].Query != "synthwave" {
-		t.Fatalf("yt query = %q, want synthwave", exported[2].Query)
+		t.Fatalf("bili search query = %q, want synthwave", exported[2].Query)
 	}
 	if exported[3].Query != "猫" {
 		t.Fatalf("tiktok query = %q, want 猫", exported[3].Query)
@@ -304,12 +302,12 @@ func TestBrowserTabsPersistExtractAllModesAndCap(t *testing.T) {
 	}
 }
 
-// A session saved by the ten-mode original restores only OmniPlay's five
+// A session saved by the ten-mode original restores only OmniPlay's four
 // modes: removed-mode and plugin tabs are discarded, the active index
 // follows its tab, and a session of nothing else lands on the home.
 func TestBrowserTabsPersistRestoreDiscardsRemovedModes(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 	saved := []browserSavedTab{
 		{Kind: "mode", Mode: "hongguo", CustomTitle: "红果"},
@@ -348,7 +346,7 @@ func TestBrowserTabsPersistMacCloseMenu(t *testing.T) {
 	mainWin := new(mygo.Window)
 	childWin := new(mygo.Window)
 
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 
 	closedWins := 0
 	var lastClosed *mygo.Window
@@ -480,14 +478,15 @@ func TestBrowserTabsPersistVolumeScaleRoundTrip(t *testing.T) {
 	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 
-	first, _, _ := newTestBrowserApp()
+	first, _ := newTestBrowserApp()
 	first.loadSettings(file)
+	first.mode = modeDouyin
 	first.setBrowserMode(true)
 
 	t0 := first.browser.tabs[0] // default 1.0 -> omitted
 	t1 := first.openModeBrowserTab(modeBili, false)
 	first.setBrowserTabVolumeScale(t1.id, 0.5)
-	t2 := first.openModeBrowserTab(modeYouTube, false)
+	t2 := first.openModeBrowserTab(modeDouyin, false)
 	first.setBrowserTabVolumeScale(t2.id, 0.25)
 	t3 := first.openModeBrowserTab(modeTikTok, false)
 	first.setBrowserTabVolumeScale(t3.id, 1.0) // explicit 1.0 -> omitted
@@ -512,7 +511,7 @@ func TestBrowserTabsPersistVolumeScaleRoundTrip(t *testing.T) {
 	// Persist to disk and restore into a fresh app.
 	flushTestSettings(t, first)
 
-	second, _, _ := newTestBrowserApp()
+	second, _ := newTestBrowserApp()
 	second.loadSettings(file)
 	second.browserMaybeRestoreOnReady()
 	if len(second.browser.tabs) != 4 {

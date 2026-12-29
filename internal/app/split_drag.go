@@ -109,16 +109,11 @@ func (a *app) splitSwapIn(m appMode) {
 		a.split.on, a.split.zoomed = true, false
 		a.split.setSide(modeNone)
 	}
-	leftYT := false
 	if old := a.split.side; old != modeNone {
 		a.suspendMode(old)
-		leftYT = old == modeYouTube
 	}
 	a.moveMainToSide(m)
 	a.split.sideMuted, a.split.sideVolumeSet, a.split.picker.open = a.muted, false, false
-	if leftYT {
-		a.ytWeb.touch()
-	}
 	a.switchMode(m) // the old main is the side now
 	a.syncSplitWindowTitle()
 }

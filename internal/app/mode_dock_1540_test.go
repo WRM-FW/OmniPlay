@@ -30,7 +30,7 @@ func TestSidebarEntriesHideByMode1540(t *testing.T) {
 		at      string
 		another string // stays
 	}{
-		{modeYouTube, []string{"首页"}, []string{"home"}, "explore", "探索"},
+		{modeTikTok, []string{"For You"}, []string{"tt-feed"}, "tt-follow", "关注"},
 	} {
 		a.settingsOpen, a.sidebarModeSet = false, false
 		a.switchMode(tc.mode)
@@ -67,7 +67,7 @@ func TestSidebarEntriesHideByMode1540(t *testing.T) {
 	}
 	next, nt := allModesApp(t)
 	next.applySettings(s, false, "")
-	for m, want := range map[appMode]string{modeYouTube: "explore"} {
+	for m, want := range map[appMode]string{modeTikTok: "tt-follow"} {
 		next.switchMode(m)
 		nt.Frame()
 		if got := dockPageAt(t, next, m); got != want {
@@ -79,15 +79,15 @@ func TestSidebarEntriesHideByMode1540(t *testing.T) {
 // The last page stays, and is the one shown should a file hide them all.
 func TestSidebarKeepsAPage1540(t *testing.T) {
 	t.Parallel()
-	a := settingsApp(t, `{"hiddenDocks":{"youtube":["home","explore","subs","live","mine"],"gone-plugin":["home"]},"hiddenDock":["local-fav"]}`)
-	cat := a.modeDockCatalog(modeYouTube)
-	if l := a.modeDockLayout(modeYouTube, cat); l.isHidden("home", nil) || !l.isHidden("mine", nil) || !l.isHidden("live", nil) {
+	a := settingsApp(t, `{"hiddenDocks":{"tiktok":["tt-feed","tt-follow","tt-live"],"gone-plugin":["home"]},"hiddenDock":["local-fav"]}`)
+	cat := a.modeDockCatalog(modeTikTok)
+	if l := a.modeDockLayout(modeTikTok, cat); l.isHidden("tt-feed", nil) || !l.isHidden("tt-follow", nil) || !l.isHidden("tt-live", nil) {
 		t.Fatalf("hidden %v", l.hidden)
 	}
-	a.hideDockEntry(modeYouTube, cat, "subs", false)
-	a.hideDockEntry(modeYouTube, cat, "home", true)
-	a.hideDockEntry(modeYouTube, cat, "subs", true) // the last one: refused
-	if l := a.modeDockLayout(modeYouTube, cat); l.isHidden("subs", nil) || l.visiblePageCount(nil) != 1 {
+	a.hideDockEntry(modeTikTok, cat, "tt-live", false)
+	a.hideDockEntry(modeTikTok, cat, "tt-feed", true)
+	a.hideDockEntry(modeTikTok, cat, "tt-live", true) // the last one: refused
+	if l := a.modeDockLayout(modeTikTok, cat); l.isHidden("tt-live", nil) || l.visiblePageCount(nil) != 1 {
 		t.Fatalf("hidden %v", l.hidden)
 	}
 	if s := a.current(); !slices.Equal(s.HiddenDocks["gone-plugin"], []string{"home"}) || !slices.Equal(s.HiddenDock, []string{"local-fav"}) {
@@ -105,11 +105,10 @@ func TestSidebarTikTokPage1540(t *testing.T) {
 	if a.pages[0] != a.ttFollow {
 		t.Fatalf("at %q, want 关注", a.pages[0].title)
 	}
-	a.switchMode(modeYouTube)
+	a.switchMode(modeDouyin)
 	a.hideDockEntry(modeTikTok, cat, "tt-follow", true)
 	a.switchMode(modeTikTok)
 	if a.pages[0] != a.ttLive {
 		t.Fatalf("back at %q, want 直播", a.pages[0].title)
 	}
 }
-

@@ -1,9 +1,9 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"slices"
 	"testing"
-	"douyin/internal/dy"
 )
 
 // App 推荐 follows 推荐's rules: it leaves out ads and what the account was
@@ -52,7 +52,7 @@ func TestAccountChangeEmptiesAppFeed(t *testing.T) {
 // Each Douyin tab has its own App 推荐, kept as the tabs switch.
 func TestBrowserTabsKeepTheirOwnAppFeed(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.appFeed = stub("App 推荐", 3)
 	a.setBrowserMode(true)
 	first, own := a.browser.tabs[0], a.appFeed

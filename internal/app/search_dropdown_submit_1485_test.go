@@ -1,13 +1,13 @@
 package app
 
 import (
+	"douyin/internal/hub"
+	"github.com/egoist/mygo/ui"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/hub"
 )
 
 // Enter in a mode's search box closes the dropdown under it, which covered
@@ -20,7 +20,6 @@ func TestSearchEnterClosesDropdown1485(t *testing.T) {
 	}{
 		{"douyin", "搜索", modeDouyin},
 		{"bili", "搜索", modeBili},
-		{"youtube", "搜索 YouTube", modeYouTube},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newHubApp(t)
@@ -112,4 +111,3 @@ func TestLateSuggestionsLeaveDropdownClosed1485(t *testing.T) {
 		t.Fatalf("late suggestions for %q: %q", a.sugFor, tt.Texts())
 	}
 }
-

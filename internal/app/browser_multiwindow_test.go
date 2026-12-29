@@ -1,29 +1,29 @@
 package app
 
 import (
+	"douyin/internal/bili"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
 	"time"
-	"douyin/internal/yt"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 // newWindowsApp is a browser-mode app at 100,100 on the screen, 1200×800,
-// with a Douyin tab and a MyYouTube one that plays, which shows.
+// with a Douyin tab and a Bilibili one that plays, which shows.
 func newWindowsApp(t *testing.T) (*app, *browserTab, *fakeVideoPlayer) {
 	t.Helper()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.loadSettings(filepath.Join(t.TempDir(), "settings.json"))
 	a.mode = modeDouyin // loadSettings lands on the aggregate home; the first tab is Douyin's
 	t.Cleanup(a.settingsSave.cancel)
 	a.setBrowserMode(true)
 	a.windowBounds = &windowBounds{X: 100, Y: 100, Width: 1200, Height: 800}
-	tab := a.openModeBrowserTab(modeYouTube, false)
+	tab := a.openModeBrowserTab(modeBili, false)
 	vp := &fakeVideoPlayer{playing: true, pos: 15 * time.Second, dur: time.Minute}
-	v := yt.Video{ID: "dQw4w9WgXcQ", Title: "A Video"}
-	tab.yt.player = &ytPlayer{video: v, pl: players{vp: vp}}
-	tab.yt.stack = []*ytPage{{kind: ytPagePlayer, title: v.Title, video: v}}
+	v := bili.Video{BVID: "BV1dQw4w9WgX", Title: "A Video"}
+	tab.bili.player = &biliPlayer{video: v, pl: players{vp: vp}}
+	tab.bili.stack = []*biliPage{{kind: biliPagePlayer, title: v.Title, video: v}}
 	return a, tab, vp
 }
 
@@ -65,7 +65,7 @@ func TestWindowsDragTabOut(t *testing.T) {
 		t.Fatalf("windows=%d, tabs left=%v, mode=%v", len(a.windows), windowModes(a), a.mode)
 	}
 	w := a.windows[0]
-	if len(w.browser.tabs) != 1 || w.browserActiveTab() != tab || w.mode != modeYouTube || w.yt != tab.yt {
+	if len(w.browser.tabs) != 1 || w.browserActiveTab() != tab || w.mode != modeBili || w.bili != tab.bili {
 		t.Fatalf("the new window shows %v in %v", windowModes(w), w.mode)
 	}
 	if vp.closed || !w.browserTabPlaying(tab) {
@@ -107,10 +107,10 @@ func TestWindowsDragTabIntoAnother(t *testing.T) {
 		t.Fatal("the mark stays off the strip")
 	}
 	dragTab(w, tab.id, dx, dy, true)
-	if got := windowModes(a); len(got) != 3 || got[1] != modeYouTube || a.browserActiveTab() != tab || a.browser.dropMark != 0 {
+	if got := windowModes(a); len(got) != 3 || got[1] != modeBili || a.browserActiveTab() != tab || a.browser.dropMark != 0 {
 		t.Fatalf("merged into %v", got)
 	}
-	if vp.closed || a.yt != tab.yt {
+	if vp.closed || a.bili != tab.bili {
 		t.Fatal("the video stopped as its tab moved")
 	}
 	if len(a.windows) != 0 || !w.quitting {
@@ -128,7 +128,7 @@ func TestWindowsFirstWindowEmpties(t *testing.T) {
 	if !a.mergeTab(dy.id, a.windows[0], 1) {
 		t.Fatal("not merged")
 	}
-	if got := windowModes(a); len(got) != 2 || got[0] != modeYouTube || got[1] != modeDouyin || a.browserActiveTab() != dy {
+	if got := windowModes(a); len(got) != 2 || got[0] != modeBili || got[1] != modeDouyin || a.browserActiveTab() != dy {
 		t.Fatalf("tabs %v, showing %v", got, a.browserActiveTab().mode)
 	}
 	if len(a.windows) != 0 || a.frame() != (mygo.Rectangle{X: 2000, Y: 50, Width: 1100, Height: 700}) || vp.closed {
@@ -145,14 +145,14 @@ func TestWindowsCloseAndReopenTab(t *testing.T) {
 	}
 	back := a.reopenClosedBrowserTab()
 	drawWindow(t, a) // loads it
-	if back == nil || back.mode != modeYouTube || a.yt == nil || a.yt.top() == nil || a.yt.top().video.ID != "dQw4w9WgXcQ" {
+	if back == nil || back.mode != modeBili || a.bili == nil || a.bili.top() == nil || a.bili.top().video.BVID != "BV1dQw4w9WgX" {
 		t.Fatalf("reopened %+v", back)
 	}
 
 	// Closing the first window leaves the other's tabs.
 	a.tearOffTab(back.id, a.nextFrame())
 	a.closeFirstWindow(a.frontWindow())
-	if got := windowModes(a); len(a.windows) != 0 || len(got) != 1 || got[0] != modeYouTube {
+	if got := windowModes(a); len(a.windows) != 0 || len(got) != 1 || got[0] != modeBili {
 		t.Fatalf("windows=%d tabs=%v", len(a.windows), got)
 	}
 }
@@ -186,7 +186,7 @@ func TestWindowsRestoreAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	b, _, _ := newTestBrowserApp()
+	b, _ := newTestBrowserApp()
 	b.loadSettings(a.settingsFile)
 	t.Cleanup(b.settingsSave.cancel)
 	if got := b.current().BrowserSavedWindows; len(got) != 1 {
@@ -197,10 +197,10 @@ func TestWindowsRestoreAcrossRestart(t *testing.T) {
 		t.Fatalf("windows=%d, first's tabs=%v", len(b.windows), windowModes(b))
 	}
 	w := b.windows[0]
-	if got := windowModes(w); len(got) != 2 || got[0] != modeYouTube || got[1] != modeBili || w.frame() != at {
+	if got := windowModes(w); len(got) != 2 || got[0] != modeBili || got[1] != modeBili || w.frame() != at {
 		t.Fatalf("restored %v at %+v", got, w.frame())
 	}
-	if act := w.browserActiveTab(); act.mode != modeYouTube || !act.muted || w.yt.player == nil || w.yt.player.video.ID != "dQw4w9WgXcQ" {
+	if act := w.browserActiveTab(); act.mode != modeBili || !act.muted || w.bili.player == nil || w.bili.player.video.BVID != "BV1dQw4w9WgX" {
 		t.Fatalf("shows %+v", act)
 	}
 }
@@ -223,7 +223,7 @@ func TestWindowsShareSettings(t *testing.T) {
 	if !w.keepOverlay || !w.dockLabels {
 		t.Fatal("a setting changed in the first window did not reach the second")
 	}
-	if a.mode != modeDouyin || w.mode != modeYouTube || a.saved.Mode != "douyin" {
+	if a.mode != modeDouyin || w.mode != modeBili || a.saved.Mode != "douyin" {
 		t.Fatalf("modes %v and %v, saved %q", a.mode, w.mode, a.saved.Mode)
 	}
 
@@ -231,7 +231,7 @@ func TestWindowsShareSettings(t *testing.T) {
 	w.openSettings(settingsWatch)
 	tt.Frame()
 	first := drawWindow(t, a)
-	if !tt.HasText("沉浸播放") || first.HasText("沉浸播放") || a.settingsPage != settingsWatch || !tt.HasText("YouTube 设置") {
+	if !tt.HasText("沉浸播放") || first.HasText("沉浸播放") || a.settingsPage != settingsWatch || !tt.HasText("哔哩哔哩") {
 		t.Fatal("设置 shows in the wrong window")
 	}
 	w.settingsOpen = false

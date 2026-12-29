@@ -1,6 +1,9 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"douyin/internal/media"
+	"github.com/egoist/mygo/ui"
 	"math"
 	"path/filepath"
 	"runtime"
@@ -8,9 +11,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
-	"douyin/internal/media"
 )
 
 // The player's keys are Douyin's web player's: → or D tapped goes on 5 s;
@@ -378,12 +378,11 @@ func TestShortcutSeekStartPlayers(t *testing.T) {
 		return players{vp: video[mode]}
 	}
 	a := withRoots(&app{
-		pages:   []*page{stub("推荐", 1)},
-		bili:    &biliApp{player: &biliPlayer{pl: player(modeBili)}, stack: []*biliPage{{kind: biliPagePlayer}}},
-		yt:      &ytApp{player: &ytPlayer{pl: player(modeYouTube)}, stack: []*ytPage{{kind: ytPagePlayer}}},
+		pages: []*page{stub("推荐", 1)},
+		bili:  &biliApp{player: &biliPlayer{pl: player(modeBili)}, stack: []*biliPage{{kind: biliPagePlayer}}},
 	})
 	tt := ui.NewTester(func(c *ui.Context) { a.playerKeys(c, false, false) }, 800, 450)
-	for _, mode := range []appMode{modeBili, modeYouTube} {
+	for _, mode := range []appMode{modeBili} {
 		a.mode, a.indicator = mode, indicator{}
 		tt.Frame()
 		tt.Key(0, ui.Key0)
@@ -413,8 +412,7 @@ func TestShortcutSeekStartPlayers(t *testing.T) {
 
 	a.keys = defaultBindings
 	a.bili.top().kind = biliPageLive
-	a.yt.player.video.IsLive = true
-	for _, mode := range []appMode{modeBili, modeYouTube} {
+	for _, mode := range []appMode{modeBili} {
 		a.mode, a.indicator = mode, indicator{}
 		if video[mode] != nil {
 			video[mode].setPos(mid)
@@ -567,7 +565,7 @@ func TestForwardHoldTimerIndependentOfOSRepeat(t *testing.T) {
 	}
 }
 
-// #472: every long-video player stage shows the top-center 2x boost capsule
+// #472: the long-video player stage shows the top-center 2x boost capsule
 // while boosted and hides it when released.
 func TestBoostBadgeAcrossLongVideoStages(t *testing.T) {
 	t.Parallel()
@@ -582,14 +580,6 @@ func TestBoostBadgeAcrossLongVideoStages(t *testing.T) {
 				bp := &biliPlayer{pl: players{vp: vp}}
 				a.mode, a.bili = modeBili, &biliApp{player: bp}
 				return func(c *ui.Context) { a.biliStage(c, a.bili, bp, false) }
-			},
-		},
-		{
-			name: "YouTube",
-			stage: func(a *app, vp *fakeVideoPlayer) func(*ui.Context) {
-				yp := &ytPlayer{pl: players{vp: vp}}
-				a.mode, a.yt = modeYouTube, &ytApp{player: yp}
-				return func(c *ui.Context) { a.ytStage(c, a.yt, yp) }
 			},
 		},
 	}
@@ -856,4 +846,3 @@ func TestSpaceHoldRepeatDoesNotFalseDoubleTapLike(t *testing.T) {
 		t.Fatalf("real second tap after release failed: paused=%v liked=%v calls=%d heart=%+v", a.paused, s.v.Liked, likedCalls.Load(), a.likeHeart)
 	}
 }
-

@@ -264,7 +264,7 @@ func (a *app) videoSession() (mediaSession, bool) {
 	if a.isShortVideo() {
 		return a.shortVideoSession()
 	}
-	shows := a.biliPlaying() || a.biliLivePlaying() || a.ytPlaying()
+	shows := a.biliPlaying() || a.biliLivePlaying()
 	if !shows {
 		return mediaSession{}, false
 	}

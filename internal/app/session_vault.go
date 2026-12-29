@@ -17,7 +17,6 @@ import (
 	"douyin/internal/dy"
 	"douyin/internal/securestore"
 	"douyin/internal/tiktok"
-	"douyin/internal/yt"
 )
 
 const (
@@ -70,7 +69,6 @@ func isSessionVaultAllowedPath(rel string) bool {
 	switch rel {
 	case "Douyin/cookies.json", "Douyin/" + dy.LoginsFile,
 		"Douyin/bilibili-session.json", "Douyin/bilibili-device.json", "Douyin/" + bili.AccountsFile,
-		"Douyin/youtube-session.json", "Douyin/" + yt.AccountsFile,
 		"TikTok/cookies.json":
 		return true
 	}
@@ -140,9 +138,6 @@ func (a *app) collectSessionVaultPlatforms() []sessionVaultPlatform {
 	if files := collectLocal("bilibili-session.json"); len(files) > 0 {
 		push("bilibili", "哔哩哔哩", append(files, collectLocal("bilibili-device.json", bili.AccountsFile)...))
 	}
-	if files := collectLocal("youtube-session.json"); len(files) > 0 {
-		push("youtube", "YouTube", append(files, collectLocal(yt.AccountsFile)...))
-	}
 	if b := readNonEmpty(filepath.Join(configRoot, "TikTok", "cookies.json")); len(b) > 0 {
 		push("tiktok", "TikTok", []davsync.File{{Path: "TikTok/cookies.json", Data: b}})
 	} else if sysRoot, err := appUserConfigDir(); err == nil && filepath.Clean(sysRoot) == filepath.Clean(configRoot) {
@@ -205,9 +200,6 @@ func (a *app) importSessionFiles(files []davsync.File) error {
 	}
 	if (touched["Douyin/bilibili-session.json"] || touched["Douyin/"+bili.AccountsFile]) && a.bili != nil {
 		a.biliClose()
-	}
-	if (touched["Douyin/youtube-session.json"] || touched["Douyin/"+yt.AccountsFile]) && a.yt != nil {
-		a.ytClose()
 	}
 	return nil
 }

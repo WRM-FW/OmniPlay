@@ -192,9 +192,6 @@ func SupportsAV1Hardware() bool {
 	return hwCodecs.av1
 }
 
-// SABRSupportsAV1 reports whether a YouTube SABR stream in AV1 plays with
-// hardware decoding on Linux.
-func SABRSupportsAV1() bool { return SupportsAV1Hardware() }
 
 const (
 	fragStartBack = 3000 // ms
@@ -395,7 +392,7 @@ func OpenNativeWithOptions(ctx context.Context, source string, opts StreamOption
 }
 
 func openStreamOptions(ctx context.Context, source string, opts StreamOptions, vod bool) (*Live, error) {
-	if source == "" && opts.DASH == nil && opts.SABR == nil {
+	if source == "" && opts.DASH == nil {
 		return nil, errors.New("media: empty stream address")
 	}
 	if len(opts.DecryptKey) != 0 && len(opts.DecryptKey) != 16 {
@@ -406,7 +403,7 @@ func openStreamOptions(ctx context.Context, source string, opts StreamOptions, v
 		isLocal bool
 		err     error
 	)
-	if opts.DASH == nil && opts.SABR == nil {
+	if opts.DASH == nil {
 		norm, isLocal, err = normalizeLocalSource(source)
 		if err != nil {
 			return nil, err

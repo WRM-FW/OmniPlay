@@ -648,31 +648,6 @@ func (a *app) biliLiveHandoff() {
 
 // ytHandoff hands the YouTube video over as the built-in player streams it:
 // the SABR stream, signed and with its PO token, or a live stream's HLS.
-func (a *app) ytHandoff() {
-	y := a.yt
-	if y == nil || y.player == nil {
-		return
-	}
-	yp := y.player
-	if yp.pl.vp == nil || (yp.stream.url == "" && yp.stream.opts.SABR == nil) {
-		a.toast = "视频还没开始播放，等它开始播放后再试"
-		return
-	}
-	s := yp.stream
-	if s.opts.SABR != nil {
-		sabr := *s.opts.SABR
-		sabr.OnBackoff = nil // the built-in player's countdown, not this one's
-		s.opts.SABR = &sabr
-	}
-	s.title, s.at = ytFirstNonEmpty(yp.video.Title, yp.video.ID), yp.at()
-	a.extHandoff(s, func() {
-		if !yp.paused {
-			a.ytTogglePlay()
-		}
-	})
-}
-
-
 // extPlayerButton is a player bar's 外部播放, which handoff carries out.
 func (a *app) extPlayerButton(c *ui.Context, key string, handoff func()) {
 	label := "外部播放"
@@ -689,7 +664,7 @@ func (a *app) extPlayerButton(c *ui.Context, key string, handoff func()) {
 // back to the first player found.
 func (a *app) extPlayerRow(c *ui.Context, row func(string, string, func())) {
 	ps := a.extPlayers()
-	note := "抖音、TikTok、B 站与 YouTube 的「外部播放」共用"
+	note := "抖音、TikTok 与 B 站的「外部播放」共用"
 	if len(ps) == 0 {
 		note = "没找到 mpv、PotPlayer 或 VLC，点「选择程序」手动指定"
 	}

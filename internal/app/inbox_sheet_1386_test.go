@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // commentsUnderInbox is a video with its comments open: scrolled, a thread
@@ -120,7 +120,7 @@ func TestInboxGivesBackOnlyItsVideosPanel(t *testing.T) {
 // again; the tab gone to gets none of them.
 func TestInboxGivesCommentsBackToItsTab(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	s := stub("", 1).list[0]
 	s.v.ID, s.comments = "v", &sheet{done: true}
 	ready(t, s)

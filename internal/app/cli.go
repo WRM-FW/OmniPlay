@@ -105,10 +105,9 @@ func CLIUsage() string {
 模式与搜索（冷启动或唤起运行中的实例）:
   omniplay home [关键词...]          切到聚合主页；带关键词时打开跨平台聚合搜索（别名 aggregate、/home）
   omniplay bili [关键词|BV号|链接]    切到哔哩哔哩搜索或直开视频/链接（别名 bilibili、/bili）
-  omniplay yt [关键词|链接|视频ID]    切到 YouTube 搜索或直开视频（别名 youtube、/yt）
   omniplay dy [关键词...]            切到抖音并搜索（别名 douyin、/dy）
   omniplay tt [关键词...]            切到 TikTok 并搜索（别名 tiktok、/tt）
-  omniplay --mode <模式> [词]        按模式名打开并搜索（home、bilibili、youtube、douyin、tiktok）
+  omniplay --mode <模式> [词]        按模式名打开并搜索（home、bilibili、douyin、tiktok）
   omniplay --new-window [模式] [词]  在独立副屏窗口打开指定模式（别名 --secondary，支持双屏同看）
   omniplay search <关键词...>        打开跨平台聚合搜索（别名 hub）
 
@@ -125,7 +124,6 @@ func CLIUsage() string {
 
 常用示例:
   omniplay bili BV1xx411c7mD
-  omniplay yt lofi
   omniplay --new-window bili
   omniplay search 凡人修仙传
   omniplay pause`) + "\n"
@@ -228,7 +226,7 @@ func ParseCLI(args []string) (CLICommand, error) {
 }
 
 func unknownCLIModeError(raw string) error {
-	return fmt.Errorf("未知模式: %s（支持 home、bilibili、youtube、douyin、tiktok）", raw)
+	return fmt.Errorf("未知模式: %s（支持 home、bilibili、douyin、tiktok）", raw)
 }
 
 func filterSystemArgs(args []string) []string {
@@ -251,8 +249,6 @@ func parseCLIMode(token string) (appMode, bool) {
 		return modeHome, true
 	case "bili", "bilibili", "b站":
 		return modeBili, true
-	case "yt", "youtube":
-		return modeYouTube, true
 	case "dy", "douyin", "mydouyin", "抖音":
 		return modeDouyin, true
 	case "tt", "tiktok":
@@ -521,8 +517,6 @@ func (a *app) cliRunMode(cmd CLICommand) {
 		}
 	case modeBili:
 		a.biliSearch(cmd.Query)
-	case modeYouTube:
-		a.ytSearch(cmd.Query)
 	}
 }
 

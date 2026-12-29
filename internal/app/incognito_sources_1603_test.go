@@ -1,9 +1,9 @@
 package app
 
 import (
+	"douyin/internal/hub"
 	"slices"
 	"testing"
-	"douyin/internal/hub"
 )
 
 func timelineIDs(a *app) []string {
@@ -22,7 +22,7 @@ func TestIncognitoPerPlatform(t *testing.T) {
 	a.openHubLog()
 	watch := func(id string) {
 		a.recordItem(hub.Item{Source: hub.Bili, ID: "bili-" + id})
-		a.recordItem(hub.Item{Source: hub.YouTube, ID: "yt-" + id})
+		a.recordItem(hub.Item{Source: hub.TikTok, ID: "tt-" + id})
 	}
 	want := func(when string, ids ...string) {
 		t.Helper()
@@ -47,7 +47,7 @@ func TestIncognitoPerPlatform(t *testing.T) {
 		tt.Frame()
 	}
 	watch("1")
-	want("both recorded", "bili-1", "yt-1")
+	want("both recorded", "bili-1", "tt-1")
 
 	tt.Frame()
 	click("设置")
@@ -58,13 +58,13 @@ func TestIncognitoPerPlatform(t *testing.T) {
 		t.Fatalf("the platform set apart does not show: %q", tt.Texts())
 	}
 	watch("2")
-	want("B站 alone private", "yt-1", "yt-2")
+	want("B站 alone private", "tt-1", "tt-2")
 
 	if err := a.flushSettings(); err != nil {
 		t.Fatal(err)
 	}
 	a.loadSettings(a.settingsFile)
-	want("after a restart", "yt-1", "yt-2")
+	want("after a restart", "tt-1", "tt-2")
 
 	// The main switch on, B站 can be the one that still records.
 	a.incognito = true
@@ -76,9 +76,8 @@ func TestIncognitoPerPlatform(t *testing.T) {
 
 	a.incognito = false
 	a.applyIncognito()
-	want("off again", "bili-1", "bili-3", "yt-1", "yt-2")
+	want("off again", "bili-1", "bili-3", "tt-1", "tt-2")
 	if len(a.incognitoSources) == 0 {
 		t.Fatal("B站's own setting went with the main switch")
 	}
 }
-

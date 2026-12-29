@@ -1,22 +1,22 @@
 package app
 
 import (
+	"douyin/internal/bili"
+	"github.com/egoist/mygo/ui"
 	"math"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
-	"douyin/internal/yt"
-	"github.com/egoist/mygo/ui"
 )
 
-// addPlayingTab opens a MyYouTube tab whose video plays, and shows it.
+// addPlayingTab opens a Bilibili tab whose video plays, and shows it.
 func addPlayingTab(a *app, id string) (*browserTab, *fakeVideoPlayer) {
-	tab := a.openModeBrowserTab(modeYouTube, false)
+	tab := a.openModeBrowserTab(modeBili, false)
 	vp := &fakeVideoPlayer{playing: true, pos: 15 * time.Second, dur: time.Hour}
-	v := yt.Video{ID: id, Title: id}
-	tab.yt.player = &ytPlayer{video: v, pl: players{vp: vp}}
-	tab.yt.stack = []*ytPage{{kind: ytPagePlayer, title: v.Title, video: v}}
+	v := bili.Video{BVID: id, Title: id}
+	tab.bili.player = &biliPlayer{video: v, pl: players{vp: vp}}
+	tab.bili.stack = []*biliPage{{kind: biliPagePlayer, title: v.Title, video: v}}
 	return tab, vp
 }
 
@@ -51,13 +51,27 @@ func TestTabVolumePlayerControls1574(t *testing.T) {
 			tt.Frame()
 			both("after the volume key", 0.65)
 
-			speaker, ok := tt.Find("音量")
-			if !ok {
+			// The player's speaker is the round 33px button; another
+			// 音量 label sits in the drawer.
+			var speaker ui.Rect
+			for _, it := range tt.AccessAll() {
+				if it.Name == "音量" && it.Bounds.W >= 30 {
+					speaker = it.Bounds
+				}
+			}
+			if speaker.W == 0 {
 				t.Fatal("no volume button")
 			}
 			x, y := speaker.X+speaker.W/2, speaker.Y+speaker.H/2
 			tt.Move(x, y)
-			tt.Scroll(x, y, 0, 120)
+			tt.Frame()
+			tt.Advance(300 * time.Millisecond)
+			tt.Frame()
+			if panel, ok := tt.Find("音量大小"); ok {
+				tt.Scroll(panel.X+panel.W/2, panel.Y+panel.H/2, 0, 120)
+			} else {
+				tt.Scroll(x, y, 0, 120)
+			}
 			tt.Frame()
 			both("after the wheel", 0.6)
 
@@ -199,7 +213,7 @@ func TestTabVolumeMenu1574(t *testing.T) {
 
 func TestTabVolumeRestored1574(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "settings.json")
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.loadSettings(file)
 	a.setBrowserMode(true)
 	a.setVolume(0.6, false)
@@ -211,13 +225,13 @@ func TestTabVolumeRestored1574(t *testing.T) {
 	tt.Frame()
 	a.settingsOpen = false
 	for _, v := range []float64{0.25, 0, 0.9} {
-		a.openModeBrowserTab(modeYouTube, false)
+		a.openModeBrowserTab(modeTikTok, false)
 		a.setVolume(v, false)
 	}
 	a.setVolume(0.9, true)
 	flushTestSettings(t, a)
 
-	b, _, _ := newTestBrowserApp()
+	b, _ := newTestBrowserApp()
 	b.loadSettings(file)
 	b.browserMaybeRestoreOnReady()
 	if !b.browser.ownVolume || len(b.browser.tabs) != 4 {
@@ -296,7 +310,7 @@ func TestTabVolumeBackgroundPlayer1574(t *testing.T) {
 	for len(a.posted) > 0 {
 		<-a.posted
 	}
-	a.postTab(back.yt, func() { a.ytApplyVolume(a.sound(modeYouTube)) })
+	a.postTab(back.bili, func() { a.biliApplyVolume(a.sound(modeBili)) })
 	(<-a.posted)()
 	wantVolume(t, "the tab behind", vp1, 0.6)
 	wantVolume(t, "the tab shown", vp2, 0)

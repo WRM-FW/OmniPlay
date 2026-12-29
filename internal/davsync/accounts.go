@@ -17,7 +17,6 @@ import (
 
 	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/yt"
 )
 
 // AccountsName is the sealed accounts file, beside the settings backup.
@@ -77,12 +76,11 @@ func (s sealed) header() []byte {
 
 // accountLists are the files that keep every account of a platform, beside
 // the session file of the one in use. merge joins one device's pair to
-// another's (yt.MergeAccounts).
+// another's.
 var accountLists = []struct {
 	list, session string
 	merge         func(kept, keptSession, in, inSession []byte) []byte
 }{
-	{"Douyin/" + yt.AccountsFile, "Douyin/youtube-session.json", yt.MergeAccounts},
 	{"Douyin/" + bili.AccountsFile, "Douyin/bilibili-session.json", bili.MergeAccounts},
 	{"Douyin/" + dy.LoginsFile, "Douyin/cookies.json", mergeDouyinLogins},
 }
@@ -143,6 +141,12 @@ func MergeAccountLists(files []File, kept func(rel string) []byte) []File {
 // one keeps these only, so it never brings settings or anything else in.
 func IsAccountPath(rel string) bool {
 	if path.Clean(rel) != rel {
+		return false
+	}
+	// Login files of the removed YouTube mode (youtube-session.json,
+	// youtube-accounts.json) are ignored wherever they turn up: never
+	// sealed, opened, merged or synced back in.
+	if strings.HasPrefix(rel, "Douyin/youtube-") {
 		return false
 	}
 	switch rel {

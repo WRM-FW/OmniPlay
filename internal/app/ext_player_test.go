@@ -18,10 +18,7 @@ import (
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 	"douyin/internal/media"
-	"douyin/internal/yt"
 )
-
-
 
 func TestSplitArgsKeepsQuotes(t *testing.T) {
 	t.Parallel()
@@ -298,82 +295,6 @@ func TestBiliLiveHandoffJoinsAtTheHead(t *testing.T) {
 	}
 }
 
-// #201: YouTube's 外部播放 hands over the SABR stream the built-in player
-// plays, signed and with its PO token, from where it got to; a live
-// stream's HLS goes over with no start.
-func TestYTHandoffHandsTheStreamItPlays(t *testing.T) {
-	t.Parallel()
-	for _, live := range []bool{false, true} {
-		t.Run(map[bool]string{false: "sabr", true: "live"}[live], func(t *testing.T) {
-			t.Parallel()
-			opened := &biliOpenedPlayers{}
-			svc := &stubYTService{
-				watchFn: func(_ context.Context, id string) (*yt.WatchSession, error) {
-					ws := &yt.WatchSession{
-						VideoID: id, ServerABRURL: "https://rr1.googlevideo.com/videoplayback?n=rawN", UstreamerConfig: []byte("cfg"),
-						Formats: []yt.Format{
-							{Itag: 137, IsVideo: true, MimeType: "video/mp4", Codecs: "avc1.640028", Height: 1080, Width: 1920},
-							{Itag: 140, IsAudio: true, MimeType: "audio/mp4", Codecs: "mp4a.40.2"},
-						},
-						Detail: yt.VideoDetail{Video: yt.Video{ID: id, Title: "Go 1.27 talk", DurationSec: 600}},
-					}
-					if live {
-						ws.IsLive, ws.HLSManifestURL = true, "https://manifest.googlevideo.com/live.m3u8"
-					}
-					return ws, nil
-				},
-			}
-			a := withRoots(&app{
-				pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 128),
-				settingsFile: filepath.Join(t.TempDir(), "settings.json"), volume: 1,
-				newYTService: func(yt.Config) yt.Service { return svc },
-				prepareYTSABR: func(_ context.Context, _ yt.Service, ws *yt.WatchSession) (string, []byte, error) {
-					return strings.Replace(ws.ServerABRURL, "rawN", "solvedN", 1), []byte("po-token"), nil
-				},
-				openYTStream: func(_ context.Context, rawURL string, opts media.StreamOptions, _ bool) (players, error) {
-					fp := &fakeHGVideoPlayer{url: rawURL, opts: opts, dur: 10 * time.Minute, volume: 1, speed: 1}
-					opened.add(fp)
-					return players{vp: fp}, nil
-				},
-			})
-			t.Cleanup(a.ytClose)
-			tt := newTester(a)
-			h := recordHandoffs(a)
-			a.switchMode(modeYouTube)
-			a.ytOpenVideo(yt.Video{ID: "M7lc1UVf-VE", Title: "Go 1.27 talk"})
-			waitUntil(t, a, tt, "video playing", func() bool { return a.yt.player.pl.vp != nil && !a.yt.player.loading })
-			opened.at(0).setPos(40 * time.Second)
-			extFits(t, tt, true)
-
-			got := h.click(t, a, tt, 1)
-			if live {
-				// A broadcast goes over SABR too: its web HLS manifest's segments answer 403.
-				wantMpv(t, got.args, "", "Go 1.27 talk", "http://127.0.0.1:5000/s/tok0/stream.m3u8")
-				s := got.opts.SABR
-				if got.src != "" || got.vod || s == nil || !s.Live || !strings.Contains(s.StreamingURL, "n=solvedN") || string(s.PoToken) != "po-token" {
-					t.Fatalf("handed over %q vod=%v SABR %+v", got.src, got.vod, s)
-				}
-			} else {
-				wantMpv(t, got.args, "40", "Go 1.27 talk", "http://127.0.0.1:5000/s/tok0/stream.m3u8")
-				s := got.opts.SABR
-				if !got.vod || s == nil || !strings.Contains(s.StreamingURL, "n=solvedN") || string(s.PoToken) != "po-token" ||
-					s.Video.Itag != 137 || s.Audio == nil || s.Audio.Itag != 140 || s.OnReload == nil || s.OnBackoff != nil {
-					t.Fatalf("handed over SABR %+v vod=%v", s, got.vod)
-				}
-				if opened.at(0).opts.SABR.OnBackoff == nil {
-					t.Fatal("the handoff took the built-in player's ad countdown away")
-				}
-			}
-			if got.opts.Headers["Origin"] != "https://www.youtube.com" || !a.yt.player.paused {
-				t.Fatalf("headers %v, built-in paused=%v", got.opts.Headers, a.yt.player.paused)
-			}
-		})
-	}
-}
-
-
-// #332: a program picked with 选择程序, the only one in the list, goes with
-// 设置 → 通用's 清空, and the settings forget it.
 func TestExtPlayerClearDropsTheProgramPickedByHand(t *testing.T) {
 	t.Parallel()
 	bin := filepath.Join(t.TempDir(), "mpvnet.exe")

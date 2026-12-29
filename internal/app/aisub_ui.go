@@ -314,7 +314,7 @@ func (a *app) aiSubRows(c *ui.Context, row func(string, string, func())) {
 	})
 	trNote := "内置免费翻译会联网发送字幕文本。离线可选本地模型翻译或仅转写"
 	if m := a.aiSub.cfg.TranslateMode; m == aisub.TranslateLLM || m == aisub.TranslateLocal {
-		trNote = "同时用于 YouTube、TikTok 的外语字幕、简介和评论翻译，无需配置语音识别即可单独使用"
+		trNote = "同时用于 TikTok 的外语字幕、简介和评论翻译，无需配置语音识别即可单独使用"
 	}
 	row("翻译方式", trNote, func() {
 		labels := make([]string, len(aiSubTranslateChoices))

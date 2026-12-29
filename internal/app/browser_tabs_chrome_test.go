@@ -101,12 +101,12 @@ func TestBrowserTabsChromeTopBarToggleAndNewTabLaunch(t *testing.T) {
 	}
 
 	// 4. Middle-click a platform card to open it in a background tab.
-	ytRect, ok := tt.Find("MyYouTube")
+	ttRect, ok := tt.Find("TikTok")
 	if !ok {
-		t.Fatal("expected MyYouTube quick-launch card on New Tab Page")
+		t.Fatal("expected TikTok quick-launch card on New Tab Page")
 	}
-	tt.PressButton(2, ytRect.X+ytRect.W/2, ytRect.Y+ytRect.H/2)
-	tt.ReleaseButton(2, ytRect.X+ytRect.W/2, ytRect.Y+ytRect.H/2)
+	tt.PressButton(2, ttRect.X+ttRect.W/2, ttRect.Y+ttRect.H/2)
+	tt.ReleaseButton(2, ttRect.X+ttRect.W/2, ttRect.Y+ttRect.H/2)
 	tt.Frame()
 
 	if len(a.browser.tabs) != 3 {
@@ -116,9 +116,9 @@ func TestBrowserTabsChromeTopBarToggleAndNewTabLaunch(t *testing.T) {
 		t.Fatal("middle-clicking platform card should keep New Tab active")
 	}
 
-	// 5. Left-click MyBili quick-launch card to launch it in current tab.
-	if err := tt.Click("MyBili"); err != nil {
-		t.Fatalf("click MyBili card: %v", err)
+	// 5. Left-click the Bilibili quick-launch card to launch it in current tab.
+	if err := tt.Click("哔哩哔哩"); err != nil {
+		t.Fatalf("click Bilibili card: %v", err)
 	}
 	tt.Frame()
 
@@ -269,7 +269,7 @@ func TestBrowserTabsChromeShortcutsContextMenuAndMiddleClickClose(t *testing.T) 
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
 	t2 := a.openModeBrowserTab(modeBili, true)
-	t3 := a.openModeBrowserTab(modeYouTube, true)
+	t3 := a.openModeBrowserTab(modeTikTok, true)
 
 	tt := newTester(a)
 	tt.Frame()
@@ -390,19 +390,19 @@ func TestBrowserTabsChromeSettingsPanelControls(t *testing.T) {
 func TestBrowserTabsSwitchFromNonShortToDouyinAndCloseNonLastTab(t *testing.T) {
 	t.Parallel()
 	a := newBrowserChromeTestApp()
-	// Start on a non-short-video mode (matches user starting in YouTube/Bili).
-	a.mode = modeYouTube
-	a.ensureYT()
+	// Start on a non-short-video mode (the user starting in Bilibili).
+	a.mode = modeBili
+	a.ensureBili()
 	a.setBrowserMode(true)
-	tYT := a.browser.tabs[0]
+	tFirst := a.browser.tabs[0]
 	tDY := a.openModeBrowserTab(modeDouyin, true)
-	tBili := a.openModeBrowserTab(modeBili, true)
-	// Order is [tYT (active), tBili, tDY].
+	tHome := a.openModeBrowserTab(modeHome, true)
+	// Order is [tFirst (active), tHome, tDY].
 
 	tt := newTester(a)
 	tt.Frame()
 
-	// Clicking the Douyin tab in the top bar switches from modeYouTube (p == nil)
+	// Clicking the Douyin tab in the top bar switches from modeBili (p == nil)
 	// to modeDouyin before content() runs in the same frame; must not nil-panic.
 	dyTitle := a.browserTabTitle(tDY)
 	if err := tt.Click(dyTitle); err != nil {
@@ -413,23 +413,23 @@ func TestBrowserTabsSwitchFromNonShortToDouyinAndCloseNonLastTab(t *testing.T) {
 		t.Fatalf("after clicking Douyin tab: active=%d mode=%v, want %d/%v", a.browser.activeID, a.mode, tDY.id, modeDouyin)
 	}
 
-	// Switch back to YouTube, then middle-click the FIRST tab (tYT) while 3 tabs
+	// Switch back to Bilibili, then middle-click the FIRST tab (tFirst) while 3 tabs
 	// exist: mutating a.browser.tabs mid-loop must not panic with index out of range.
-	ytTitle := a.browserTabTitle(tYT)
-	if err := tt.Click(ytTitle); err != nil {
-		t.Fatalf("click YouTube tab (%q): %v", ytTitle, err)
+	firstTitle := a.browserTabTitle(tFirst)
+	if err := tt.Click(firstTitle); err != nil {
+		t.Fatalf("click Bilibili tab (%q): %v", firstTitle, err)
 	}
 	tt.Frame()
-	if a.browser.activeID != tYT.id || a.mode != modeYouTube {
-		t.Fatalf("after clicking YouTube tab: active=%d mode=%v", a.browser.activeID, a.mode)
+	if a.browser.activeID != tFirst.id || a.mode != modeBili {
+		t.Fatalf("after clicking Bilibili tab: active=%d mode=%v", a.browser.activeID, a.mode)
 	}
 
-	// Closing the middle tab (tBili) via close button while another tab follows it
+	// Closing the middle tab (tHome) via close button while another tab follows it
 	// also shrinks a.browser.tabs mid-loop; must not panic in either layout.
-	biliTitle := a.browserTabTitle(tBili)
-	biliRect, ok := tt.Find(biliTitle)
+	homeTitle := a.browserTabTitle(tHome)
+	biliRect, ok := tt.Find(homeTitle)
 	if !ok {
-		t.Fatalf("expected Bili tab (%q) in top bar", biliTitle)
+		t.Fatalf("expected Home tab (%q) in top bar", homeTitle)
 	}
 	tt.PressButton(2, biliRect.X+biliRect.W/2, biliRect.Y+biliRect.H/2)
 	tt.ReleaseButton(2, biliRect.X+biliRect.W/2, biliRect.Y+biliRect.H/2)
@@ -438,23 +438,23 @@ func TestBrowserTabsSwitchFromNonShortToDouyinAndCloseNonLastTab(t *testing.T) {
 		t.Fatalf("after middle-closing middle tab: len=%d, want 2", len(a.browser.tabs))
 	}
 
-	// Now close active tYT (index 0) while tDY (index 1) is next: activates Douyin
-	// from modeYouTube in the same frame AND shrinks tabs mid-loop.
-	ytRect, ok := tt.Find(ytTitle)
+	// Now close active tFirst (index 0) while tDY (index 1) is next: activates Douyin
+	// from modeBili in the same frame AND shrinks tabs mid-loop.
+	firstRect, ok := tt.Find(firstTitle)
 	if !ok {
-		t.Fatalf("expected YouTube tab (%q) in top bar", ytTitle)
+		t.Fatalf("expected Bilibili tab (%q) in top bar", firstTitle)
 	}
-	tt.PressButton(2, ytRect.X+ytRect.W/2, ytRect.Y+ytRect.H/2)
-	tt.ReleaseButton(2, ytRect.X+ytRect.W/2, ytRect.Y+ytRect.H/2)
+	tt.PressButton(2, firstRect.X+firstRect.W/2, firstRect.Y+firstRect.H/2)
+	tt.ReleaseButton(2, firstRect.X+firstRect.W/2, firstRect.Y+firstRect.H/2)
 	tt.Frame()
 	if a.browser.activeID != tDY.id || a.mode != modeDouyin {
-		t.Fatalf("after closing YouTube tab: active=%d mode=%v, want %d/%v", a.browser.activeID, a.mode, tDY.id, modeDouyin)
+		t.Fatalf("after closing Bilibili tab: active=%d mode=%v, want %d/%v", a.browser.activeID, a.mode, tDY.id, modeDouyin)
 	}
 
 	// Repeat close-non-last-tab and non-short -> Douyin switch in vertical sidebar.
 	a.setBrowserTabLayout(browserTabsSide)
-	tHome := a.openModeBrowserTab(modeHome, false)
-	_ = a.openModeBrowserTab(modeYouTube, true)
+	tHome = a.openModeBrowserTab(modeHome, false)
+	_ = a.openModeBrowserTab(modeBili, true)
 	tt.Frame()
 	if err := tt.Click(a.browserTabTitle(tDY)); err != nil {
 		t.Fatalf("sidebar click Douyin tab: %v", err)
@@ -476,18 +476,18 @@ func TestBrowserTabsSwitchFromNonShortToDouyinAndCloseNonLastTab(t *testing.T) {
 	}
 }
 
-func TestBrowserTabsYouTubePlusNewTabLaunchDouyinAndCloseFirstViaButton(t *testing.T) {
+func TestBrowserTabsBiliPlusNewTabLaunchDouyinAndCloseFirstViaButton(t *testing.T) {
 	t.Parallel()
 	a := newBrowserChromeTestApp()
-	a.mode = modeYouTube
-	a.ensureYT()
+	a.mode = modeBili
+	a.ensureBili()
 	a.setBrowserMode(true)
-	tYT := a.browser.tabs[0]
+	tFirst := a.browser.tabs[0]
 
 	tt := newTester(a)
 	tt.Frame()
 
-	// Click '+' to add a new tab while on YouTube.
+	// Click '+' to add a new tab while on Bilibili.
 	if err := tt.Click("新建标签页"); err != nil {
 		t.Fatalf("click + new tab: %v", err)
 	}
@@ -506,9 +506,9 @@ func TestBrowserTabsYouTubePlusNewTabLaunchDouyinAndCloseFirstViaButton(t *testi
 		t.Fatalf("after clicking 抖音 card: tab=%+v mode=%v", tDY, a.mode)
 	}
 
-	// Switch back to YouTube tab, then click '+' again, then switch directly to Douyin tab.
-	if err := tt.Click(a.browserTabTitle(tYT)); err != nil {
-		t.Fatalf("click YouTube tab: %v", err)
+	// Switch back to the Bilibili tab, then click '+' again, then switch directly to Douyin tab.
+	if err := tt.Click(a.browserTabTitle(tFirst)); err != nil {
+		t.Fatalf("click Bilibili tab: %v", err)
 	}
 	tt.Frame()
 	if err := tt.Click("新建标签页"); err != nil {
@@ -788,7 +788,7 @@ func TestBrowserTabsCtrlTabFallbackAndPanelTabPriority(t *testing.T) {
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
 	t2 := a.openModeBrowserTab(modeBili, true)
-	t3 := a.openModeBrowserTab(modeYouTube, true)
+	t3 := a.openModeBrowserTab(modeTikTok, true)
 	// Order is [t1, t3, t2].
 
 	panelOpen := false

@@ -2,11 +2,11 @@ package app
 
 import (
 	"bytes"
+	"github.com/egoist/mygo"
 	"log"
 	"os"
 	"path/filepath"
 	"testing"
-	"github.com/egoist/mygo"
 )
 
 func TestShutdownBeforeDestroy(t *testing.T) {
@@ -53,7 +53,7 @@ func TestShutdownBeforeDestroy(t *testing.T) {
 			if _, err := os.Stat(a.settingsFile); err != nil {
 				t.Errorf("settings not saved before teardown: %v", err)
 			}
-			if !a.web.closed || !a.ttWeb.closed || !a.ytWeb.closed || !a.guestSigner.closed {
+			if !a.web.closed || !a.ttWeb.closed || !a.guestSigner.closed {
 				t.Error("a web view can still open during shutdown")
 			}
 			a.beforeQuit(&mygo.QuitEvent{})

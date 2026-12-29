@@ -509,8 +509,6 @@ func (a *app) view(c *ui.Context) {
 	switch a.mode {
 	case modeBili:
 		a.mainVideo.off = !(a.biliPlaying() || a.biliLivePlaying()) || a.settingsOpen || a.upd.dialogOpen || a.biliModalOpen() || a.picViewer.open
-	case modeYouTube:
-		a.mainVideo.off = !a.ytPlaying() || a.settingsOpen || a.upd.dialogOpen || a.ytModalOpen() || a.picViewer.open
 	case modeHome:
 		a.mainVideo.off = true
 	default: // 抖音 / TikTok short video
@@ -549,14 +547,13 @@ func (a *app) view(c *ui.Context) {
 	biliPlayerInputFocused := a.mode == modeBili && a.bili != nil &&
 		((a.bili.player != nil && (c.Focused(a.bili.player.dmInputBox) || c.Focused(a.bili.player.cmInputBox))) ||
 			(a.bili.live != nil && c.Focused(a.bili.live.chatBox)))
-	ytSearchFocused := a.mode == modeYouTube && a.yt != nil && c.Focused(a.yt.searchBox)
 	collectFolderInput := a.collectFolders != nil && a.collectFolders.open && a.collectFolders.newOpen
-	modalOpen := a.quitConfirmOpen || a.settingsOpen || a.upd.dialogOpen || a.loginOpen || a.webview2ModalOpen() || a.group.open || a.cmShare != nil && a.isShortVideo() || a.relations.open || a.picViewer.open || a.dyPreview.open || giftOpen || a.biliModalOpen() || a.ytModalOpen() || a.hubUI.open || a.bookmarkPick.open || a.dl.open || a.lv.modalOpen() && a.isShortVideo() || a.browser.switcherOpen || a.browser.quick.open
+	modalOpen := a.quitConfirmOpen || a.settingsOpen || a.upd.dialogOpen || a.loginOpen || a.webview2ModalOpen() || a.group.open || a.cmShare != nil && a.isShortVideo() || a.relations.open || a.picViewer.open || a.dyPreview.open || giftOpen || a.biliModalOpen() || a.hubUI.open || a.bookmarkPick.open || a.dl.open || a.lv.modalOpen() && a.isShortVideo() || a.browser.switcherOpen || a.browser.quick.open
 	a.hoverBlocked = modalOpen || a.split.on
 	if pv := a.hoverPreview; pv != nil && (pv.peek != "" || a.hoverBlocked) { // a seek bar's lives with its player
 		a.stopHoverPreview()
 	}
-	pageSearch := c.Focused(a.searchBox) || biliSearchFocused || ytSearchFocused
+	pageSearch := c.Focused(a.searchBox) || biliSearchFocused
 	composerFocused := liveInputFocused || dmInputFocused || commentInputFocused || settingsInputFocused || biliPlayerInputFocused || c.Focused(a.shareBox) || c.Focused(a.dmBox) || collectFolderInput || c.Focused(a.lv.catBox) || c.Focused(a.split.picker.searchBox) || c.Focused(a.subPanel.box)
 	// Any other field taking text keeps the keys too: no list of boxes stays whole.
 	otherInput := !pageSearch && c.FocusTakesText()
@@ -724,10 +721,6 @@ func (a *app) view(c *ui.Context) {
 		}
 		if a.mode == modeBili {
 			a.biliView(c)
-			return
-		}
-		if a.mode == modeYouTube {
-			a.ytView(c)
 			return
 		}
 		// 抖音 / TikTok: the short-video surface below. The old 引力场
@@ -920,9 +913,6 @@ func (a *app) view(c *ui.Context) {
 	if a.mode == modeBili && a.bili != nil && c.Focused(a.bili.searchBox) {
 		a.biliSearchList(c)
 	}
-	if a.mode == modeYouTube && a.yt != nil && c.Focused(a.yt.searchBox) {
-		a.ytSearchList(c)
-	}
 	a.zoomBadge(c)
 	a.keyHintCard(c)
 	a.modeDropZone(c)
@@ -951,13 +941,6 @@ func (a *app) view(c *ui.Context) {
 		a.biliLoginDialog(c)
 		a.biliAccountDialog(c)
 		a.biliFavDialog(c)
-	}
-	if a.mode == modeYouTube {
-		a.ytLoginDialog(c)
-		a.ytAccountDialog(c)
-		a.ytVerifyDialog(c)
-		a.ytDownloadDialogs(c)
-		a.ytSaveDialog(c)
 	}
 	a.hubOverlay(c) // 历史 / 全部来源搜索, over whichever mode shows
 	a.bookmarkPickerDialog(c, nil)
@@ -988,6 +971,7 @@ func (a *app) view(c *ui.Context) {
 		a.splitWin.Invalidate()
 	}
 	a.biliInvalidateWindows()
+	a.captionButtons(c)
 }
 
 type saveProgressToast struct {
@@ -4345,8 +4329,6 @@ func (a *app) showsPlayer() bool {
 	switch a.mode {
 	case modeBili:
 		return a.biliPlaying() || a.biliLivePlaying()
-	case modeYouTube:
-		return a.ytPlaying()
 	case modeHome:
 		return false
 	}
@@ -4747,8 +4729,6 @@ func (a *app) refreshFunc() func() {
 		return a.biliRefreshKey
 	case modeDouyin, modeTikTok:
 		return a.refreshKey
-	case modeYouTube:
-		return a.ytRefreshKey
 	}
 	return nil
 }

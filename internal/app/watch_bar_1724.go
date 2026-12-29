@@ -7,7 +7,6 @@ import (
 
 	"douyin/internal/dy"
 	"douyin/internal/hub"
-	"douyin/internal/yt"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -76,16 +75,6 @@ func (a *app) dyWatched(p *page, v dy.Video) float32 {
 }
 
 // ytWatched is how far v was watched here, else on the account.
-func (a *app) ytWatched(v yt.Video) float32 {
-	if v.IsLive || v.PlaylistID != "" || a.incognitoFor(hub.YouTube) {
-		return 0
-	}
-	if frac := a.watchedOn(hub.YouTube, v.ID, 0); frac > 0 {
-		return frac
-	}
-	return float32(v.WatchedPercent) / 100
-}
-
 var watchBarPresets = append(slices.Clone(browserGroupColorPresets),
 	browserGroupColorPreset{label: "红色", hex: "#ef4444"},
 	browserGroupColorPreset{label: "黄色", hex: "#facc15"},

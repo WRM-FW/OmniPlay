@@ -19,8 +19,6 @@ var (
 	douyinLogoPNG []byte
 	//go:embed bili_logo.png
 	biliLogoPNG []byte
-	//go:embed youtube_logo.png
-	youtubeLogoPNG []byte
 	//go:embed tiktok_logo.png
 	tiktokLogoPNG []byte
 	//go:embed plat_bili.png
@@ -42,7 +40,6 @@ var (
 	logo        = logoLight
 	douyinLogo  = mustDecodeBitmap(douyinLogoPNG)
 	biliLogo    = mustDecodeBitmap(biliLogoPNG)
-	youtubeLogo = mustDecodeBitmap(youtubeLogoPNG)
 	tiktokLogo  = mustDecodeBitmap(tiktokLogoPNG)
 
 	platBiliLogo   = mustDecodeBitmap(platBiliPNG)

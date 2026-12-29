@@ -44,9 +44,6 @@ func SupportsHEVCHardware() bool { return !noHEVC.Load() && hevcHardware() }
 // as Macs from M3 on do. AVPlayer plays AV1 in fMP4 HLS there.
 func SupportsAV1Hardware() bool { return av1Hardware() }
 
-// SABRSupportsAV1 reports whether a YouTube SABR stream in AV1 plays: as
-// SupportsAV1Hardware, AVPlayer taking its tracks as they come.
-func SABRSupportsAV1() bool { return av1Hardware() }
 
 var (
 	hevcHardware = sync.OnceValue(func() bool { return vtHardwareDecodes("hvc1") })
@@ -247,13 +244,10 @@ func urlNeedsDarwinProxy(rawURL string, vod bool) bool {
 }
 
 func streamNeedsDarwinProxy(rawURL string, opts StreamOptions, vod bool) bool {
-	return len(opts.DecryptKey) != 0 || opts.ResponseTransform != nil || opts.Client != nil || opts.DASH != nil || opts.SABR != nil || opts.FilterAds || opts.LiveDelay > 0 || urlNeedsDarwinProxy(rawURL, vod)
+	return len(opts.DecryptKey) != 0 || opts.ResponseTransform != nil || opts.Client != nil || opts.DASH != nil || opts.FilterAds || opts.LiveDelay > 0 || urlNeedsDarwinProxy(rawURL, vod)
 }
 
 func openStreamOptions(ctx context.Context, url string, opts StreamOptions, vod, pixels bool) (*Live, error) {
-	if opts.SABR != nil && opts.SABR.Live {
-		vod = false // a broadcast's playlist grows from a few segments: AVPlayer must treat it as live
-	}
 	ext := urlExt(url, "")
 	if !streamNeedsDarwinProxy(url, opts, vod) { // AVFoundation fetches it itself
 		l, err := openStream(url, opts.Headers, vod, pixels)

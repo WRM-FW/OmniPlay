@@ -115,8 +115,6 @@ func (a *app) browserTabHasSession(t *browserTab) bool {
 		return true // the aggregate home keeps its state on app, not per tab
 	case modeBili:
 		return t.bili != nil
-	case modeYouTube:
-		return t.yt != nil
 	case modeDouyin, modeTikTok:
 		return t.short != nil
 	default:
@@ -130,7 +128,6 @@ func (a *app) browserDetachTabSession(t *browserTab) {
 	}
 	t.short = nil
 	t.bili = nil
-	t.yt = nil
 }
 
 func (a *app) browserCaptureCurrentIntoTab(t *browserTab) {
@@ -149,14 +146,6 @@ func (a *app) browserCaptureCurrentIntoTab(t *browserTab) {
 				a.browser.sharedBili = a.bili
 			}
 			a.browserSyncBiliAuthOut(a.bili)
-		}
-	case modeYouTube:
-		t.yt = a.yt
-		if a.yt != nil {
-			if a.browser.sharedYT == nil {
-				a.browser.sharedYT = a.yt
-			}
-			a.browserSyncYTAuthOut(a.yt)
 		}
 	case modeDouyin:
 		stacks := a.stacks
@@ -258,32 +247,6 @@ func (a *app) browserSyncBiliAuthIn(b *biliApp) {
 	}
 }
 
-func (a *app) browserSyncYTAuthOut(y *ytApp) {
-	s := a.browser.sharedYT
-	if s == nil || y == nil || s == y {
-		return
-	}
-	if y.accountGen > s.accountGen || (y.authChecked && !s.authChecked) {
-		s.authChecked = y.authChecked
-		s.accountGen = y.accountGen
-		s.signedIn = y.signedIn
-		s.account = y.account
-	}
-}
-
-func (a *app) browserSyncYTAuthIn(y *ytApp) {
-	s := a.browser.sharedYT
-	if s == nil || y == nil || s == y {
-		return
-	}
-	if s.accountGen > y.accountGen || (s.authChecked && !y.authChecked) {
-		y.authChecked = s.authChecked
-		y.accountGen = s.accountGen
-		y.signedIn = s.signedIn
-		y.account = s.account
-	}
-}
-
 // --- Shared canonical instance accessors (preserve active foreground pointers) ---
 
 func (a *app) browserEnsureSharedBili() *biliApp {
@@ -302,25 +265,6 @@ func (a *app) browserEnsureSharedBili() *biliApp {
 	s := a.ensureBili()
 	a.browser.sharedBili = s
 	a.bili = prev
-	return s
-}
-
-func (a *app) browserEnsureSharedYT() *ytApp {
-	if a.host != nil {
-		return a.host.browserEnsureSharedYT()
-	}
-	if a.browser.sharedYT != nil {
-		return a.browser.sharedYT
-	}
-	if a.yt != nil {
-		a.browser.sharedYT = a.yt
-		return a.yt
-	}
-	prev := a.yt
-	a.yt = nil
-	s := a.ensureYT()
-	a.browser.sharedYT = s
-	a.yt = prev
 	return s
 }
 
@@ -343,22 +287,6 @@ func (a *app) browserNewBiliInstance() *biliApp {
 		b.account = shared.account
 	}
 	return b
-}
-
-func (a *app) browserNewYTInstance() *ytApp {
-	shared := a.browserEnsureSharedYT()
-	y := newYTApp(a.ytConfig())
-	a.startInstance(y)
-	if shared != nil {
-		y.svc = shared.svc
-		y.img = shared.img
-		y.downloads = shared.downloads
-		y.authChecked = shared.authChecked
-		y.accountGen = shared.accountGen
-		y.signedIn = shared.signedIn
-		y.account = shared.account
-	}
-	return y
 }
 
 func (a *app) browserNewShortSession(m appMode) *shortTabSession {
@@ -449,8 +377,6 @@ func (a *app) browserEnsureTabSession(t *browserTab) {
 	switch t.mode {
 	case modeBili:
 		t.bili = a.browserNewBiliInstance()
-	case modeYouTube:
-		t.yt = a.browserNewYTInstance()
 	case modeDouyin, modeTikTok:
 		t.short = a.browserNewShortSession(t.mode)
 	}
@@ -465,8 +391,6 @@ func (a *app) splitUsesImg(im *images) bool {
 	switch a.split.side {
 	case modeBili:
 		return a.bili != nil && a.bili.img == im
-	case modeYouTube:
-		return a.yt != nil && a.yt.img == im
 	default:
 		return false
 	}
@@ -488,7 +412,7 @@ func (a *app) browserOtherTabSharesImg(excludeID uint64, im *images) bool {
 		if t == nil || t == own {
 			continue
 		}
-		if (t.bili != nil && t.bili.img == im) || (t.yt != nil && t.yt.img == im) {
+		if (t.bili != nil && t.bili.img == im) {
 			return true
 		}
 	}
@@ -571,16 +495,6 @@ func (a *app) browserDetachTabVisuals(t *browserTab) {
 				a.biliCloseLogin()
 			}
 			b.accountOpen = false
-		}
-	case modeYouTube:
-		if y := t.yt; y != nil {
-			if a.yt == y {
-				a.ytCloseLogin()
-				a.ytCloseVerify()
-			}
-			y.accountOpen = false
-			y.downloadsOpen, y.downloadOptionsOpen = false, false
-			y.downloadOptions = nil
 		}
 	}
 }
@@ -678,32 +592,6 @@ func (a *app) browserSuspendTabMedia(t *browserTab, backgroundOnly bool) {
 		}
 		if !backgroundOnly {
 			a.dropPicture(modeBili)
-		}
-	case modeYouTube:
-		y := t.yt
-		if y == nil {
-			return
-		}
-		y.prefetch.close()
-		if !backgroundOnly && a.yt == y {
-			a.ytCloseLogin()
-			a.ytCloseVerify()
-			a.ytCheckpoint()
-		}
-		y.accountOpen = false
-		y.downloadsOpen, y.downloadOptionsOpen = false, false
-		y.downloadOptions = nil
-		if yp := y.player; yp != nil {
-			if (yp.pl.vp != nil || yp.pl.live != nil || yp.pl.ap != nil) && !yp.finished {
-				yp.resume = yp.at()
-			}
-			yp.releasePlayer()
-		}
-		if !a.browserOtherTabSharesImg(t.id, y.img) {
-			y.img.clear()
-		}
-		if !backgroundOnly {
-			a.dropPicture(modeYouTube)
 		}
 	}
 }
@@ -808,9 +696,6 @@ func (a *app) browserInstallTabPointers(t *browserTab) {
 	case modeBili:
 		a.bili = t.bili
 		a.browserSyncBiliAuthIn(t.bili)
-	case modeYouTube:
-		a.yt = t.yt
-		a.browserSyncYTAuthIn(t.yt)
 	case modeDouyin:
 		if s := t.short; s != nil {
 			a.pages = s.pages
@@ -892,9 +777,6 @@ func (a *app) browserMountLiveTab(t *browserTab) {
 	a.recordGroupMode(prevMode)
 	a.split.prev = prevMode
 	a.recordGroupMode(t.mode)
-	if prevMode == modeYouTube && t.mode != modeYouTube && !(a.split.on && a.split.side == modeYouTube) {
-		a.ytWeb.touch()
-	}
 	if a.modeMemory == nil {
 		a.modeMemory = make(map[appMode]modeMemory)
 	}
@@ -919,9 +801,6 @@ func (a *app) browserMountTab(t *browserTab, returning bool) {
 	a.recordGroupMode(prevMode)
 	a.split.prev = prevMode
 	a.recordGroupMode(t.mode)
-	if prevMode == modeYouTube && t.mode != modeYouTube && !(a.split.on && a.split.side == modeYouTube) {
-		a.ytWeb.touch()
-	}
 	if a.modeMemory == nil {
 		a.modeMemory = make(map[appMode]modeMemory)
 	}
@@ -971,7 +850,6 @@ func (a *app) browserTeardownToClassic() {
 	a.browser.activeID = 0
 	a.browser.quick = browserQuickPanel{}
 	a.browser.sharedBili = nil
-	a.browser.sharedYT = nil
 	a.setVolume(a.volume, a.muted)
 }
 
@@ -1341,44 +1219,6 @@ func (a *app) browserTabTitle(t *browserTab) string {
 			}
 		}
 
-	case modeYouTube:
-		y := t.yt
-		if active && a.yt != nil {
-			y = a.yt
-		}
-		if y != nil {
-			if top := y.top(); top != nil {
-				switch top.kind {
-				case ytPagePlayer:
-					var ypTitle string
-					if y.player != nil {
-						ypTitle = browserFirstNonEmpty(y.player.detail.Title, y.player.video.Title)
-					}
-					if title := browserTabSnippet(browserFirstNonEmpty(ypTitle, top.video.Title, top.title), 28); title != "" {
-						return title
-					}
-				case ytPageChannel:
-					var chName string
-					if top.channel != nil {
-						chName = top.channel.info.Name
-					}
-					if title := browserTabSnippet(browserFirstNonEmpty(chName, top.title), 28); title != "" {
-						return title
-					}
-				case ytPageSearch:
-					if q := strings.TrimSpace(top.query); q != "" {
-						return searchPrefix + browserTabSnippet(q, 24)
-					}
-				}
-			} else if y.player != nil {
-				if title := browserTabSnippet(browserFirstNonEmpty(y.player.detail.Title, y.player.video.Title), 28); title != "" {
-					return title
-				}
-			} else if y.root != ytRootHome {
-				return tl(y.root.title()) + " · " + tl(a.modeAboutOf(modeYouTube).short)
-			}
-		}
-
 	case modeDouyin, modeTikTok:
 		var pages []*page
 		if active {
@@ -1461,16 +1301,6 @@ func (a *app) browserTabPlaying(t *browserTab) bool {
 			return !bp.paused && !bp.finished && (bp.pl.vp != nil || bp.pl.live != nil || bp.pl.ap != nil)
 		}
 		return false
-	case modeYouTube:
-		y := t.yt
-		if active && a.yt != nil {
-			y = a.yt
-		}
-		if y == nil || y.player == nil {
-			return false
-		}
-		yp := y.player
-		return !yp.paused && !yp.finished && (yp.pl.vp != nil || yp.pl.live != nil || yp.pl.ap != nil)
 	default:
 		return false
 	}
@@ -1580,54 +1410,6 @@ func (a *app) browserCloneTabContext(src, dst *browserTab) {
 			case biliPageLive:
 				if sb.live != nil && sb.live.room.RoomID > 0 && db.svc != nil {
 					a.biliOpenLive(sb.live.room)
-				}
-			}
-		}
-
-	case modeYouTube:
-		sy, dyApp := src.yt, a.yt
-		if sy == nil || dyApp == nil {
-			return
-		}
-		dyApp.root = sy.root
-		dyApp.exploreIdx = sy.exploreIdx
-		dyApp.mineTab = sy.mineTab
-		if top := sy.top(); top != nil {
-			switch top.kind {
-			case ytPageSearch:
-				if q := strings.TrimSpace(top.query); q != "" {
-					if dyApp.svc != nil {
-						a.ytSearch(q)
-					} else {
-						dyApp.stack = append(dyApp.stack, &ytPage{
-							kind:    ytPageSearch,
-							title:   top.title,
-							query:   q,
-							filter:  top.filter,
-							results: newYTVideoList(),
-						})
-					}
-				}
-			case ytPagePlayer:
-				if sy.player != nil {
-					if dyApp.svc != nil {
-						a.ytOpenVideo(sy.player.video)
-					} else {
-						dyApp.player = &ytPlayer{
-							video:  sy.player.video,
-							detail: sy.player.detail,
-							resume: sy.player.at(),
-						}
-						dyApp.stack = append(dyApp.stack, &ytPage{
-							kind:  ytPagePlayer,
-							title: top.title,
-							video: sy.player.video,
-						})
-					}
-				}
-			case ytPageChannel:
-				if top.channel != nil && top.channel.info.ID != "" && dyApp.svc != nil {
-					a.ytOpenChannel(top.channel.info.ID, top.channel.info.Name, top.channel.info.Avatar)
 				}
 			}
 		}
@@ -1821,7 +1603,7 @@ func (a *app) browserBackgroundTabOf(s any) *browserTab {
 			continue
 		}
 		switch s {
-		case t.bili, t.yt:
+		case t.bili:
 			return t
 		}
 	}
@@ -1841,8 +1623,6 @@ func (a *app) browserWithTab(t *browserTab, fn func()) {
 	switch t.mode {
 	case modeBili:
 		defer swapIn(&a.bili, t.bili)()
-	case modeYouTube:
-		defer swapIn(&a.yt, t.yt)()
 	}
 	fn()
 }
@@ -1894,7 +1674,6 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 	savedSwitching := a.browser.switching
 	savedMainVideo := a.mainVideo
 	savedBili := a.bili
-	savedYT := a.yt
 
 	// Snapshot foreground short-video fields when background tab uses short-video state.
 	swappedShort := t.mode == modeDouyin || t.mode == modeTikTok
@@ -1955,8 +1734,6 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 	switch t.mode {
 	case modeBili:
 		a.bili = t.bili
-	case modeYouTube:
-		a.yt = t.yt
 	case modeDouyin, modeTikTok:
 		if (savedMode == modeTikTok) != (t.mode == modeTikTok) {
 			a.browserSwapShortPlatform(t.mode == modeTikTok)
@@ -2016,7 +1793,6 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 		a.browser.switching = savedSwitching
 		a.mainVideo = savedMainVideo
 		a.bili = savedBili
-		a.yt = savedYT
 		if swappedShort {
 			a.pages = savedPages
 			a.stacks = savedStacks

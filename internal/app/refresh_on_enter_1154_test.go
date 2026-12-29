@@ -4,7 +4,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-	"douyin/internal/yt"
 )
 
 // 进入时刷新 (#1154): off, 抖音's 推荐 goes on with the video it was left on;
@@ -18,16 +17,15 @@ func TestDouyinRefreshOnEnter1154(t *testing.T) {
 		posted:       make(chan func(), 128),
 		settingsFile: filepath.Join(t.TempDir(), "settings.json"),
 		now:          func() time.Time { return now },
-		newYTService: func(yt.Config) yt.Service { return &stubYTService{} },
 	})
 	stubOfflineServices(a)
-	t.Cleanup(func() { a.ytClose(); stopSettingsSave(a) })
+	t.Cleanup(func() { stopSettingsSave(a) })
 	tt := newTester(a)
 	a.fill()
 	settleList(t, a, tt, a.feed)
 	away := func() string {
 		t.Helper()
-		a.switchMode(modeYouTube)
+		a.switchMode(modeBili)
 		a.switchMode(modeDouyin)
 		settleList(t, a, tt, a.feed)
 		return firstDesc(a.feed)
@@ -47,11 +45,10 @@ func TestDouyinRefreshOnEnter1154(t *testing.T) {
 	author := numberedList("作者", true)
 	a.open(author)
 	settleList(t, a, tt, author)
-	a.switchMode(modeYouTube)
+	a.switchMode(modeBili)
 	a.switchMode(modeDouyin)
 	tt.Frame()
 	if a.cur() != author || firstDesc(author) != "作者第1批" || firstDesc(a.feed) != "推荐第2批" {
 		t.Fatalf("on, back over an author's page: top %q %q, 推荐 %q", a.cur().title, firstDesc(author), firstDesc(a.feed))
 	}
 }
-

@@ -1,6 +1,9 @@
 package app
 
 import (
+	"douyin/internal/davsync"
+	"douyin/internal/hub"
+	"golang.org/x/net/webdav"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -8,9 +11,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"golang.org/x/net/webdav"
-	"douyin/internal/davsync"
-	"douyin/internal/hub"
 )
 
 // Two computers with 自动同步 on: the second gets the first's Douyin login,
@@ -53,7 +53,8 @@ func TestWebDAVSyncBetweenComputers(t *testing.T) {
 	}
 
 	first := computer(`{"volume":0.2,"danmaku":false,"danmakuBlock":["剧透"]}`)
-	os.WriteFile(filepath.Join(home(), "cookies.json"), []byte(`[{"name":"sessionid","value":"first-login","domain":".douyin.com","path":"/"}]`), 0o600)
+	home()
+	os.WriteFile(filepath.Join(filepath.Dir(first.settingsFile), "cookies.json"), []byte(`[{"name":"sessionid","value":"first-login","domain":".douyin.com","path":"/"}]`), 0o600)
 	first.hub.Record(hub.Item{Source: hub.Bili, ID: "BV1", Title: "看过", Progress: time.Minute})
 	first.biliBlockAuthor(3546000000000001, "吵闹UP", false)
 	first.biliMuteTopic("单机游戏", "BV1game")
@@ -62,7 +63,7 @@ func TestWebDAVSyncBetweenComputers(t *testing.T) {
 	home()
 	second := computer(`{"volume":0.7,"danmaku":true}`)
 	sync(second)
-	if b, _ := os.ReadFile(filepath.Join(filepath.Dir(second.settingsFile), "cookies.json")); !strings.Contains(string(b), "first-login") {
+	if b, _ := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(second.settingsFile)), "Douyin", "cookies.json")); !strings.Contains(string(b), "first-login") {
 		t.Errorf("the second computer's login: %s", b)
 	}
 	if got := second.hub.Recent(0); len(got) != 1 || got[0].Progress != time.Minute {

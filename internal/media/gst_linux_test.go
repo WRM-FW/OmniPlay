@@ -29,8 +29,8 @@ func TestEnvTruthy(t *testing.T) {
 
 func TestLinuxHWCodecProbe(t *testing.T) {
 	t.Parallel()
-	t.Logf("detected: PreferH264=%v HEVC=%v AV1=%v SABR_AV1=%v",
-		PreferH264, SupportsHEVCHardware(), SupportsAV1Hardware(), SABRSupportsAV1())
+	t.Logf("detected: PreferH264=%v HEVC=%v AV1=%v",
+		PreferH264, SupportsHEVCHardware(), SupportsAV1Hardware())
 	if PreferH264 != !SupportsHEVCHardware() {
 		t.Fatalf("PreferH264=%v does not match !SupportsHEVCHardware()=%v", PreferH264, !SupportsHEVCHardware())
 	}

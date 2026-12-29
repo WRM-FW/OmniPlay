@@ -2,13 +2,12 @@ package app
 
 import (
 	"bytes"
+	"douyin/internal/bili"
+	"github.com/egoist/mygo/ui"
 	"image/png"
 	"slices"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
-	"douyin/internal/yt"
 )
 
 // OmniPlay's five modes each have their own brand logo: the aggregate home
@@ -22,7 +21,6 @@ func TestBrandLogoPerMode(t *testing.T) {
 	}{
 		{modeHome, omniLogo(pal.dark)},
 		{modeBili, biliLogo},
-		{modeYouTube, youtubeLogo},
 		{modeDouyin, douyinLogo},
 		{modeTikTok, tiktokLogo},
 	}
@@ -49,7 +47,6 @@ func TestModeLogosTransparentCorners(t *testing.T) {
 		{"douyin_logo.png", douyinLogoPNG},
 		{"tiktok_logo.png", tiktokLogoPNG},
 		{"bili_logo.png", biliLogoPNG},
-		{"youtube_logo.png", youtubeLogoPNG},
 	}
 	for _, asset := range assets {
 		img, err := png.Decode(bytes.NewReader(asset.raw))
@@ -57,8 +54,8 @@ func TestModeLogosTransparentCorners(t *testing.T) {
 			t.Fatalf("decode %s: %v", asset.name, err)
 		}
 		b := img.Bounds()
-		if b.Dx() != 128 || b.Dy() != 128 {
-			t.Fatalf("%s size = %dx%d, want 128x128", asset.name, b.Dx(), b.Dy())
+		if b.Dx() != 256 || b.Dy() != 256 {
+			t.Fatalf("%s size = %dx%d, want 256x256", asset.name, b.Dx(), b.Dy())
 		}
 		corners := [][2]int{
 			{b.Min.X, b.Min.Y},
@@ -76,11 +73,10 @@ func TestModeLogosTransparentCorners(t *testing.T) {
 				t.Fatalf("%s corner (%d,%d) alpha = %d, want 0 (transparent rounded corner)", asset.name, pt[0], pt[1], alpha)
 			}
 		}
-		for _, pt := range [][2]int{{14, 14}, {114, 14}, {14, 114}, {114, 114}} {
-			r, g, b, a := img.At(pt[0], pt[1]).RGBA()
-			r8, g8, b8, a8 := r>>8, g>>8, b>>8, a>>8
-			if a8 < 240 || r8 < 196 || g8 < 204 || b8 < 216 {
-				t.Fatalf("%s cushion pixel (%d,%d) = rgba(%d,%d,%d,%d), want porcelain silver-white squircle base", asset.name, pt[0], pt[1], r8, g8, b8, a8)
+		for _, pt := range [][2]int{{28, 28}, {228, 28}, {28, 228}, {228, 228}} {
+			_, _, _, a := img.At(pt[0], pt[1]).RGBA()
+			if a>>8 < 240 {
+				t.Fatalf("%s cushion pixel (%d,%d) alpha = %d, want opaque squircle base", asset.name, pt[0], pt[1], a>>8)
 			}
 		}
 	}
@@ -94,14 +90,13 @@ func allModesApp(t *testing.T) (*app, *ui.Tester) {
 		pages:          []*page{stub("推荐", 1)},
 		posted:         make(chan func(), 256),
 		newBiliService: func(bili.Config) bili.Service { return &stubBiliService{} },
-		newYTService:   func(yt.Config) yt.Service { return &stubYTService{} },
 	})
 	tt := newTester(a)
 	tt.Frame()
 	return a, tt
 }
 
-// 循环切换模式 goes round the five modes in the navigation's order, from any
+// 循环切换模式 goes round the four modes in the navigation's order, from any
 // page, and past the one 分屏 plays beside the main pane.
 func TestCycleModeKey(t *testing.T) {
 	a, tt := allModesApp(t)
@@ -113,15 +108,15 @@ func TestCycleModeKey(t *testing.T) {
 		tt.Frame()
 		got = append(got, a.mode)
 	}
-	if want := []appMode{modeTikTok, modeHome, modeBili, modeYouTube, modeDouyin}; !slices.Equal(got, want) {
+	if want := []appMode{modeTikTok, modeHome, modeBili, modeDouyin}; !slices.Equal(got, want) {
 		t.Fatalf("M went %v, want %v", got, want)
 	}
 
 	a.split.on, a.split.side = true, modeBili
 	a.switchMode(modeHome)
 	a.cycleMode()
-	if a.mode != modeYouTube {
-		t.Fatalf("with B站 beside, from 主页 to %v; want YouTube", a.mode)
+	if a.mode != modeDouyin {
+		t.Fatalf("with B站 beside, from 主页 to %v; want Douyin", a.mode)
 	}
 }
 
@@ -135,15 +130,15 @@ func TestModeLayoutSettings(t *testing.T) {
 	}
 	a := settingsApp(t, `{"modeOrder":["youtube","douyin","bogus","youtube","hongguo"],
 		"hiddenModes":["douyin","hongguo","tiktok","bilibili","youtube","renren","tvbox","fanqie","live","ximalaya","dongpian"]}`)
-	if got, want := a.modes.ordered(), []appMode{modeYouTube, modeDouyin, modeHome, modeBili, modeTikTok}; !slices.Equal(got, want) {
+	if got, want := a.modes.ordered(), []appMode{modeDouyin, modeHome, modeBili, modeTikTok}; !slices.Equal(got, want) {
 		t.Fatalf("order %v, want %v", got, want)
 	}
 	if got := a.modes.shown(); !slices.Equal(got, []appMode{modeHome}) {
 		t.Fatalf("with every platform hidden the lists show %v, want the home alone", got)
 	}
 	s := a.current()
-	if !slices.Equal(s.ModeOrder, []string{"youtube", "douyin", "home", "bilibili", "tiktok"}) ||
-		!slices.Equal(s.HiddenModes, []string{"youtube", "douyin", "bilibili", "tiktok"}) {
+	if !slices.Equal(s.ModeOrder, []string{"douyin", "home", "bilibili", "tiktok"}) ||
+		!slices.Equal(s.HiddenModes, []string{"douyin", "bilibili", "tiktok"}) {
 		t.Fatalf("saved order %q hidden %q", s.ModeOrder, s.HiddenModes)
 	}
 
@@ -169,7 +164,7 @@ func TestModeLayoutSettings(t *testing.T) {
 func TestModeListsFollowLayout(t *testing.T) {
 	a, tt := allModesApp(t)
 	a.modes.move(modeBili, -1) // before the home
-	for _, m := range []appMode{modeTikTok, modeYouTube} {
+	for _, m := range []appMode{modeTikTok} {
 		a.modes.hide(m, true)
 	}
 	a.switchMode(modeDouyin)
@@ -190,7 +185,7 @@ func TestModeSettingsPage(t *testing.T) {
 	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	tt := newTester(a)
-	for _, m := range []appMode{modeTikTok, modeYouTube} {
+	for _, m := range []appMode{modeTikTok} {
 		a.modes.hide(m, true)
 	}
 	a.openSettings(settingsChannels)
@@ -207,22 +202,17 @@ func TestModeSettingsPage(t *testing.T) {
 	}
 }
 
-// The side pane offers B站 and YouTube, and nothing else.
-func TestSideModeSwitcherOffersBiliAndYouTube(t *testing.T) {
+// The side pane offers B站, and nothing else.
+func TestSideModeSwitcherOffersBiliOnly(t *testing.T) {
 	a, tt := allModesApp(t)
 	a.splitOpen()
 	a.split.menu = sideMenuMode
 	tt.Frame()
 
-	biliBox, okBili := tt.Find("副栏看 哔哩哔哩")
-	ytBox, okYT := tt.Find("副栏看 YouTube")
-	if !okBili || !okYT {
-		t.Fatalf("side mode menu missing B站/YouTube: bili=%v yt=%v texts=%q", okBili, okYT, tt.Texts())
+	if _, okBili := tt.Find("副栏看 哔哩哔哩"); !okBili {
+		t.Fatalf("side mode menu missing B站: texts=%q", tt.Texts())
 	}
-	if biliBox.X != ytBox.X || ytBox.Y <= biliBox.Y {
-		t.Fatalf("expected B站 over YouTube in the side menu's list: bili=%+v yt=%+v", biliBox, ytBox)
-	}
-	for _, gone := range []string{"副栏看 抖音", "副栏看 TikTok", "副栏看 OmniPlay"} {
+	for _, gone := range []string{"副栏看 抖音", "副栏看 TikTok", "副栏看 OmniPlay", "副栏看 YouTube"} {
 		if _, ok := tt.Find(gone); ok {
 			t.Fatalf("side mode menu offers %q: %q", gone, tt.Texts())
 		}

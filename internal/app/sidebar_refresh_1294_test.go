@@ -2,15 +2,13 @@ package app
 
 import (
 	"context"
-	"errors"
+	"douyin/internal/bili"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
-	"douyin/internal/yt"
 )
 
 func clickDockItem(t *testing.T, tt *ui.Tester, label string) {
@@ -47,60 +45,6 @@ func waitAppPost(t *testing.T, a *app, tt *ui.Tester, what string, cond func() b
 		}
 	}
 	t.Fatalf("timeout waiting for %s; texts=%q", what, tt.Texts())
-}
-
-func TestSidebarRefresh1294_YouTube(t *testing.T) {
-	t.Parallel()
-	var homeCalls, searchCalls atomic.Int32
-	var failHome atomic.Bool
-	svc := &stubYTService{
-		homeFn: func(context.Context, string) (yt.FeedPage, error) {
-			n := homeCalls.Add(1)
-			if failHome.Load() {
-				return yt.FeedPage{}, errors.New("yt home down")
-			}
-			return yt.FeedPage{Items: []yt.Video{{ID: fmt.Sprintf("yt1294home%02d", n), Title: fmt.Sprintf("YT首页批%d", n)}}}, nil
-		},
-		searchFn: func(context.Context, string, string) (yt.FeedPage, error) {
-			n := searchCalls.Add(1)
-			return yt.FeedPage{Items: []yt.Video{{ID: fmt.Sprintf("yt1294srch%02d", n), Title: fmt.Sprintf("YT搜索批%d", n)}}}, nil
-		},
-	}
-	a := withRoots(&app{
-		pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 128),
-		settingsFile: filepath.Join(t.TempDir(), "settings.json"),
-		newYTService: func(yt.Config) yt.Service { return svc },
-	})
-	stubOfflineServices(a)
-	tt := newTester(a)
-	t.Cleanup(func() { a.ytClose(); stopSettingsSave(a) })
-
-	a.switchMode(modeYouTube)
-	waitYTPost(t, a, tt, func() bool { return tt.HasText("YT首页批1") })
-	assertNoRefreshBtn(t, tt, "YouTube home")
-
-	clickDockItem(t, tt, "首页")
-	waitYTPost(t, a, tt, func() bool { return tt.HasText("YT首页批2") })
-	tt.Key(0, ui.KeyF5)
-	waitYTPost(t, a, tt, func() bool { return tt.HasText("YT首页批3") })
-	tt.Key(ui.Cmd, ui.KeyR)
-	waitYTPost(t, a, tt, func() bool { return tt.HasText("YT首页批4") })
-
-	a.ytSearch("golang")
-	waitYTPost(t, a, tt, func() bool { return tt.HasText("YT搜索批1") })
-	assertNoRefreshBtn(t, tt, "YouTube search")
-	tt.Key(0, ui.KeyF5)
-	waitYTPost(t, a, tt, func() bool { return tt.HasText("YT搜索批2") })
-
-	a.ytSelectRoot(ytRootHome)
-	failHome.Store(true)
-	clickDockItem(t, tt, "首页")
-	waitYTPost(t, a, tt, func() bool { return tt.HasText("yt home down") && tt.HasText("重试") })
-	failHome.Store(false)
-	if err := tt.Click("重试"); err != nil {
-		t.Fatalf("click 重试: %v", err)
-	}
-	waitYTPost(t, a, tt, func() bool { return tt.HasText("YT首页批6") })
 }
 
 func TestSidebarRefresh1294_BiliPopularAndTikTok(t *testing.T) {

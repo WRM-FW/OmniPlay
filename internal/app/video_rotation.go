@@ -131,9 +131,6 @@ func (a *app) rotationVideo() (rotationTarget, videoPlayer) {
 			return rotationTarget{p, 0}, nil
 		}
 		return rotationTarget{p, 0}, p.pl.vp
-	case a.ytPlaying() && a.yt.player != nil:
-		p := a.yt.player
-		return rotationTarget{p, 0}, p.pl.vp
 	}
 	if s := a.shownVideo(); s != nil && !s.v.IsAlbum() {
 		if a.listen || a.pipOn {

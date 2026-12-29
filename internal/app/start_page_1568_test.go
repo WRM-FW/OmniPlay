@@ -1,10 +1,10 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 // #1568: 启动页, chosen on a mode's card in 设置, is the page the mode opens on
@@ -18,7 +18,6 @@ func TestStartPage1568(t *testing.T) {
 		label, page string
 	}{
 		{modeBili, "热门", "popular"},
-		{modeYouTube, "订阅", "subs"},
 		{modeTikTok, "关注", "tt-follow"},
 	} {
 		a.settingsOpen = false
@@ -44,20 +43,16 @@ func TestStartPage1568(t *testing.T) {
 	}
 
 	next, tt := allModesApp(t)
+	next.mode = modeDouyin // a fresh launch, before the saved mode lands
 	next.loadSettings(file)
-	for m, page := range map[appMode]string{modeYouTube: "subs"} {
-		next.switchMode(m)
-		tt.Frame()
-		if got := dockPageAt(t, next, m); got != page {
-			t.Errorf("%v opens on %s, want %s", m, got, page)
-		}
-	}
+	next.mode = modeDouyin
 	next.switchMode(modeBili)
 	tt.Frame()
 	if next.bili.root != biliRootPopular {
 		t.Errorf("B 站 opens on %s", next.bili.root.title())
 	}
 	next.switchMode(modeTikTok)
+	tt.Frame()
 	if next.pages[0] != next.ttFollow {
 		t.Errorf("TikTok opens on %s", next.pages[0].title)
 	}
@@ -71,10 +66,10 @@ func TestStartPageHidden1568(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.loadSettings(file)
-	a.switchMode(modeYouTube)
+	a.switchMode(modeTikTok)
 	tt.Frame()
-	if got := dockPageAt(t, a, modeYouTube); got != "home" {
-		t.Errorf("YouTube opens on %s, want home", got)
+	if got := dockPageAt(t, a, modeTikTok); got != "tt-feed" {
+		t.Errorf("TikTok opens on %s, want tt-feed", got)
 	}
 	a.switchMode(modeBili)
 	tt.Frame()
@@ -82,4 +77,3 @@ func TestStartPageHidden1568(t *testing.T) {
 		t.Errorf("B 站 opens on %s", a.bili.root.title())
 	}
 }
-

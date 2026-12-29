@@ -2,18 +2,17 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/dy"
+	"douyin/internal/hub"
+	"douyin/internal/tiktok"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
-	"douyin/internal/bili"
-	"douyin/internal/dy"
-	"douyin/internal/hub"
-	"douyin/internal/tiktok"
-	"douyin/internal/yt"
-	"github.com/egoist/mygo/ui"
 )
 
 func newHubApp(t *testing.T) *app {
@@ -258,11 +257,6 @@ func TestHubSearchReachesModesNeverEntered(t *testing.T) {
 			return []bili.Video{{BVID: "BV1cat", Title: "B站的猫"}}, false, nil
 		}}
 	}
-	a.newYTService = func(yt.Config) yt.Service {
-		return &stubYTService{searchFn: func(context.Context, string, string) (yt.FeedPage, error) {
-			return yt.FeedPage{Items: []yt.Video{{ID: "ytcat", Title: "YouTube 的猫"}}}, nil
-		}}
-	}
 	tt := newTester(a)
 	a.openHubSearch("猫")
 	for deadline := time.Now().Add(10 * time.Second); len(a.hubUI.pending) > 0; {
@@ -272,7 +266,7 @@ func TestHubSearchReachesModesNeverEntered(t *testing.T) {
 		drainPost(t, a)
 	}
 	tt.Frame()
-	if !tt.HasText("B站的猫") || !tt.HasText("YouTube 的猫") {
+	if !tt.HasText("B站的猫") || tt.HasText("YouTube") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 	if !tt.HasText("哔哩哔哩") || !tt.HasText("TikTok") || !tt.HasText("抖音") {
@@ -374,7 +368,7 @@ func TestBiliDockOpensHubHistory(t *testing.T) {
 func TestHubContinueWatchingFilter(t *testing.T) {
 	a := newHubApp(t)
 	a.hub.Record(hub.Item{Source: hub.Douyin, ID: "d1", Title: "抖音无进度"})
-	a.hub.Record(hub.Item{Source: hub.YouTube, ID: "yt1", Title: "YouTube未看完", Progress: 12 * time.Second, Duration: 5 * time.Minute})
+	a.hub.Record(hub.Item{Source: hub.TikTok, ID: "tt1", Title: "TikTok未看完", Progress: 12 * time.Second, Duration: 5 * time.Minute})
 	a.hub.Record(hub.Item{Source: hub.Bili, ID: "b1", Title: "B站看一半", Progress: 45 * time.Second, Duration: 5 * time.Minute})
 	a.hub.Record(hub.Item{Source: hub.Bili, ID: "b2", Title: "B站已看完", Progress: 4*time.Minute + 58*time.Second, Duration: 5 * time.Minute})
 	a.hub.Record(hub.Item{Source: hub.Bili, ID: "b3", Title: "B站直播", Live: true, Progress: 30 * time.Second})
@@ -395,7 +389,7 @@ func TestHubContinueWatchingFilter(t *testing.T) {
 	if !a.hubUI.unfinished {
 		t.Fatal("unfinished filter not enabled")
 	}
-	if !tt.HasText("YouTube未看完") || !tt.HasText("B站看一半") {
+	if !tt.HasText("TikTok未看完") || !tt.HasText("B站看一半") {
 		t.Fatalf("unfinished items missing: %q", tt.Texts())
 	}
 	if tt.HasText("抖音无进度") || tt.HasText("B站已看完") || tt.HasText("B站直播") {
@@ -407,7 +401,7 @@ func TestHubContinueWatchingFilter(t *testing.T) {
 		t.Fatalf("click 哔哩哔哩: %v, texts = %q", err, tt.Texts())
 	}
 	tt.Frame()
-	if !tt.HasText("B站看一半") || tt.HasText("YouTube未看完") {
+	if !tt.HasText("B站看一半") || tt.HasText("TikTok未看完") {
 		t.Fatalf("哔哩哔哩 + 继续观看 = %q", tt.Texts())
 	}
 
@@ -462,97 +456,3 @@ func TestHubForgetSingleItem(t *testing.T) {
 		t.Fatalf("server copy not hidden: %+v", vis)
 	}
 }
-
-// Deleting a paused YouTube video from Hub history, closing the panel, and
-// reopening it must not resurrect the deleted item; resuming playback and
-// advancing progress brings it back.
-func TestHubForgetPausedYouTubeDoesNotResurrectOnReopen(t *testing.T) {
-	a := newHubApp(t)
-	a.switchMode(modeYouTube)
-	fp := &fakeVideoPlayer{playing: true, pos: 30 * time.Second, dur: 5 * time.Minute}
-	a.yt.player = &ytPlayer{
-		video: yt.Video{ID: "yt1", Title: "暂停中的视频", Author: "作者", DurationSec: 300},
-		pl:    players{vp: fp},
-	}
-
-	// Pause playback: this checkpoints the video at 30s.
-	a.ytTogglePlay()
-	if !a.yt.player.paused {
-		t.Fatal("expected YouTube player to be paused")
-	}
-
-	tt := newTester(a)
-	tt.Frame()
-	waitHubLoaded := func() {
-		t.Helper()
-		for deadline := time.Now().Add(5 * time.Second); a.hubUI.loading; {
-			if time.Now().After(deadline) {
-				t.Fatal("hub history did not finish loading")
-			}
-			drainPost(t, a)
-		}
-	}
-
-	// Open Hub history and verify the paused video is listed.
-	if err := tt.Click("历史"); err != nil {
-		t.Fatalf("open hub history: %v", err)
-	}
-	waitHubLoaded()
-	tt.Frame()
-	if !tt.HasText("暂停中的视频") {
-		t.Fatalf("paused video missing before delete: %q", tt.Texts())
-	}
-
-	// Delete the item from Hub history.
-	if err := tt.Click("删除 暂停中的视频"); err != nil {
-		t.Fatalf("delete paused video: %v, texts = %q", err, tt.Texts())
-	}
-	tt.Frame()
-	if tt.HasText("暂停中的视频") || len(a.hub.Recent(0)) != 0 {
-		t.Fatalf("item still present after delete: texts = %q, recent = %+v", tt.Texts(), a.hub.Recent(0))
-	}
-
-	// Close Hub history and reopen it without resuming playback.
-	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
-	if a.hubUI.open {
-		t.Fatal("Escape did not close Hub panel")
-	}
-	if err := tt.Click("历史"); err != nil {
-		t.Fatalf("reopen hub history: %v", err)
-	}
-	waitHubLoaded()
-	tt.Frame()
-	if tt.HasText("暂停中的视频") || len(a.hub.Recent(0)) != 0 {
-		t.Fatalf("deleted paused video resurrected on reopen: texts = %q, recent = %+v", tt.Texts(), a.hub.Recent(0))
-	}
-
-	// Even an explicit checkpoint at the unchanged paused position (e.g. mode
-	// switch or stop) must not resurrect the forgotten item.
-	a.ytCheckpoint()
-	if len(a.hub.Recent(0)) != 0 {
-		t.Fatalf("unchanged ytCheckpoint resurrected item: %+v", a.hub.Recent(0))
-	}
-
-	// Close Hub, resume playback, advance progress, and reopen Hub: item reappears.
-	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
-	a.ytTogglePlay()
-	if a.yt.player.paused {
-		t.Fatal("expected YouTube player to resume")
-	}
-	fp.Seek(35 * time.Second)
-	if err := tt.Click("历史"); err != nil {
-		t.Fatalf("reopen hub history after resume: %v", err)
-	}
-	waitHubLoaded()
-	tt.Frame()
-	if !tt.HasText("暂停中的视频") {
-		t.Fatalf("resumed video did not reappear: texts = %q", tt.Texts())
-	}
-	got := a.hub.Recent(0)
-	if len(got) != 1 || got[0].ID != "yt1" || got[0].Progress != 35*time.Second {
-		t.Fatalf("resumed local log = %+v", got)
-	}
-}
-

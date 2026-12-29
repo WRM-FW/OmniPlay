@@ -5,25 +5,21 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 	"douyin/internal/hub"
-	"douyin/internal/yt"
 )
 
 // hubEnsure sets up src's mode without entering it, so the hub can search it
 // and load its covers, as entering it the first time would. OmniPlay has
-// four sources; Douyin's client is up from launch, so it needs nothing.
+// three sources; Douyin's client is up from launch, so it needs nothing.
 func (a *app) hubEnsure(src hub.Source) {
 	switch src {
 	case hub.TikTok:
 		a.ensureTikTokClient()
 	case hub.Bili:
 		a.ensureBili()
-	case hub.YouTube:
-		a.ensureYT()
 	}
 }
 
@@ -39,9 +35,6 @@ func (a *app) hubProviders() []hub.Provider {
 	}
 	if a.bili != nil && a.bili.svc != nil {
 		ps = append(ps, biliHubProvider{a: a, b: a.bili})
-	}
-	if a.yt != nil && a.yt.svc != nil {
-		ps = append(ps, ytHubProvider{a: a, y: a.yt})
 	}
 	return ps
 }
@@ -263,66 +256,3 @@ func (p biliHubProvider) Feed(ctx context.Context) ([]hub.Item, error) {
 	return biliHubItems(vs), nil
 }
 
-// ytHubProvider serves YouTube: its search, and its library history when
-// signed in. YouTube's feed carries no watch time, so its items stay undated
-// and keep the feed's order after the timed ones.
-type ytHubProvider struct {
-	a *app
-	y *ytApp
-}
-
-func (p ytHubProvider) Source() hub.Source { return hub.YouTube }
-
-func (p ytHubProvider) Recent(ctx context.Context) ([]hub.Item, error) {
-	if !p.y.signedIn {
-		return nil, nil
-	}
-	page, err := p.y.svc.LibraryFeed(ctx, yt.BrowseHistory, "")
-	if err != nil {
-		return nil, err
-	}
-	return ytHubItems(page.Items), nil
-}
-
-func ytHubItems(vs []yt.Video) []hub.Item {
-	out := make([]hub.Item, 0, len(vs))
-	for _, v := range vs {
-		if v.ID == "" {
-			continue
-		}
-		out = append(out, hub.Item{
-			Source:   hub.YouTube,
-			ID:       v.ID,
-			Title:    v.Title,
-			Author:   v.Author,
-			Cover:    v.Cover,
-			Live:     v.IsLive,
-			Duration: time.Duration(v.DurationSec) * time.Second,
-		})
-	}
-	return out
-}
-
-func (p ytHubProvider) Search(ctx context.Context, q string) ([]hub.Item, error) {
-	page, err := p.y.svc.Search(ctx, q, "")
-	if err != nil {
-		return nil, err
-	}
-	return ytHubItems(page.Items), nil
-}
-
-// Feed is YouTube's home (FEwhat_to_watch) for the aggregate home. It is
-// personalised signed in and may come back empty signed out; the client
-// reaches YouTube through a.proxyURL (ytConfig), or the OS/env proxy when
-// that is empty. An error comes back as the service gave it, for the home
-// to degrade on.
-func (p ytHubProvider) Feed(ctx context.Context) ([]hub.Item, error) {
-	if p.y == nil || p.y.svc == nil {
-		return nil, nil
-	}
-	page, err := p.y.svc.TopicFeed(ctx, yt.BrowseHome, "")
-	if err != nil {
-		return nil, err
-	}
-	return ytHubItems(page.Items), nil
-}

@@ -4,7 +4,7 @@ import "testing"
 
 func TestSearchNavigation1163ExitReturnsToPreSearchPage(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	root := a.pages[0]
 	searches := []*page{
 		{title: "搜索：B", query: "B", grid: true},
@@ -26,7 +26,7 @@ func TestSearchNavigation1163ExitReturnsToPreSearchPage(t *testing.T) {
 
 func TestSearchNavigation1163BackStillReturnsOneSearchAtATime(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.pages = append(a.pages,
 		&page{title: "搜索：B", query: "B", grid: true},
 		&page{title: "搜索：C", query: "C", grid: true},
@@ -42,7 +42,7 @@ func TestSearchNavigation1163BackStillReturnsOneSearchAtATime(t *testing.T) {
 
 func TestSearchNavigation1163TikTokSearchPagesCarryQuery(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	// TikTok search pages use the same query marker as Douyin pages.
 	p := &page{title: "搜索：TikTok", query: "TikTok", grid: true}
 	if !isShortSearchPage(p) || a.canExitShortSearch() {

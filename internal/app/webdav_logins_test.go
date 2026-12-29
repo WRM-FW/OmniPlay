@@ -2,16 +2,14 @@ package app
 
 import (
 	"bytes"
+	"douyin/internal/davsync"
+	"douyin/internal/davsync/davtest"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/davsync"
-	"douyin/internal/davsync/davtest"
-	"douyin/internal/yt"
 )
 
 // 上传备份 with an account passphrase seals this computer's logins beside
@@ -115,7 +113,7 @@ func TestWebDAVLoginsRoundTrip(t *testing.T) {
 
 	// A folder only a phone uploaded to restores its logins alone.
 	phone.Dir = "phone"
-	if _, err := phone.UploadAccounts(t.Context(), []davsync.File{{Path: "Douyin/youtube-session.json", Data: []byte("yt-phone")}}, "android", pass, time.Now()); err != nil {
+	if _, err := phone.UploadAccounts(t.Context(), []davsync.File{{Path: "Douyin/bilibili-session.json", Data: []byte("bili-phone")}}, "android", pass, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	only := cfg
@@ -127,79 +125,7 @@ func TestWebDAVLoginsRoundTrip(t *testing.T) {
 	if _, _, err := to.restoreWebDAVBundle(got); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(toDir, "youtube-session.json")); string(b) != "yt-phone" || !to.current().AutoNext {
+	if b, _ := os.ReadFile(filepath.Join(toDir, "bilibili-session.json")); string(b) != "bili-phone" || !to.current().AutoNext {
 		t.Fatalf("logins-only restore: %q autoNext=%v", b, to.current().AutoNext)
-	}
-}
-
-// Every account of a platform signed in to more than once goes up, comes down
-// beside this computer's own, and rides in the encrypted session file
-// too (#758).
-func TestWebDAVLoginsKeepEveryAccount(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", home)
-	root, err := os.UserConfigDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	session := func(id string) string {
-		return `{"oauth":{"refreshToken":"rt-` + id + `","deviceId":"` + id + `"},"account":{"Name":"` + id + `","ChannelID":"UC-` + id + `"}}`
-	}
-	list := func(ids ...string) string {
-		var out []string
-		for _, id := range ids {
-			out = append(out, `{"id":"`+id+`",`+session(id)[1:])
-		}
-		return `{"active":"` + ids[0] + `","accounts":[` + strings.Join(out, ",") + `]}`
-	}
-	accounts := func(dir string) string {
-		var out []string
-		for _, a := range yt.New(yt.Config{ProfileDir: dir}).Accounts() {
-			out = append(out, onOff(a.Active, "*", "")+a.Account.Name)
-		}
-		slices.Sort(out)
-		return strings.Join(out, " ")
-	}
-	dir := filepath.Join(root, "Douyin")
-	writeVaultKV(t, dir, "youtube-session.json", session("alice"), "youtube-accounts.json", list("alice", "bob"))
-
-	from := &app{settingsFile: filepath.Join(dir, "settings.json")}
-	expFiles := from.collectSessionFiles()
-	if len(expFiles) == 0 {
-		t.Fatal("no session files collected")
-	}
-	restore := map[string]func(to *app) error{
-		"WebDAV": func(to *app) error {
-			dav := httptest.NewServer(davtest.New("/dav/"))
-			defer dav.Close()
-			cfg := webdavConfig{URL: dav.URL + "/dav/", Dir: "home", User: davtest.User, Password: davtest.Password, Passphrase: "correct horse"}
-			d := davClient{cfg: cfg, http: dav.Client()}
-			if _, err := d.dav().UploadAccounts(t.Context(), expFiles, "darwin/arm64", cfg.Passphrase, time.Now()); err != nil {
-				return err
-			}
-			got, err := d.downloadAll(t.Context(), cfg.Passphrase)
-			if err == nil {
-				_, _, err = to.restoreWebDAVBundle(got)
-			}
-			return err
-		},
-		"session file": func(to *app) error {
-			from := settingsApp(t, `{}`)
-			from.settingsFile = filepath.Join(dir, "settings.json")
-			_, err := to.restoreSessionVaultPlatforms(from.collectSessionVaultPlatforms(), map[string]bool{"youtube": true})
-			return err
-		},
-	}
-	for name, run := range restore {
-		to := settingsApp(t, `{}`)
-		toDir := filepath.Dir(to.settingsFile)
-		writeVaultKV(t, toDir, "youtube-session.json", session("carol"), "youtube-accounts.json", list("carol"))
-		if err := run(to); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if got := accounts(toDir); got != "*alice bob carol" {
-			t.Errorf("%s: accounts %q, want alice in use beside bob and carol", name, got)
-		}
 	}
 }

@@ -1283,9 +1283,6 @@ func (a *app) biliPlayLocalFile(dst, title, author, bvid string) {
 		return
 	}
 	a.dl.open = false
-	if a.yt != nil {
-		a.yt.downloadsOpen = false
-	}
 	a.switchMainMode(modeBili)
 	b := a.ensureBili()
 	a.biliReleasePlayer()

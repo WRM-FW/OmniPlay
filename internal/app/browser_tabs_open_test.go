@@ -12,20 +12,15 @@ import (
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 	"douyin/internal/hub"
-	"douyin/internal/yt"
 )
 
 func newBrowserOpenTestApp(t *testing.T) *app {
 	t.Helper()
 	b := newBiliApp(bili.Config{})
-	y := newYTApp(yt.Config{})
-	y.svc = &stubYTService{}
 	a := &app{
 		mode:           modeDouyin,
 		bili:           b,
-		yt:             y,
 		newBiliService: func(bili.Config) bili.Service { return nil },
-		newYTService:   func(yt.Config) yt.Service { return y.svc },
 	}
 	a.setBrowserMode(true)
 	return a
@@ -64,17 +59,6 @@ func TestBrowserTabsOmniboxRoutingForegroundAndBackground(t *testing.T) {
 			},
 		},
 		{
-			name:      "yt-short-url",
-			input:     "https://youtu.be/dQw4w9WgXcQ",
-			wantMode:  modeYouTube,
-			wantTitle: "dQw4w9WgXcQ",
-			check: func(t *testing.T, a *app, tab *browserTab) {
-				if tab.yt == nil || tab.yt.top() == nil || tab.yt.top().kind != ytPagePlayer || tab.yt.top().video.ID != "dQw4w9WgXcQ" {
-					t.Fatalf("expected yt player for dQw4w9WgXcQ, got %+v", tab.yt)
-				}
-			},
-		},
-		{
 			name:      "douyin-video-url",
 			input:     "https://www.douyin.com/video/7300000000000000000",
 			wantMode:  modeDouyin,
@@ -94,17 +78,6 @@ func TestBrowserTabsOmniboxRoutingForegroundAndBackground(t *testing.T) {
 			check: func(t *testing.T, a *app, tab *browserTab) {
 				if tab.bili == nil || tab.bili.top() == nil || tab.bili.top().kind != biliPageSearch || tab.bili.top().query != "golang" {
 					t.Fatalf("expected bili search for golang, got %+v", tab.bili)
-				}
-			},
-		},
-		{
-			name:      "prefix-yt",
-			input:     "yt: lofi",
-			wantMode:  modeYouTube,
-			wantTitle: "lofi",
-			check: func(t *testing.T, a *app, tab *browserTab) {
-				if tab.yt == nil || tab.yt.top() == nil || tab.yt.top().kind != ytPageSearch || tab.yt.top().query != "lofi" {
-					t.Fatalf("expected yt search for lofi, got %+v", tab.yt)
 				}
 			},
 		},
@@ -176,6 +149,24 @@ func TestBrowserTabsOmniboxRoutingForegroundAndBackground(t *testing.T) {
 	}
 }
 
+// A YouTube link is no platform's now: the omnibox hands it to the system
+// browser and opens no tab.
+func TestBrowserTabsOmniboxYouTubeURLGoesExternal(t *testing.T) {
+	t.Parallel()
+	a := newBrowserOpenTestApp(t)
+	var opened string
+	a.openExternalURL = func(raw string) error { opened = raw; return nil }
+	if !a.browserOpenOmnibox("https://youtu.be/dQw4w9WgXcQ", false) {
+		t.Fatal("browserOpenOmnibox returned false for a YouTube URL")
+	}
+	if opened != "https://youtu.be/dQw4w9WgXcQ" {
+		t.Fatalf("opened externally = %q", opened)
+	}
+	if len(a.browser.tabs) != 1 {
+		t.Fatalf("tabs = %d, want 1 (no YouTube tab)", len(a.browser.tabs))
+	}
+}
+
 func TestBrowserTabsOmniboxPlainKeywordUsesActiveTabMode(t *testing.T) {
 	t.Parallel()
 	a := newBrowserOpenTestApp(t)
@@ -212,14 +203,6 @@ func TestBrowserTabsBackgroundCardOpeners(t *testing.T) {
 		t.Fatalf("bili tab mismatch: mode=%v title=%q", biliTab.mode, biliTab.customTitle)
 	}
 
-	ytTab := a.browserOpenYTVideoTab(yt.Video{ID: "dQw4w9WgXcQ", Title: "YT Test Video"}, true)
-	if ytTab == nil || a.browser.activeID != fg.id || a.browser.tabs[1] != ytTab {
-		t.Fatalf("yt background tab not inserted right after active tab")
-	}
-	if ytTab.mode != modeYouTube || ytTab.customTitle != "YT Test Video" {
-		t.Fatalf("yt tab mismatch: mode=%v title=%q", ytTab.mode, ytTab.customTitle)
-	}
-
 	dyTab := a.browserOpenDouyinVideoTab(modeDouyin, dy.Video{ID: "7301", Desc: "抖音测试视频", Author: "作者甲"}, true)
 	if dyTab == nil || a.browser.activeID != fg.id || a.browser.tabs[1] != dyTab {
 		t.Fatalf("douyin background tab not inserted right after active tab")
@@ -236,8 +219,8 @@ func TestBrowserTabsBackgroundCardOpeners(t *testing.T) {
 		t.Fatalf("tiktok tab mismatch: mode=%v title=%q", ttTab.mode, ttTab.customTitle)
 	}
 
-	if len(a.browser.tabs) != 6 {
-		t.Fatalf("expected 6 total tabs (fg + 4 bg + tail), got %d", len(a.browser.tabs))
+	if len(a.browser.tabs) != 5 {
+		t.Fatalf("expected 5 total tabs (fg + 3 bg + tail), got %d", len(a.browser.tabs))
 	}
 	if a.browser.activeID != fg.id {
 		t.Fatalf("expected foreground tab %d to remain active, got %d", fg.id, a.browser.activeID)
@@ -389,8 +372,8 @@ func TestBrowserTabsOmniboxMatchOpenTabsAndSuggestions(t *testing.T) {
 		tab := a.openModeBrowserTab(modeBili, true)
 		tab.customTitle = fmt.Sprintf("Golang 教程 %d", i)
 	}
-	ytTab := a.openModeBrowserTab(modeYouTube, true)
-	ytTab.customTitle = "LoFi Hip Hop Radio"
+	ttTab := a.openModeBrowserTab(modeTikTok, true)
+	ttTab.customTitle = "LoFi Hip Hop Radio"
 
 	// Seed hub recent history (>4 matches by Title and Author) and searches (>4 matches).
 	for i := 1; i <= 5; i++ {
@@ -403,8 +386,8 @@ func TestBrowserTabsOmniboxMatchOpenTabsAndSuggestions(t *testing.T) {
 		})
 	}
 	a.hub.Record(hub.Item{
-		Source:    hub.YouTube,
-		ID:        "yt-author-match",
+		Source:    hub.TikTok,
+		ID:        "tt-author-match",
 		Title:     "Concurrency Patterns",
 		Author:    "GolangWeekly",
 		WatchedAt: time.Now().Add(time.Minute),
@@ -412,7 +395,7 @@ func TestBrowserTabsOmniboxMatchOpenTabsAndSuggestions(t *testing.T) {
 	for i := 1; i <= 5; i++ {
 		a.hub.RecordSearch(fmt.Sprintf("golang tip %d", i), hub.Bili)
 	}
-	a.hub.RecordSearch("rust async", hub.YouTube)
+	a.hub.RecordSearch("rust async", hub.TikTok)
 
 	// Open a New Tab and make sure it is never included in matched open tabs.
 	nt := a.openNewBrowserTab()
@@ -431,8 +414,8 @@ func TestBrowserTabsOmniboxMatchOpenTabsAndSuggestions(t *testing.T) {
 		}
 	}
 	// Match by mode name / mode title.
-	if got := a.browserOmniboxMatchOpenTabs("youtube", 4); len(got) != 1 || got[0].id != ytTab.id {
-		t.Fatalf("match by mode name youtube = %+v, want ytTab %d", got, ytTab.id)
+	if got := a.browserOmniboxMatchOpenTabs("tiktok", 4); len(got) != 1 || got[0].id != ttTab.id {
+		t.Fatalf("match by mode name tiktok = %+v, want ttTab %d", got, ttTab.id)
 	}
 
 	// Pure prefix with empty rest must return no suggestions.
@@ -452,7 +435,7 @@ func TestBrowserTabsOmniboxMatchOpenTabsAndSuggestions(t *testing.T) {
 		if len(hist) != 4 {
 			t.Fatalf("query %q history = %d, want 4", q, len(hist))
 		}
-		if hist[0].ID != "yt-author-match" {
+		if hist[0].ID != "tt-author-match" {
 			t.Fatalf("query %q expected newest author-matched item first, got %+v", q, hist[0])
 		}
 		if len(searches) != 4 {
@@ -621,18 +604,14 @@ func TestBrowserTabsMatchClipboardURL(t *testing.T) {
 			wantOK:   true,
 		},
 		{
-			name:     "youtube-watch",
-			raw:      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-			wantCand: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-			wantPlat: "YouTube",
-			wantOK:   true,
+			name:   "reject-youtube-watch",
+			raw:    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+			wantOK: false,
 		},
 		{
-			name:     "youtube-short",
-			raw:      "https://youtu.be/dQw4w9WgXcQ",
-			wantCand: "https://youtu.be/dQw4w9WgXcQ",
-			wantPlat: "YouTube",
-			wantOK:   true,
+			name:   "reject-youtube-short",
+			raw:    "https://youtu.be/dQw4w9WgXcQ",
+			wantOK: false,
 		},
 		{
 			name:     "douyin-share-copy",
@@ -717,7 +696,7 @@ func TestBrowserTabsNewTabClipboardBannerRenderClickAndDismiss(t *testing.T) {
 		return func() { changed = nil }
 	}
 
-	clipText := "https://youtu.be/dQw4w9WgXcQ"
+	clipText := "https://www.tiktok.com/@creator/video/7300000000000000000"
 	readCount := 0
 	browserReadClipboard = func() string {
 		readCount++
@@ -745,8 +724,8 @@ func TestBrowserTabsNewTabClipboardBannerRenderClickAndDismiss(t *testing.T) {
 	if readCount != 1 {
 		t.Fatalf("expected clipboard to be read once across back-to-back frames, got %d", readCount)
 	}
-	if !tt.HasText("从剪贴板打开链接") || !tt.HasText("YouTube") {
-		t.Fatal("expected clipboard banner with 从剪贴板打开链接 and YouTube platform badge")
+	if !tt.HasText("从剪贴板打开链接") || !tt.HasText("TikTok") {
+		t.Fatal("expected clipboard banner with 从剪贴板打开链接 and TikTok platform badge")
 	}
 
 	// Middle-click on banner opens the link in a background tab without leaving New Tab.
@@ -765,9 +744,9 @@ func TestBrowserTabsNewTabClipboardBannerRenderClickAndDismiss(t *testing.T) {
 	if len(a.browser.tabs) != 3 {
 		t.Fatalf("expected 3 tabs after middle-clicking clipboard banner, got %d", len(a.browser.tabs))
 	}
-	bgYT := a.browser.tabs[a.browserActiveIndex()+1]
-	if bgYT.mode != modeYouTube || bgYT.customTitle != "dQw4w9WgXcQ" {
-		t.Fatalf("unexpected background clipboard tab: mode=%v title=%q", bgYT.mode, bgYT.customTitle)
+	bgTT := a.browser.tabs[a.browserActiveIndex()+1]
+	if bgTT.mode != modeTikTok || bgTT.customTitle != "7300000000000000000" {
+		t.Fatalf("unexpected background clipboard tab: mode=%v title=%q", bgTT.mode, bgTT.customTitle)
 	}
 
 	// Dismissing hides the banner for the dismissed link.
@@ -810,12 +789,10 @@ func TestBrowserTabsBackgroundOpenersPreserveActiveStateAndSetLastActiveAt(t *te
 	a.query = "keep-me"
 	a.theater = false
 	a.paused = false
-	a.ytTheater = true // verifies YouTube background open does not leak theater=true into foreground!
 	fg := a.browserActiveTab()
 
 	opened := []*browserTab{
 		a.browserOpenBiliVideoTab(bili.Video{BVID: "BV1ab411c7mD", Title: "B站后台"}, true),
-		a.browserOpenYTVideoTab(yt.Video{ID: "dQw4w9WgXcQ", Title: "YT后台"}, true),
 		a.browserOpenDouyinVideoTab(modeDouyin, dy.Video{ID: "7309", Desc: "抖音后台"}, true),
 		a.browserOpenDouyinVideoTab(modeTikTok, dy.Video{ID: "7310", Desc: "TikTok后台"}, true),
 		a.browserOpenSearchTab(modeBili, "后台搜索", true),
@@ -841,7 +818,7 @@ func TestBrowserTabsBackgroundOpenersPreserveActiveStateAndSetLastActiveAt(t *te
 		t.Fatalf("foreground page stack disrupted: got %d pages", len(a.pages))
 	}
 	if a.theater {
-		t.Fatal("background YouTube open leaked a.theater=true into active tab")
+		t.Fatal("background open leaked a.theater=true into active tab")
 	}
 	if a.paused {
 		t.Fatal("background opener paused active tab")

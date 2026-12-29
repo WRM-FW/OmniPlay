@@ -23,7 +23,6 @@ func init() {
 		"搜索全站内容、粘贴视频链接，或快速启动任意平台": "Search across platforms, paste a video URL, or launch any app",
 		"前往或搜索":       "Go or Search",
 		"B站 b:":       "Bilibili b:",
-		"YouTube yt:": "YouTube yt:",
 		"抖音 dy:":      "Douyin dy:",
 		"快速启动":        "Quick Launch",
 		"中键点击可在后台新标签页打开": "Middle-click to open in a background tab",

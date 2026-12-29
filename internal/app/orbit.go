@@ -938,7 +938,7 @@ func (a *app) topRight(c *ui.Context) {
 				}
 			}
 		}
-		if !horizSplit && (a.mode == modeBili || a.mode == modeYouTube) {
+		if !horizSplit && a.mode == modeBili {
 			a.longVideoAccountButton(c, nameW)
 		}
 		if !horizSplit {
@@ -971,13 +971,6 @@ func (a *app) longVideoAccountButton(c *ui.Context, nameW float32) {
 			b := a.bili
 			avatar = func() { a.biliAvatar(c, b, b.account.Avatar, b.account.Name, 22) }
 		}
-	case modeYouTube:
-		if a.yt != nil && a.yt.signedIn {
-			signedIn = true
-			name = ytFirstNonEmpty(a.yt.account.Name, a.yt.account.Handle, "YouTube 账号")
-			y := a.yt
-			avatar = func() { a.ytAvatar(c, y, y.account.Avatar, y.account.Name, 22) }
-		}
 	}
 	label := onOff(signedIn, name, "登录")
 	b := ui.ButtonBase(c.Key("account-long")).Height(32).Padding(0, onOff(nameW > 0 || !signedIn, float32(11), 5), 0, 5).Gap(7).Radius(8).
@@ -998,10 +991,6 @@ func (a *app) longVideoAccountButton(c *ui.Context, nameW float32) {
 			a.ensureBili().accountOpen = true
 		case a.mode == modeBili:
 			a.biliOpenLogin()
-		case a.mode == modeYouTube && signedIn:
-			a.ensureYT().accountOpen = true
-		case a.mode == modeYouTube:
-			a.ytOpenLogin()
 		}
 	}
 }

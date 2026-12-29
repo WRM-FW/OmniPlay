@@ -2,14 +2,14 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/hub"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
-	"douyin/internal/hub"
 )
 
 // newSplitPickerEnv is 抖音 in the main pane with B站 beside it playing
@@ -72,12 +72,13 @@ func TestSplitPickerFillsTheIdleSide(t *testing.T) {
 	shot(t, tt, "split-picker.png")
 }
 
-// The other modes for the side are in the menu under the side bar's name,
-// not a row of buttons over its picks: one click there puts YouTube beside.
-func TestSplitSideModeMenuPutsAModeBeside(t *testing.T) {
+// The side's mode menu is under the side bar's name, not a row of buttons
+// over its picks, and offers B站 alone: the short-video modes and the home
+// never go beside.
+func TestSplitSideModeMenuOffersOnlyBili(t *testing.T) {
 	t.Parallel()
 	a, tt, _, _, _ := newSplitPickerEnv(t)
-	if tt.HasText("副栏看 YouTube") {
+	if tt.HasText("副栏看 哔哩哔哩") {
 		t.Fatalf("the side's modes show before their menu opens: %q", tt.Texts())
 	}
 	click(t, tt, "副栏模式")
@@ -86,9 +87,17 @@ func TestSplitSideModeMenuPutsAModeBeside(t *testing.T) {
 		tt.Frame()
 		a.split.menu = sideMenuMode
 	})
-	click(t, tt, "副栏看 YouTube")
-	if a.split.side != modeYouTube || a.mode != modeDouyin || a.split.menu != sideMenuNone || tt.HasText("副栏看 YouTube") {
-		t.Fatalf("副栏看 YouTube: side %v, main %v, menu %v, texts %q", a.split.side, a.mode, a.split.menu, tt.Texts())
+	if !tt.HasText("副栏看 哔哩哔哩") {
+		t.Fatalf("the side menu lacks B站: %q", tt.Texts())
+	}
+	for _, gone := range []string{"副栏看 抖音", "副栏看 TikTok", "副栏看 OmniPlay", "副栏看 YouTube"} {
+		if tt.HasText(gone) {
+			t.Fatalf("the side menu offers %q: %q", gone, tt.Texts())
+		}
+	}
+	click(t, tt, "副栏看 哔哩哔哩") // already beside: nothing moves
+	if a.split.side != modeBili || a.mode != modeDouyin {
+		t.Fatalf("副栏看 哔哩哔哩: side %v, main %v, texts %q", a.split.side, a.mode, tt.Texts())
 	}
 }
 

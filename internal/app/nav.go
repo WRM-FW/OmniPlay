@@ -82,7 +82,6 @@ func (a *app) navView(c *ui.Context, compact bool, width float32) {
 			})
 			a.navItem(c, modeHome, compact)
 			a.navItem(c, modeBili, compact)
-			a.navItem(c, modeYouTube, compact)
 			a.navShortItem(c, compact)
 			ui.Box(c).Grow(1)
 			a.navRow(c, "nav:settings", tl("设置"), a.settingsOpen, compact, func() {

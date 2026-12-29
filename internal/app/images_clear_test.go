@@ -2,14 +2,14 @@ package app
 
 import (
 	"bytes"
+	"douyin/internal/dy"
+	"douyin/internal/tiktok"
 	"errors"
 	"image"
 	"image/png"
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/tiktok"
 )
 
 func testPNGBytes(t *testing.T, w, h int) []byte {
@@ -224,7 +224,7 @@ func TestGuestLiveSignerBusyGuardsIdleDestroy(t *testing.T) {
 }
 
 func TestCloseAllBrowserTabsClearsImagesReleasesWebViewsAndTrimsHeap(t *testing.T) {
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	var trims atomic.Int32
 	trimDone := make(chan struct{}, 8)
 	a.heapTrimFn = func() {
@@ -255,36 +255,32 @@ func TestCloseAllBrowserTabsClearsImagesReleasesWebViewsAndTrimsHeap(t *testing.
 		t.Fatalf("b.img retained after all Bili tabs closed: len=%d bytes=%d", len(b2.bili.img.m), b2.bili.img.bytes)
 	}
 
-	// Open a solo YouTube tab, switch to New Tab, then close the background YouTube tab.
-	// Background close must still clear its unshared img cache.
-	ytTab := a.openModeBrowserTab(modeYouTube, false)
-	seedLoadedImage(t, ytTab.yt.img, "https://yt.test/c1.png", 12, 12)
-	a.ytWeb.a = a
-	ytDestroyed := false
-	a.ytWeb.v = &ytSigningView{Destroy: func() { ytDestroyed = true }}
+	// Open a solo TikTok tab, switch to New Tab, then close the background
+	// TikTok tab. Background close must still clear the short-video img
+	// cache once no short tab is left.
+	ttTab := a.openModeBrowserTab(modeTikTok, false)
+	a.img = newImages(nil, a.post)
+	seedLoadedImage(t, a.img, "https://tt.test/c1.png", 12, 12)
 
-
-	// Close the initial Douyin tab too, leaving only ytTab + New Tab.
+	// Close the initial Douyin tab too, leaving only ttTab + New Tab. The
+	// TikTok tab still shares a.img, so it survives that close.
 	initialTab := a.browser.tabs[0]
 	a.closeBrowserTab(initialTab.id)
+	if len(a.img.m) == 0 {
+		t.Fatal("closing the Douyin tab cleared a.img while the TikTok tab is still open")
+	}
 
 	nt := a.openNewBrowserTab()
 	if a.browserActiveTab() != nt || nt.kind != browserTabNew {
 		t.Fatal("expected New Tab to be active")
 	}
-	if a.ytWeb.inYouTube() {
-		t.Fatal("ytWeb.inYouTube() returned true while New Tab is active")
-	}
 
-	// Close background ytTab: only New Tab remains.
+	// Close background ttTab: only New Tab remains.
 	a.sheet = &sheet{}
-	a.closeBrowserTab(ytTab.id)
+	a.closeBrowserTab(ttTab.id)
 
-	if len(ytTab.yt.img.m) != 0 || ytTab.yt.img.bytes != 0 {
-		t.Fatalf("background close did not clear unshared yt.img: len=%d bytes=%d", len(ytTab.yt.img.m), ytTab.yt.img.bytes)
-	}
-	if !ytDestroyed || a.ytWeb.v != nil {
-		t.Fatalf("closing last content tab did not release idle ytWeb: destroyed=%v v=%v", ytDestroyed, a.ytWeb.v != nil)
+	if len(a.img.m) != 0 || a.img.bytes != 0 {
+		t.Fatalf("background close did not clear a.img: len=%d bytes=%d", len(a.img.m), a.img.bytes)
 	}
 	if a.sheet != nil {
 		t.Fatal("closing all content tabs left stale a.sheet pinned")
@@ -298,4 +294,3 @@ func TestCloseAllBrowserTabsClearsImagesReleasesWebViewsAndTrimsHeap(t *testing.
 		t.Fatal("expected heapTrimFn to run on tab close")
 	}
 }
-

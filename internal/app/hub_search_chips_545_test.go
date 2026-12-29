@@ -1,14 +1,14 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"douyin/internal/hub"
 	"errors"
 	"image/color"
 	"math"
 	"net/http"
 	"net/url"
 	"testing"
-	"douyin/internal/dy"
-	"douyin/internal/hub"
 )
 
 // #545: Search history dropdown displays wrapping horizontal chips with
@@ -37,14 +37,14 @@ func TestHubRecentSearchChipsWrapColorAndExpand(t *testing.T) {
 	}{
 		{"老词十三", hub.Douyin},
 		{"老词十二", hub.Bili},
-		{"老词十一", hub.YouTube},
+		{"老词十一", hub.TikTok},
 		{"旅行攻略", hub.TikTok},
-		{"美剧预告", hub.YouTube},
+		{"美剧预告", hub.Bili},
 		{"游戏直播", hub.Bili},
 		{"播客访谈", hub.Douyin},
 		{"短剧合集", hub.TikTok},
 		{"TikTok舞", hub.TikTok},
-		{"油管教程", hub.YouTube},
+		{"油管教程", hub.Douyin},
 		{"B站鬼畜", hub.Bili},
 		{"抖音萌宠", hub.Douyin},
 		{"极客评测", hub.Bili},

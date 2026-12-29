@@ -136,7 +136,6 @@ var (
 	douyinAccent  = ui.Hex("#fe2c55")
 	tiktokAccent  = ui.Hex("#fe2c55")
 	biliAccent    = ui.Hex("#fb7299")
-	youtubeAccent = ui.Hex("#ff0033")
 )
 
 // paletteFor returns the window palette for the given appearance and mode
@@ -151,8 +150,6 @@ func paletteFor(dark bool, mode appMode) palette {
 	switch mode {
 	case modeBili:
 		p.badge = biliAccent
-	case modeYouTube:
-		p.badge = youtubeAccent
 	case modeDouyin:
 		p.badge = douyinAccent
 	case modeTikTok:

@@ -8,24 +8,15 @@ import (
 
 	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/yt"
 )
 
-func newTestBrowserApp() (*app, *stubBiliService, *stubYTService) {
+func newTestBrowserApp() (*app, *stubBiliService) {
 	bSvc := &stubBiliService{
 		searchFn: func(_ context.Context, keyword string, _ int) ([]bili.Video, bool, error) {
 			return []bili.Video{{BVID: "BV_" + keyword, Title: "Bili " + keyword}}, false, nil
 		},
 		recommendFn: func(_ context.Context, _ int) ([]bili.Video, error) {
 			return []bili.Video{{BVID: "BV_HOME", Title: "Bili Home"}}, nil
-		},
-	}
-	ySvc := &stubYTService{
-		searchFn: func(_ context.Context, query, _ string) (yt.FeedPage, error) {
-			return yt.FeedPage{Items: []yt.Video{{ID: "YT_" + query, Title: "YT " + query}}}, nil
-		},
-		homeFn: func(_ context.Context, _ string) (yt.FeedPage, error) {
-			return yt.FeedPage{Items: []yt.Video{{ID: "YT_HOME", Title: "YT Home"}}}, nil
 		},
 	}
 	home := &page{title: "引力场", grid: true}
@@ -43,16 +34,13 @@ func newTestBrowserApp() (*app, *stubBiliService, *stubYTService) {
 		newBiliService: func(bili.Config) bili.Service {
 			return bSvc
 		},
-		newYTService: func(yt.Config) yt.Service {
-			return ySvc
-		},
 	}
-	return a, bSvc, ySvc
+	return a, bSvc
 }
 
 func TestBrowserTabsMultiInstanceBiliAndDouyinIsolation(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 	if !a.browser.on || len(a.browser.tabs) != 1 {
 		t.Fatalf("expected 1 initial tab, got on=%v len=%d", a.browser.on, len(a.browser.tabs))
@@ -133,7 +121,7 @@ func TestBrowserTabsMultiInstanceBiliAndDouyinIsolation(t *testing.T) {
 
 func TestBrowserTabsInstantSuspendAndResume(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 
 	// Switching tabs preserves live simultaneous background playback (does NOT
@@ -181,32 +169,29 @@ func TestBrowserTabsInstantSuspendAndResume(t *testing.T) {
 		t.Fatal("expected sleeping Bilibili tab to report playing=false")
 	}
 
-	// YouTube: switching tabs keeps decoder alive; closing releases decoder and preserves resume.
-	y1 := a.openModeBrowserTab(modeYouTube, false)
-	ytFP := &fakeHGVideoPlayer{playing: true, pos: 95 * time.Second, dur: 300 * time.Second}
-	y1.yt.player = &ytPlayer{
-		video: yt.Video{ID: "YT1", Title: "YT Video"},
-		pl:    players{vp: ytFP},
+	// TikTok: switching tabs keeps decoder alive; closing releases it and
+	// keeps the tab's pages for reopening.
+	tt1 := a.openModeBrowserTab(modeTikTok, false)
+	ttFP := &fakeHGVideoPlayer{playing: true, pos: 95 * time.Second, dur: 300 * time.Second}
+	ttSlot := &slot{v: dy.Video{ID: "tt1", Desc: "TikTok Video"}, players: players{vp: ttFP}, resume: 95 * time.Second}
+	a.pages = []*page{{title: "For You", list: []*slot{ttSlot}}}
+	a.paused = false
+	if !a.browserTabPlaying(tt1) {
+		t.Fatal("expected active playing TikTok tab to report playing=true")
 	}
-	y1.yt.stack = []*ytPage{{kind: ytPagePlayer, video: y1.yt.player.video}}
-	y1.yt.img.m["https://i.ytimg.com/vi/YT1/hqdefault.jpg"] = &picture{}
-
-	_ = a.openModeBrowserTab(modeYouTube, false)
-	if ytFP.closed || y1.yt.player.pl.vp != ytFP {
-		t.Fatal("switching tabs must keep outgoing YouTube tab's decoder alive")
+	_ = a.openModeBrowserTab(modeTikTok, false)
+	if ttFP.closed || ttSlot.vp != ttFP {
+		t.Fatal("switching tabs must keep outgoing TikTok tab's decoder alive")
 	}
-	if !a.browserTabPlaying(y1) {
-		t.Fatal("expected live background YouTube tab to report playing=true")
+	if !a.browserTabPlaying(tt1) {
+		t.Fatal("expected live background TikTok tab to report playing=true")
 	}
-	a.closeBrowserTab(y1.id)
-	if !ytFP.closed || y1.yt.player.pl.vp != nil {
-		t.Fatal("expected closed YouTube tab's decoder to be closed")
+	a.closeBrowserTab(tt1.id)
+	if !ttFP.closed || ttSlot.vp != nil {
+		t.Fatal("expected closed TikTok tab's decoder to be closed")
 	}
-	if y1.yt.player.resume != 95*time.Second {
-		t.Fatalf("expected closed YouTube tab resume=95s, got %v", y1.yt.player.resume)
-	}
-	if len(y1.yt.img.m) == 0 {
-		t.Fatal("expected shared YouTube cover cache to survive when sibling YT tab exists")
+	if tt1.short == nil || len(tt1.short.pages) != 1 || len(tt1.short.pages[0].list) != 1 {
+		t.Fatal("expected closed TikTok tab's page stack to remain intact for reopening")
 	}
 
 	// Douyin: switching tabs keeps slot & held decoders alive; sleeping releases them while preserving pages & resume.
@@ -245,7 +230,7 @@ func TestBrowserTabsInstantSuspendAndResume(t *testing.T) {
 
 func TestBrowserTabsRunInBackgroundTabNonDisruptive(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 	fg := a.browser.tabs[0]
 
@@ -257,7 +242,7 @@ func TestBrowserTabsRunInBackgroundTabNonDisruptive(t *testing.T) {
 	a.query = "foreground-query"
 
 	bgBili := a.openModeBrowserTab(modeBili, true)
-	bgYT := a.openModeBrowserTab(modeYouTube, true)
+	bgTT := a.openModeBrowserTab(modeTikTok, true)
 	bgDY := a.openModeBrowserTab(modeDouyin, true)
 
 	if a.browser.activeID != fg.id || a.mode != modeDouyin {
@@ -282,9 +267,10 @@ func TestBrowserTabsRunInBackgroundTabNonDisruptive(t *testing.T) {
 		t.Fatalf("expected background bili resume=5s, got %v", bgBili.bili.player.resume)
 	}
 
-	// Run YouTube search in background YT tab and verify async results populate via ownsYT.
-	a.browserRunInTab(bgYT, func() {
-		a.ytSearch("background-yt")
+	// Run a search in the background TikTok tab; it lands in that tab's own
+	// session without touching the foreground.
+	a.browserRunInTab(bgTT, func() {
+		a.search("background-tt")
 	})
 
 	// Run Douyin navigation in background Douyin tab and verify foreground Douyin is completely untouched.
@@ -316,28 +302,27 @@ func TestBrowserTabsRunInBackgroundTabNonDisruptive(t *testing.T) {
 		t.Fatalf("background Douyin tab state not captured: %+v", bgDY.short)
 	}
 
-	// Drain posted async callbacks: BOTH background Bili and background YT searches must populate
-	// even though Douyin fg tab is active!
+	if bgTT.short == nil || bgTT.short.query != "background-tt" {
+		t.Fatalf("background TikTok search not captured: %+v", bgTT.short)
+	}
+	// Drain posted async callbacks: the background Bili search must populate
+	// even though the Douyin fg tab is active!
 	drain(t, a, func() bool {
 		bTop := bgBili.bili.top()
-		yTop := bgYT.yt.top()
-		return bTop != nil && bTop.results.loaded && yTop != nil && yTop.results.loaded
+		return bTop != nil && bTop.results.loaded
 	})
 	if got := bgBili.bili.top().results.items; len(got) != 1 || got[0].BVID != "BV_background-bili" {
 		t.Fatalf("background Bili async search did not land: %+v", got)
-	}
-	if got := bgYT.yt.top().results.items; len(got) != 1 || got[0].ID != "YT_background-yt" {
-		t.Fatalf("background YT async search did not land: %+v", got)
 	}
 }
 
 func TestBrowserTabsPinMuteDuplicateCloseReopenModeSwitchAndRoundTrip(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
 	t2 := a.openModeBrowserTab(modeBili, false)
-	t3 := a.openModeBrowserTab(modeYouTube, false)
+	t3 := a.openModeBrowserTab(modeTikTok, false)
 
 	// Pinning t3 moves it to the pinned prefix ahead of unpinned tabs.
 	a.togglePinBrowserTab(t3.id)
@@ -360,11 +345,11 @@ func TestBrowserTabsPinMuteDuplicateCloseReopenModeSwitchAndRoundTrip(t *testing
 		t.Fatal("pinned tab must not be closed")
 	}
 
-	// Mode switch from New Tab Page converts active tab into a fresh YouTube session.
+	// Mode switch from New Tab Page converts active tab into a fresh TikTok session.
 	a.activateBrowserTab(nt.id)
-	a.changeMainMode(modeYouTube, false)
-	if nt.kind != browserTabMode || nt.mode != modeYouTube || nt.yt == nil || nt.yt == t3.yt {
-		t.Fatalf("expected New Tab converted to isolated YT tab: kind=%v mode=%v sameYT=%v", nt.kind, nt.mode, nt.yt == t3.yt)
+	a.changeMainMode(modeTikTok, false)
+	if nt.kind != browserTabMode || nt.mode != modeTikTok || nt.short == nil || nt.short == t3.short {
+		t.Fatalf("expected New Tab converted to isolated TikTok tab: kind=%v mode=%v sameShort=%v", nt.kind, nt.mode, nt.short == t3.short)
 	}
 
 	// Mode switch inside an active mode tab converts only that tab without clobbering sibling Bili tab t2.
@@ -448,7 +433,7 @@ func TestBrowserTabsPinMuteDuplicateCloseReopenModeSwitchAndRoundTrip(t *testing
 
 func TestBrowserTabsTitlesAcrossModes(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 
 	nt := &browserTab{id: 100, kind: browserTabNew}
@@ -477,15 +462,19 @@ func TestBrowserTabsTitlesAcrossModes(t *testing.T) {
 		t.Fatalf("bili space title = %q", got)
 	}
 
-	ytTab := &browserTab{
-		id: 103, kind: browserTabMode, mode: modeYouTube,
-		yt: &ytApp{
-			stack:  []*ytPage{{kind: ytPagePlayer}},
-			player: &ytPlayer{video: yt.Video{Title: "System Design Deep Dive"}},
+	ttTab := &browserTab{
+		id: 103, kind: browserTabMode, mode: modeTikTok,
+		short: &shortTabSession{
+			mode: modeTikTok,
+			pages: []*page{{
+				title: "For You",
+				idx:   0,
+				list:  []*slot{{v: dy.Video{Desc: "System Design Deep Dive"}}},
+			}},
 		},
 	}
-	if got := a.browserTabTitle(ytTab); got != "System Design Deep Dive" {
-		t.Fatalf("yt video title = %q", got)
+	if got := a.browserTabTitle(ttTab); got != "System Design Deep Dive" {
+		t.Fatalf("tiktok video title = %q", got)
 	}
 
 	dySnippetTab := &browserTab{

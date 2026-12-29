@@ -12,39 +12,37 @@ import (
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 	"douyin/internal/hub"
-	"douyin/internal/yt"
 )
 
 func TestBrowserTabsSimultaneousPlaybackAndVisualDetach(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	baseNow := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 	a.now = func() time.Time { return baseNow }
 	a.volume = 0.75
 	a.setBrowserMode(true)
 
-	// Mount a YouTube tab with an active player and verify switching away
+	// Mount a TikTok tab with an active player and verify switching away
 	// detaches ONLY visuals without closing the player.
-	ytTab := a.openModeBrowserTab(modeYouTube, false)
-	ytFP := &fakeHGVideoPlayer{playing: true}
-	ytTab.yt.player = &ytPlayer{video: yt.Video{ID: "YT_BG"}, pl: players{vp: ytFP}}
-	ytTab.yt.stack = []*ytPage{{kind: ytPagePlayer, video: ytTab.yt.player.video}}
+	ttTab := a.openModeBrowserTab(modeTikTok, false)
+	ttFP := &fakeHGVideoPlayer{playing: true}
+	a.pages = []*page{{list: []*slot{{v: dy.Video{ID: "tt-bg"}, players: players{vp: ttFP}}}}}
 	a.web.layout = true
 	a.ttWeb.layout = true
 
 	// Open a Bilibili tab and verify ytTab keeps playing in the background.
 	biliTab := a.openModeBrowserTab(modeBili, false)
-	if ytFP.closed {
-		t.Fatal("switching away from YouTube tab must not close its player")
+	if ttFP.closed {
+		t.Fatal("switching away from TikTok tab must not close its player")
 	}
 	if a.web.layout || a.ttWeb.layout {
 		t.Fatal("switching tabs must hide web/ttWeb layout overlays")
 	}
-	if !a.browserTabPlaying(ytTab) {
-		t.Fatal("expected background YouTube tab to report playing=true")
+	if !a.browserTabPlaying(ttTab) {
+		t.Fatal("expected background TikTok tab to report playing=true")
 	}
 
-	// Start Bili playback and switch back to YouTube: Bili keeps playing.
+	// Start Bili playback and switch back to TikTok: Bili keeps playing.
 	biliFP := &fakeHGVideoPlayer{playing: true, pos: 30 * time.Second, dur: 180 * time.Second}
 	biliTab.bili.player = &biliPlayer{
 		video: bili.Video{BVID: "BV1BG", Title: "后台B站", Cover: "https://example.com/bili.jpg"},
@@ -52,21 +50,21 @@ func TestBrowserTabsSimultaneousPlaybackAndVisualDetach(t *testing.T) {
 	}
 	biliTab.bili.stack = []*biliPage{{kind: biliPagePlayer, video: biliTab.bili.player.video}}
 
-	a.activateBrowserTab(ytTab.id)
+	a.activateBrowserTab(ttTab.id)
 	if biliFP.closed || !a.browserTabPlaying(biliTab) {
-		t.Fatal("expected Bili tab to keep playing in background after switching back to YouTube")
+		t.Fatal("expected Bili tab to keep playing in background after switching back to TikTok")
 	}
-	if ytFP.closed {
-		t.Fatal("expected returning to YouTube tab to keep its player running")
+	if ttFP.closed {
+		t.Fatal("expected returning to TikTok tab to keep its player running")
 	}
-	if a.yt != ytTab.yt {
-		t.Fatal("expected ytTab.yt mounted as active")
+	if a.mode != modeTikTok || a.browser.activeID != ttTab.id {
+		t.Fatal("expected ttTab mounted as active")
 	}
 }
 
 func TestBrowserTabsAutoPipHandoff(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 	a.browser.autoPip = true
 
@@ -79,7 +77,7 @@ func TestBrowserTabsAutoPipHandoff(t *testing.T) {
 	b1.bili.stack = []*biliPage{{kind: biliPagePlayer, video: b1.bili.player.video}}
 
 	// Leaving actively playing Bilibili tab triggers Auto-PiP and records autoPipTabID.
-	y1 := a.openModeBrowserTab(modeYouTube, false)
+	y1 := a.openModeBrowserTab(modeTikTok, false)
 	if !a.pipOn || a.browser.autoPipTabID != b1.id {
 		t.Fatalf("expected auto-PiP enabled for b1: pipOn=%v autoPipTabID=%d want=%d", a.pipOn, a.browser.autoPipTabID, b1.id)
 	}
@@ -106,15 +104,15 @@ func TestBrowserTabsAutoPipHandoff(t *testing.T) {
 
 func TestBrowserTabsIndependentVolumeAndMuteAllModes(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.volume = 1.5
 	a.volumeBoost = true
 	a.muted = false
 	a.setBrowserMode(true)
 
-	dyTab := a.browser.tabs[0]
-	dyFP := &fakeHGVideoPlayer{playing: true}
-	a.feed.list = []*slot{{v: dy.Video{ID: "dy1"}, players: players{vp: dyFP}}}
+	ddTab := a.browser.tabs[0]
+	ddFP := &fakeHGVideoPlayer{playing: true}
+	a.feed.list = []*slot{{v: dy.Video{ID: "dy1"}, players: players{vp: ddFP}}}
 	a.feed.idx = 0
 	a.pages = []*page{a.feed}
 
@@ -122,50 +120,51 @@ func TestBrowserTabsIndependentVolumeAndMuteAllModes(t *testing.T) {
 	bFP := &fakeHGVideoPlayer{playing: true}
 	bTab.bili.player = &biliPlayer{video: bili.Video{BVID: "BV_VOL"}, pl: players{vp: bFP}}
 
-	yTab := a.openModeBrowserTab(modeYouTube, false)
-	yFP := &fakeHGVideoPlayer{playing: true}
-	yTab.yt.player = &ytPlayer{video: yt.Video{ID: "YT_VOL"}, pl: players{vp: yFP}}
+	tTab := a.openModeBrowserTab(modeTikTok, false)
+	tFP := &fakeHGVideoPlayer{playing: true}
+	a.pages = []*page{{list: []*slot{{v: dy.Video{ID: "tt-vol"}, players: players{vp: tFP}}}}}
+	tTab.short.pages = a.pages
 
 	// Apply volumes to all tabs: all receive boost gain 1.5 unmuted.
 	a.browserApplyAllBackgroundVolumes()
-	for name, fp := range map[string]*fakeHGVideoPlayer{"dy": dyFP, "bili": bFP, "yt": yFP} {
+	for name, fp := range map[string]*fakeHGVideoPlayer{"dy": ddFP, "bili": bFP, "tt": tFP} {
 		if fp.muted || fp.volume != 1.5 {
 			t.Fatalf("%s expected muted=false vol=1.5, got muted=%v vol=%v", name, fp.muted, fp.volume)
 		}
 	}
 
-	// Mute only bTab (background tab): only bFP is muted; active tab stays yTab; global a.muted stays false.
+	// Mute only bTab (background tab): only bFP is muted; active tab stays tTab; global a.muted stays false.
 	a.toggleMuteBrowserTab(bTab.id)
-	if a.browser.activeID != yTab.id || a.muted {
+	if a.browser.activeID != tTab.id || a.muted {
 		t.Fatalf("muting background tab corrupted active/global state: active=%d a.muted=%v", a.browser.activeID, a.muted)
 	}
 	if !bFP.muted || bFP.volume != 0 {
 		t.Fatalf("bTab expected muted=true vol=0, got muted=%v vol=%v", bFP.muted, bFP.volume)
 	}
-	if yFP.muted || yFP.volume != 1.5 || dyFP.muted || dyFP.volume != 1.5 {
+	if tFP.muted || tFP.volume != 1.5 || ddFP.muted || ddFP.volume != 1.5 {
 		t.Fatal("muting bTab must not affect sibling tabs")
 	}
 
-	// muteOtherBrowserTabs(yTab.id) mutes dyTab and bTab while keeping yTab unmuted.
-	a.muteOtherBrowserTabs(yTab.id)
-	if !dyTab.muted || !dyFP.muted || dyFP.volume != 0 {
-		t.Fatalf("expected dyTab muted by muteOtherBrowserTabs: tab=%v fpMuted=%v fpVol=%v", dyTab.muted, dyFP.muted, dyFP.volume)
+	// muteOtherBrowserTabs(tTab.id) mutes ddTab and bTab while keeping tTab unmuted.
+	a.muteOtherBrowserTabs(tTab.id)
+	if !ddTab.muted || !ddFP.muted || ddFP.volume != 0 {
+		t.Fatalf("expected ddTab muted by muteOtherBrowserTabs: tab=%v fpMuted=%v fpVol=%v", ddTab.muted, ddFP.muted, ddFP.volume)
 	}
-	if yTab.muted || yFP.muted || yFP.volume != 1.5 {
-		t.Fatalf("expected yTab to remain unmuted: tab=%v fpMuted=%v fpVol=%v", yTab.muted, yFP.muted, yFP.volume)
+	if tTab.muted || tFP.muted || tFP.volume != 1.5 {
+		t.Fatalf("expected tTab to remain unmuted: tab=%v fpMuted=%v fpVol=%v", tTab.muted, tFP.muted, tFP.volume)
 	}
 
-	// Global mute silences yTab too without flipping yTab.muted.
+	// Global mute silences tTab too without flipping tTab.muted.
 	a.globalMute = true
 	a.browserApplyAllBackgroundVolumes()
-	if yTab.muted || !yFP.muted || yFP.volume != 0 {
-		t.Fatalf("expected globalMute to silence yFP while keeping yTab.muted=false: tab=%v fpMuted=%v fpVol=%v", yTab.muted, yFP.muted, yFP.volume)
+	if tTab.muted || !tFP.muted || tFP.volume != 0 {
+		t.Fatalf("expected globalMute to silence tFP while keeping tTab.muted=false: tab=%v fpMuted=%v fpVol=%v", tTab.muted, tFP.muted, tFP.volume)
 	}
 }
 
 func TestBrowserTabsBackgroundTickAndIdleAutoSleep(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	now := time.Date(2026, 6, 1, 10, 0, 0, 0, time.UTC)
 	a.now = func() time.Time { return now }
 	a.setBrowserMode(true)
@@ -179,12 +178,10 @@ func TestBrowserTabsBackgroundTickAndIdleAutoSleep(t *testing.T) {
 		pl:     players{vp: idleFP},
 	}
 
-	playingTab := a.openModeBrowserTab(modeYouTube, false)
-	playFP := &fakeHGVideoPlayer{playing: true, pos: 20 * time.Second, dur: 120 * time.Second}
-	playingTab.yt.player = &ytPlayer{
-		video: yt.Video{ID: "YT_PLAY"},
-		pl:    players{vp: playFP},
-	}
+	playingTab := a.openModeBrowserTab(modeTikTok, false)
+	pladFP := &fakeHGVideoPlayer{playing: true, pos: 20 * time.Second, dur: 120 * time.Second}
+	a.pages = []*page{{list: []*slot{{v: dy.Video{ID: "tt-play"}, players: players{vp: pladFP}}}}}
+	playingTab.short.pages = a.pages
 
 	pinnedTab := a.openModeBrowserTab(modeHome, false)
 	a.togglePinBrowserTab(pinnedTab.id)
@@ -221,7 +218,7 @@ func TestBrowserTabsBackgroundTickAndIdleAutoSleep(t *testing.T) {
 	if idleTab.bili.player.resume != 12*time.Second {
 		t.Fatalf("expected auto-slept tab resume=12s, got %v", idleTab.bili.player.resume)
 	}
-	if playingTab.sleeping || playFP.closed {
+	if playingTab.sleeping || pladFP.closed {
 		t.Fatal("actively playing background tab must NOT auto-sleep")
 	}
 	if pinnedTab.sleeping {
@@ -245,7 +242,7 @@ func TestBrowserTabsBackgroundTickAndIdleAutoSleep(t *testing.T) {
 
 func TestBrowserTabsPreviewSnapshotAcrossModes(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
 
 	bTab := a.openModeBrowserTab(modeBili, false)
@@ -286,24 +283,27 @@ func TestBrowserTabsPreviewSnapshotAcrossModes(t *testing.T) {
 		t.Fatalf("expected sleeping preview status, got %+v", info)
 	}
 
-	// A YouTube tab previews its video's cover.
-	ytTab := &browserTab{
-		id: 501, kind: browserTabMode, mode: modeYouTube,
-		yt: &ytApp{player: &ytPlayer{video: yt.Video{Title: "深潜", Cover: "https://example.com/yt.jpg"}, paused: true}},
+	// A TikTok tab previews its video's cover.
+	ttTab := &browserTab{
+		id: 501, kind: browserTabMode, mode: modeTikTok,
+		short: &shortTabSession{mode: modeTikTok, paused: true, pages: []*page{{list: []*slot{{
+			v:       dy.Video{Desc: "深潜", Cover: "https://example.com/tt.jpg"},
+			players: players{vp: &fakeHGVideoPlayer{}},
+		}}}}},
 	}
-	if ytInfo := a.browserTabPreview(ytTab); ytInfo.coverURL != "https://example.com/yt.jpg" || ytInfo.status != tl("暂停") {
-		t.Fatalf("unexpected yt preview: %+v", ytInfo)
+	if ttInfo := a.browserTabPreview(ttTab); ttInfo.coverURL != "https://example.com/tt.jpg" || ttInfo.status != tl("暂停") {
+		t.Fatalf("unexpected tt preview: %+v", ttInfo)
 	}
 }
 
 func TestBrowserTabsGroupsCRUD(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.volume = 0.8
 	a.setBrowserMode(true)
 	t1 := a.browser.tabs[0]
 	t2 := a.openModeBrowserTab(modeBili, false)
-	t3 := a.openModeBrowserTab(modeYouTube, false)
+	t3 := a.openModeBrowserTab(modeTikTok, false)
 
 	// Pin t2 first; adding t2 to a group must unpin it cleanly.
 	a.togglePinBrowserTab(t2.id)
@@ -336,12 +336,13 @@ func TestBrowserTabsGroupsCRUD(t *testing.T) {
 
 	// Mute whole group applies directly to member players.
 	bFP := &fakeHGVideoPlayer{playing: true, volume: 0.8}
-	yFP := &fakeHGVideoPlayer{playing: true, volume: 0.8}
+	ttFP := &fakeHGVideoPlayer{playing: true, volume: 0.8}
 	t2.bili.player = &biliPlayer{video: bili.Video{BVID: "BV_G"}, pl: players{vp: bFP}}
-	t3.yt.player = &ytPlayer{video: yt.Video{ID: "YT_G"}, pl: players{vp: yFP}}
+	t3.short.pages = []*page{{list: []*slot{{v: dy.Video{ID: "tt-g"}, players: players{vp: ttFP}}}}}
+	a.pages = t3.short.pages
 	a.muteBrowserTabGroup(g1.id, true)
-	if !t2.muted || !t3.muted || !bFP.muted || !yFP.muted || t1.muted {
-		t.Fatalf("muteBrowserTabGroup failed: t1=%v t2=%v t3=%v bFP=%v yFP=%v", t1.muted, t2.muted, t3.muted, bFP.muted, yFP.muted)
+	if !t2.muted || !t3.muted || !bFP.muted || !ttFP.muted || t1.muted {
+		t.Fatalf("muteBrowserTabGroup failed: t1=%v t2=%v t3=%v bFP=%v ttFP=%v", t1.muted, t2.muted, t3.muted, bFP.muted, ttFP.muted)
 	}
 
 	// Removing last tabs from g1 automatically prunes empty group.
@@ -376,23 +377,23 @@ func TestBrowserTabsGroupsCRUD(t *testing.T) {
 
 func TestBrowserTabsBackForwardReloadAndCloseShortcut(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.setBrowserMode(true)
-	dyTab := a.browser.tabs[0]
+	ddTab := a.browser.tabs[0]
 
 	// Douyin back/forward.
-	if a.browserTabCanGoBack(dyTab) || a.browserTabCanGoForward(dyTab) {
+	if a.browserTabCanGoBack(ddTab) || a.browserTabCanGoForward(ddTab) {
 		t.Fatal("fresh Douyin tab should have neither back nor forward")
 	}
 	p2 := &page{title: "搜索：测试", grid: true, query: "测试"}
 	a.pages = append(a.pages, p2)
-	if !a.browserTabCanGoBack(dyTab) {
+	if !a.browserTabCanGoBack(ddTab) {
 		t.Fatal("expected Douyin tab to support back")
 	}
-	if !a.browserTabGoBack() || len(a.pages) != 1 || !a.browserTabCanGoForward(dyTab) {
-		t.Fatalf("Douyin back failed: pages=%d canFwd=%v", len(a.pages), a.browserTabCanGoForward(dyTab))
+	if !a.browserTabGoBack() || len(a.pages) != 1 || !a.browserTabCanGoForward(ddTab) {
+		t.Fatalf("Douyin back failed: pages=%d canFwd=%v", len(a.pages), a.browserTabCanGoForward(ddTab))
 	}
-	if !a.browserTabGoForward() || len(a.pages) != 2 || a.cur() != p2 || a.browserTabCanGoForward(dyTab) {
+	if !a.browserTabGoForward() || len(a.pages) != 2 || a.cur() != p2 || a.browserTabCanGoForward(ddTab) {
 		t.Fatalf("Douyin forward failed: pages=%d cur=%v", len(a.pages), a.cur())
 	}
 
@@ -417,7 +418,7 @@ func TestBrowserTabsBackForwardReloadAndCloseShortcut(t *testing.T) {
 	if !a.browserHandleCloseShortcut(nil) {
 		t.Fatal("expected Cmd+W to close active tab when multiple tabs exist")
 	}
-	// Close remaining dyTab -> leaves sole New Tab.
+	// Close remaining ddTab -> leaves sole New Tab.
 	if !a.browserHandleCloseShortcut(nil) {
 		t.Fatal("expected Cmd+W to close last mode tab and spawn sole New Tab")
 	}
@@ -432,7 +433,7 @@ func TestBrowserTabsBackForwardReloadAndCloseShortcut(t *testing.T) {
 func TestBrowserTabsShutdownReleasesBackgroundAndPreservesSession(t *testing.T) {
 	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.loadSettings(file)
 	hlog, err := hub.OpenLog(filepath.Join(t.TempDir(), "hub.json"))
 	if err != nil {
@@ -442,9 +443,9 @@ func TestBrowserTabsShutdownReleasesBackgroundAndPreservesSession(t *testing.T) 
 	a.setBrowserMode(true)
 
 	// Foreground Douyin tab initially, with a playing video slot.
-	dyTab := a.browser.tabs[0]
-	dyFP := &fakeHGVideoPlayer{playing: true, pos: 15 * time.Second, dur: 60 * time.Second}
-	a.feed.list = []*slot{{v: dy.Video{ID: "dy-bg"}, players: players{vp: dyFP}}}
+	ddTab := a.browser.tabs[0]
+	ddFP := &fakeHGVideoPlayer{playing: true, pos: 15 * time.Second, dur: 60 * time.Second}
+	a.feed.list = []*slot{{v: dy.Video{ID: "dy-bg"}, players: players{vp: ddFP}}}
 	a.feed.idx = 0
 	a.pages = []*page{a.feed}
 
@@ -462,10 +463,10 @@ func TestBrowserTabsShutdownReleasesBackgroundAndPreservesSession(t *testing.T) 
 	a.browser.closed = append(a.browser.closed, &browserTab{
 		id:   9999,
 		kind: browserTabMode,
-		mode: modeYouTube,
-		yt: &ytApp{
-			player: &ytPlayer{
-				video: yt.Video{ID: "YT_CLOSED"},
+		mode: modeBili,
+		bili: &biliApp{
+			player: &biliPlayer{
+				video: bili.Video{BVID: "BV_CLOSED"},
 				pl:    players{vp: closedFP},
 			},
 		},
@@ -474,19 +475,20 @@ func TestBrowserTabsShutdownReleasesBackgroundAndPreservesSession(t *testing.T) 
 	// Put tabs into a group to verify groups are preserved too.
 	grp := a.createBrowserTabGroup("追剧组", "#3b82f6", biliTab.id)
 
-	// Active foreground YouTube tab with live player and a fresh search pushed right before shutdown.
-	ytTab := a.openModeBrowserTab(modeYouTube, false)
-	ytFP := &fakeHGVideoPlayer{playing: true, pos: 25 * time.Second, dur: 120 * time.Second}
-	a.yt.player = &ytPlayer{video: yt.Video{ID: "YT_ACTIVE", Title: "Active YT"}, pl: players{vp: ytFP}}
-	a.yt.stack = []*ytPage{{kind: ytPageSearch, title: "搜索：fresh-query", query: "fresh-query", results: newYTVideoList()}}
+	// Active foreground TikTok tab with live player and a fresh search pushed right before shutdown.
+	ttTab := a.openModeBrowserTab(modeTikTok, false)
+	ttFP := &fakeHGVideoPlayer{playing: true, pos: 25 * time.Second, dur: 120 * time.Second}
+	a.pages = []*page{{title: "搜索：fresh-query", grid: true, query: "fresh-query",
+		list: []*slot{{v: dy.Video{ID: "tt-active", Desc: "Active TT"}, players: players{vp: ttFP}}}}}
+	ttTab.short.pages = a.pages
 
 	a.shutdownBeforeDestroy()
 
 	// Every active, background, and closed media resource must be released.
-	if !ytFP.closed {
-		t.Fatal("expected active YouTube player closed on shutdown")
+	if !ttFP.closed {
+		t.Fatal("expected active TikTok player closed on shutdown")
 	}
-	if !dyFP.closed {
+	if !ddFP.closed {
 		t.Fatal("expected background Douyin player closed on shutdown")
 	}
 	if !biliFP.closed || biliTab.bili.player.pl.vp != nil {
@@ -504,7 +506,7 @@ func TestBrowserTabsShutdownReleasesBackgroundAndPreservesSession(t *testing.T) 
 	if len(a.browser.tabs) != 3 || len(a.browser.groups) != 1 || a.browser.groups[0].id != grp.id {
 		t.Fatalf("shutdown clobbered browser session: tabs=%d groups=%d", len(a.browser.tabs), len(a.browser.groups))
 	}
-	if ytTab.yt == nil {
+	if ttTab.short == nil {
 		t.Fatal("browserPrepareShutdown did not capture active tab before flush")
 	}
 
@@ -522,12 +524,12 @@ func TestBrowserTabsShutdownReleasesBackgroundAndPreservesSession(t *testing.T) 
 	if disk.BrowserSavedTabs[2].Query != "fresh-query" {
 		t.Fatalf("expected active tab fresh search query persisted, got %+v", disk.BrowserSavedTabs[2])
 	}
-	_ = dyTab
+	_ = ddTab
 }
 
 func TestBrowserTabsBackgroundTickAutoNextAndProgressSync(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	now := time.Date(2026, 6, 1, 14, 0, 0, 0, time.UTC)
 	a.now = func() time.Time { return now }
 	a.volume = 0.8
@@ -567,17 +569,15 @@ func TestBrowserTabsBackgroundTickAutoNextAndProgressSync(t *testing.T) {
 	}
 	bPlTab.bili.stack = []*biliPage{{kind: biliPagePlayer, video: plItems[0]}}
 
-	// 3. Background YouTube tab for progress sync.
-	ytTab := a.openModeBrowserTab(modeYouTube, false)
-	ytFP := &fakeHGVideoPlayer{playing: true, pos: 17 * time.Second, dur: 200 * time.Second}
-	ytTab.yt.player = &ytPlayer{video: yt.Video{ID: "YT_SYNC"}, pl: players{vp: ytFP}}
+	// 3. Background Bili tab for progress sync.
+	syncTab := a.openModeBrowserTab(modeBili, false)
+	syncFP := &fakeHGVideoPlayer{playing: true, pos: 17 * time.Second, dur: 200 * time.Second}
+	syncTab.bili.player = &biliPlayer{video: bili.Video{BVID: "BV_SYNC"}, pl: players{vp: syncFP}}
 
-	// Open a foreground Bili tab and install a sentinel foreground a.yt pointer
+	// Open a foreground Bili tab and keep a sentinel foreground a.bili pointer
 	// to verify background ticks never switch active tab or mutate it.
 	fgBiliTab := a.openModeBrowserTab(modeBili, false)
 	fgBiliPtr := a.bili
-	fgYTPtr := &ytApp{}
-	a.yt = fgYTPtr
 
 	// Tick 1: mid-playback progress sync + playlist EOF advancement.
 	now = now.Add(time.Second)
@@ -589,8 +589,8 @@ func TestBrowserTabsBackgroundTickAutoNextAndProgressSync(t *testing.T) {
 	if pl.pos != 1 || bPlTab.bili.player.video.BVID != "BV_PL_2" {
 		t.Fatalf("background Bili playlist auto-next failed: pos=%d bvid=%q", pl.pos, bPlTab.bili.player.video.BVID)
 	}
-	if ytTab.yt.player.lastAt != 17*time.Second || ytTab.yt.player.resume != 17*time.Second {
-		t.Fatalf("background YT sync failed: lastAt=%v resume=%v", ytTab.yt.player.lastAt, ytTab.yt.player.resume)
+	if syncTab.bili.player.lastAt != 17*time.Second || syncTab.bili.player.resume != 17*time.Second {
+		t.Fatalf("background Bili sync failed: lastAt=%v resume=%v", syncTab.bili.player.lastAt, syncTab.bili.player.resume)
 	}
 	// Trigger EOF on the background Bili multi-part tab.
 	bPartFP.pos = 100 * time.Second
@@ -604,9 +604,9 @@ func TestBrowserTabsBackgroundTickAutoNextAndProgressSync(t *testing.T) {
 			bPartTab.bili.player.partIdx, bPartTab.bili.player.finished, bPartTab.bili.player.paused, bPartFP.closed)
 	}
 	// Verify active tab and foreground mode pointers were never mutated.
-	if a.browser.activeID != fgBiliTab.id || a.bili != fgBiliPtr || a.yt != fgYTPtr {
-		t.Fatalf("background auto-next mutated foreground state: activeID=%d want=%d biliSame=%v ytSame=%v",
-			a.browser.activeID, fgBiliTab.id, a.bili == fgBiliPtr, a.yt == fgYTPtr)
+	if a.browser.activeID != fgBiliTab.id || a.bili != fgBiliPtr {
+		t.Fatalf("background auto-next mutated foreground state: activeID=%d want=%d biliSame=%v",
+			a.browser.activeID, fgBiliTab.id, a.bili == fgBiliPtr)
 	}
 
 	// Also verify when biliAutoNext is false, EOF pauses without advancing.
@@ -624,7 +624,7 @@ func TestBrowserTabsBackgroundTickAutoNextAndProgressSync(t *testing.T) {
 
 func TestBrowserTabsPerTabVolumeScaleMixing(t *testing.T) {
 	t.Parallel()
-	a, _, _ := newTestBrowserApp()
+	a, _ := newTestBrowserApp()
 	a.volume = 0.8
 	a.muted = false
 	a.setBrowserMode(true)
@@ -637,16 +637,17 @@ func TestBrowserTabsPerTabVolumeScaleMixing(t *testing.T) {
 	ttFP := &fakeHGVideoPlayer{playing: true}
 	ttTab.short.pages = []*page{{list: []*slot{{v: dy.Video{ID: "tt-scale"}, players: players{vp: ttFP}}}}}
 
-	yTab := a.openModeBrowserTab(modeYouTube, false)
-	yFP := &fakeHGVideoPlayer{playing: true}
-	yTab.yt.player = &ytPlayer{video: yt.Video{ID: "YT_SCALE"}, pl: players{vp: yFP}}
+	dTab := a.openModeBrowserTab(modeDouyin, false)
+	dFP := &fakeHGVideoPlayer{playing: true}
+	a.pages = []*page{{list: []*slot{{v: dy.Video{ID: "dy-scale"}, players: players{vp: dFP}}}}}
+	dTab.short.pages = a.pages
 
 	almostEqual := func(got, want float64) bool { return math.Abs(got-want) < 1e-6 }
 
 	// Baseline: every tab scales at 1.0 of a.volume (0.8).
 	a.browserApplyAllBackgroundVolumes()
-	if !almostEqual(bFP.volume, 0.8) || !almostEqual(yFP.volume, 0.8) || !almostEqual(ttFP.volume, 0.8) {
-		t.Fatalf("baseline volumes mismatch: bili=%v yt=%v tt=%v", bFP.volume, yFP.volume, ttFP.volume)
+	if !almostEqual(bFP.volume, 0.8) || !almostEqual(dFP.volume, 0.8) || !almostEqual(ttFP.volume, 0.8) {
+		t.Fatalf("baseline volumes mismatch: bili=%v dy=%v tt=%v", bFP.volume, dFP.volume, ttFP.volume)
 	}
 
 	// Scale Bili to 50% -> only Bili changes; global a.volume and sibling tabs unaffected.
@@ -657,8 +658,8 @@ func TestBrowserTabsPerTabVolumeScaleMixing(t *testing.T) {
 	if !almostEqual(bFP.volume, 0.4) || bFP.muted {
 		t.Fatalf("bili scaled 50%% = (vol=%v muted=%v), want (0.4, false)", bFP.volume, bFP.muted)
 	}
-	if !almostEqual(yFP.volume, 0.8) || !almostEqual(ttFP.volume, 0.8) {
-		t.Fatalf("sibling tab volumes changed: yt=%v tt=%v", yFP.volume, ttFP.volume)
+	if !almostEqual(dFP.volume, 0.8) || !almostEqual(ttFP.volume, 0.8) {
+		t.Fatalf("sibling tab volumes changed: yt=%v tt=%v", dFP.volume, ttFP.volume)
 	}
 
 	// Mute Bili, then set volume scale to 25% -> unmutes automatically and applies 0.8 * 0.25 = 0.2.
@@ -675,17 +676,17 @@ func TestBrowserTabsPerTabVolumeScaleMixing(t *testing.T) {
 	a.setBrowserTabVolumeScale(ttTab.id, 0.75)
 	a.volume = 1.0
 	a.browserApplyAllBackgroundVolumes()
-	if !almostEqual(bFP.volume, 0.25) || !almostEqual(ttFP.volume, 0.75) || !almostEqual(yFP.volume, 1.0) {
-		t.Fatalf("post global-volume-change mix mismatch: bili=%v tt=%v yt=%v", bFP.volume, ttFP.volume, yFP.volume)
+	if !almostEqual(bFP.volume, 0.25) || !almostEqual(ttFP.volume, 0.75) || !almostEqual(dFP.volume, 1.0) {
+		t.Fatalf("post global-volume-change mix mismatch: bili=%v tt=%v dy=%v", bFP.volume, ttFP.volume, dFP.volume)
 	}
 
 	// Clamping & reset to 100%.
-	a.setBrowserTabVolumeScale(yTab.id, 0.02)
-	if !almostEqual(browserTabVolumeScale(yTab), 0.1) || !almostEqual(yFP.volume, 0.1) {
-		t.Fatalf("expected low clamp to 0.1, got scale=%v vol=%v", browserTabVolumeScale(yTab), yFP.volume)
+	a.setBrowserTabVolumeScale(dTab.id, 0.02)
+	if !almostEqual(browserTabVolumeScale(dTab), 0.1) || !almostEqual(dFP.volume, 0.1) {
+		t.Fatalf("expected low clamp to 0.1, got scale=%v vol=%v", browserTabVolumeScale(dTab), dFP.volume)
 	}
-	a.setBrowserTabVolumeScale(yTab.id, 1.0)
-	if yTab.volumeScale != 0 || !almostEqual(browserTabVolumeScale(yTab), 1.0) || !almostEqual(yFP.volume, 1.0) {
-		t.Fatalf("expected 1.0 reset to clear stored scale: raw=%v eff=%v vol=%v", yTab.volumeScale, browserTabVolumeScale(yTab), yFP.volume)
+	a.setBrowserTabVolumeScale(dTab.id, 1.0)
+	if dTab.volumeScale != 0 || !almostEqual(browserTabVolumeScale(dTab), 1.0) || !almostEqual(dFP.volume, 1.0) {
+		t.Fatalf("expected 1.0 reset to clear stored scale: raw=%v eff=%v vol=%v", dTab.volumeScale, browserTabVolumeScale(dTab), dFP.volume)
 	}
 }

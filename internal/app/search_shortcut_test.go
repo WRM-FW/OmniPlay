@@ -1,15 +1,15 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestFocusSearchShortcut(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []appMode{modeDouyin, modeTikTok, modeBili, modeYouTube} {
+	for _, mode := range []appMode{modeDouyin, modeTikTok, modeBili} {
 		t.Run(mode.String(), func(t *testing.T) {
 			var a *app
 			var tt *ui.Tester
@@ -21,8 +21,6 @@ func TestFocusSearchShortcut(t *testing.T) {
 				tt = newTester(a)
 			case modeBili:
 				a, tt, _ = newBiliTestApp(t, &stubBiliService{})
-			case modeYouTube:
-				a, tt, _ = ytPlayerHarness(t, filepath.Join(t.TempDir(), "settings.json"), nil, nil)
 			}
 			if a.mode != mode {
 				a.switchMode(mode)

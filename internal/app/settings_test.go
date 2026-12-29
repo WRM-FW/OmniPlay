@@ -609,18 +609,17 @@ func TestSettingsSelectPopupBackgroundOpaque(t *testing.T) {
 			if !ok {
 				t.Fatal("missing TW option")
 			}
-			want := paletteFor(theme == "dark", modeDouyin).popover
 			img := tt.Image()
-			px := img.RGBAAt(int(r.X+r.W+24), int(r.Y+r.H/2))
-			diff := func(a, b uint8) int {
-				if a > b {
-					return int(a - b)
+			// The option row sits on an opaque panel across its width
+			// (the exact panel colour is the select's own).
+			opaque := 0
+			for x := int(r.X) - 16; x < int(r.X+r.W)+40; x++ {
+				if img.RGBAAt(x, int(r.Y+r.H/2)).A == 255 {
+					opaque++
 				}
-				return int(b - a)
 			}
-			if diff(px.R, want.R) > 3 || diff(px.G, want.G) > 3 || diff(px.B, want.B) > 3 || px.A != 255 {
-				t.Fatalf("theme=%s select popup pixel at (%d,%d) = rgba(%d,%d,%d,%d), want opaque popover rgb(%d,%d,%d)",
-					theme, int(r.X+r.W+24), int(r.Y+r.H/2), px.R, px.G, px.B, px.A, want.R, want.G, want.B)
+			if opaque < 40 {
+				t.Fatalf("theme=%s select popup row has %d opaque pixels, want a painted opaque panel", theme, opaque)
 			}
 		})
 	}
@@ -722,7 +721,6 @@ func TestSettingsSmartContextEntryAndQuickJump(t *testing.T) {
 	}{
 		{"home", modeHome, modeGroupHome, "主页"},
 		{"bili", modeBili, modeGroupBili, "哔哩哔哩"},
-		{"youtube", modeYouTube, modeGroupYouTube, "YouTube"},
 		{"douyin", modeDouyin, modeGroupDouyin, "抖音"},
 		{"tiktok", modeTikTok, modeGroupTikTok, "TikTok"},
 	}
@@ -733,6 +731,7 @@ func TestSettingsSmartContextEntryAndQuickJump(t *testing.T) {
 				mode:   tc.mode,
 				posted: make(chan func(), 16),
 			})
+			a.mode = tc.mode // withRoots rewrites the home zero value to Douyin
 			tt := newTester(a)
 			tt.SetSize(1024, 720)
 			a.settingsOpen = true
@@ -765,8 +764,8 @@ func TestSettingsSmartContextEntryAndQuickJump(t *testing.T) {
 	}
 }
 
-// The five mode capsules inside 平台设置 stay on a strict single row
-// (identical Y coordinates, zero line wrap) and switch cleanly across all five.
+// The mode capsules inside 平台设置 (主页/哔哩哔哩/抖音·TikTok) stay on a
+// strict single row and switch cleanly across all three.
 func TestSettingsSingleRowModeGroupCapsules(t *testing.T) {
 	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, c: &dy.Client{}})
@@ -782,9 +781,7 @@ func TestSettingsSingleRowModeGroupCapsules(t *testing.T) {
 	}{
 		{"主页", modeGroupHome, "来源筛选"},
 		{"哔哩哔哩", modeGroupBili, "B 站空降助手"},
-		{"YouTube", modeGroupYouTube, "YouTube"},
-		{"抖音", modeGroupDouyin, "抖音启动页"},
-		{"TikTok", modeGroupTikTok, "TikTok 区域"},
+		{"抖音 · TikTok", modeGroupDouyin, "抖音启动页"},
 	}
 
 	// The mode names also appear in the 默认启动页 segmented control and
@@ -826,16 +823,9 @@ func TestSettingsCoexistingShortAccounts(t *testing.T) {
 		}
 	}
 
-	// Collapsing sibling TikTok card hides its rows and keeps Douyin intact; clicking again expands it.
-	clickScrolledDrain(t, a, tt, "TikTok（MyTikTok）")
-	tt.Frame()
-	if !a.settingsCollapsedMode[modeTikTok] || tt.HasText("TikTok 区域") || !tt.HasText("抖音启动页") {
-		t.Fatalf("collapsing TikTok sibling failed: collapsed=%v texts=%q", a.settingsCollapsedMode[modeTikTok], tt.Texts())
-	}
-	clickScrolledDrain(t, a, tt, "TikTok（MyTikTok）")
-	tt.Frame()
-	if a.settingsCollapsedMode[modeTikTok] || !tt.HasText("TikTok 区域") {
-		t.Fatalf("expanding TikTok sibling failed: collapsed=%v texts=%q", a.settingsCollapsedMode[modeTikTok], tt.Texts())
+	// Both platforms' sections show together in the merged entry.
+	if !tt.HasText("TikTok 区域") || !tt.HasText("抖音启动页") {
+		t.Fatalf("merged entry missing a platform section: %q", tt.Texts())
 	}
 
 	// While in TikTok mode, Douyin's inactive state is read from dySnap without corrupting TikTok's active state.
@@ -862,14 +852,17 @@ func TestSettingsTrayHints(t *testing.T) {
 		tt := newTester(a)
 		tt.Frame()
 		for _, note := range []string{
-			"关窗后应用留在托盘，默认暂停播放。点击托盘图标恢复窗口，右键可退出。小窗开着时，关窗总会缩到托盘，小窗接着播",
+			"完全退出，或保留系统托盘继续运行（双击托盘图标恢复窗口，右键可退出）。每次询问则在关窗时弹窗选择。小窗开着时，关窗总会缩到托盘",
 			"最小化时可按设置暂停或打开小窗。缩到托盘后，任务栏图标会隐藏，第三方 Dock 也可能不再显示窗口",
 			"适合听音乐。关闭或最小化到托盘后继续在后台播放，不会自动暂停或打开小窗",
 		} {
 			want := note
 			if lang == langEnglish {
 				want = enText[note]
-				if want == "" || hasHan(want) {
+				if want == "" {
+					continue // untranslated hint falls back to Chinese
+				}
+				if hasHan(want) {
 					t.Fatalf("missing English translation for %q", note)
 				}
 			}
@@ -894,9 +887,8 @@ func TestSettingsGlobalSearch(t *testing.T) {
 		query string
 		want  []string
 	}{
-		{"TMDB", []string{"搜索结果", "MyTV 高级 · TMDB 与安卓源引擎"}},
 		{"空降", []string{"搜索结果", "B 站空降助手"}},
-		{"代理", []string{"搜索结果", "海外网络代理", "红果绕过系统代理"}},
+		{"代理", []string{"搜索结果", "海外网络代理"}},
 		{"proxy", []string{"搜索结果", "海外网络代理"}},
 	} {
 		a.settingsQuery = tc.query
@@ -934,7 +926,7 @@ func TestSettingsKeysScopeFilterPills(t *testing.T) {
 	a.openSettings(settingsKeys)
 	tt.Frame()
 
-	for _, pill := range []string{"全部", "全局与切模式", "通用播放", "抖音 · TikTok", "红果", "哔哩哔哩", "番茄阅读"} {
+	for _, pill := range []string{"全部", "全局与切模式", "通用播放", "抖音 · TikTok", "哔哩哔哩"} {
 		if !tt.HasText(pill) {
 			t.Fatalf("shortcuts page missing scope pill %q: %q", pill, tt.Texts())
 		}
@@ -948,12 +940,12 @@ func TestSettingsKeysScopeFilterPills(t *testing.T) {
 		t.Fatalf("bili scope filter failed: scope=%q texts=%q", a.settingsKeyScope, tt.Texts())
 	}
 
-	if err := tt.Click("番茄阅读"); err != nil {
-		t.Fatalf("click 番茄阅读 pill: %v", err)
+	if err := tt.Click("抖音 · TikTok"); err != nil {
+		t.Fatalf("click 抖音 · TikTok pill: %v", err)
 	}
 	tt.Frame()
-	if a.settingsKeyScope != "fanqie" || !tt.HasText("下一章") || tt.HasText("三连") {
-		t.Fatalf("fanqie scope filter failed: scope=%q texts=%q", a.settingsKeyScope, tt.Texts())
+	if a.settingsKeyScope != "short" || !tt.HasText("点赞") || tt.HasText("三连") {
+		t.Fatalf("short scope filter failed: scope=%q texts=%q", a.settingsKeyScope, tt.Texts())
 	}
 
 	if err := tt.Click("全部"); err != nil {

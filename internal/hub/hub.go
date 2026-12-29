@@ -1,4 +1,4 @@
-// Package hub is the layer the four platforms share: one item type for what they
+// Package hub is the layer the platforms share: one item type for what they
 // search, one timeline of what was watched, and the searches typed into them.
 // It holds no network of its own; each mode brings a Provider.
 package hub
@@ -16,18 +16,17 @@ import (
 type Source string
 
 const (
-	Bili    Source = "bili"
-	YouTube Source = "youtube"
-	Douyin  Source = "douyin"
-	TikTok  Source = "tiktok"
+	Bili   Source = "bili"
+	Douyin Source = "douyin"
+	TikTok Source = "tiktok"
 )
 
-var builtinSources = []Source{Bili, YouTube, Douyin, TikTok}
+var builtinSources = []Source{Bili, Douyin, TikTok}
 
 // Sources is every platform the hub can list, in NavigationView order.
 func Sources() []Source { return slices.Clone(builtinSources) }
 
-// Valid reports whether s is one of the four platforms; records saved by
+// Valid reports whether s is one of the three platforms; records saved by
 // the ten-mode original for removed modes are not.
 func (s Source) Valid() bool { return slices.Contains(builtinSources, s) }
 
@@ -36,8 +35,6 @@ func (s Source) Label() string {
 	switch s {
 	case Bili:
 		return "哔哩哔哩"
-	case YouTube:
-		return "YouTube"
 	case TikTok:
 		return "TikTok"
 	default:

@@ -8,7 +8,6 @@ import (
 	"sync"
 
 	"douyin/internal/bili"
-	"douyin/internal/yt"
 )
 
 const browserMaxSavedTabs = 30
@@ -371,39 +370,6 @@ func (a *app) browserExtractTabContext(t *browserTab) (query, targetID string) {
 			return "", fmt.Sprintf("live:%d", b.live.room.RoomID)
 		}
 
-	case modeYouTube:
-		y := t.yt
-		if active && a.yt != nil {
-			y = a.yt
-		}
-		if y == nil {
-			return "", ""
-		}
-		if top := y.top(); top != nil {
-			switch top.kind {
-			case ytPageSearch:
-				if q := strings.TrimSpace(top.query); q != "" {
-					return q, ""
-				}
-			case ytPagePlayer:
-				var vid string
-				if y.player != nil {
-					vid = strings.TrimSpace(y.player.video.ID)
-				}
-				if vid == "" {
-					vid = strings.TrimSpace(top.video.ID)
-				}
-				if vid != "" {
-					return "", vid
-				}
-			}
-		}
-		if y.player != nil {
-			if vid := strings.TrimSpace(y.player.video.ID); vid != "" {
-				return "", vid
-			}
-		}
-
 	case modeDouyin, modeTikTok:
 		var pages []*page
 		if active {
@@ -655,19 +621,6 @@ func (a *app) browserApplyRestoredContext(t *browserTab) {
 					})
 				}
 			}
-		case modeYouTube:
-			if a.yt != nil {
-				if canFetch && a.yt.svc != nil {
-					a.ytSearch(query)
-				} else {
-					a.yt.stack = append(a.yt.stack, &ytPage{
-						kind:    ytPageSearch,
-						title:   "搜索：" + query,
-						query:   query,
-						results: newYTVideoList(),
-					})
-				}
-			}
 		}
 		a.browserCaptureCurrentIntoTab(t)
 		return
@@ -705,18 +658,6 @@ func (a *app) browserApplyRestoredContext(t *browserTab) {
 				a.bili.live = &biliLivePlayer{room: room}
 				a.bili.stack = append(a.bili.stack, &biliPage{kind: biliPageLive, title: t.customTitle, live: room})
 			}
-		}
-
-	case modeYouTube:
-		if a.yt == nil {
-			return
-		}
-		v := yt.Video{ID: targetID, Title: browserFirstNonEmpty(t.customTitle, targetID)}
-		if canFetch && a.yt.svc != nil {
-			a.ytOpenVideo(v)
-		} else {
-			a.yt.player = &ytPlayer{video: v}
-			a.yt.stack = append(a.yt.stack, &ytPage{kind: ytPagePlayer, title: v.Title, video: v})
 		}
 
 	}

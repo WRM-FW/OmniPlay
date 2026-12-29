@@ -27,8 +27,6 @@ func (a *app) canRestoreModeStage() bool {
 		return p.idx >= 0 && p.idx < len(p.list) && p.list[p.idx] != nil
 	case modeBili:
 		return a.biliPlaying() && a.bili.player != nil || a.biliLivePlaying() && a.bili.live != nil
-	case modeYouTube:
-		return a.yt.player != nil
 	}
 	return false
 }

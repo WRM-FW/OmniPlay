@@ -15,7 +15,6 @@ import (
 	"douyin/internal/dy"
 	"douyin/internal/hub"
 	"douyin/internal/media"
-	"douyin/internal/yt"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -93,21 +92,18 @@ func modeHubSource(m appMode) hub.Source {
 		return hub.TikTok
 	case modeBili:
 		return hub.Bili
-	case modeYouTube:
-		return hub.YouTube
 	}
 	return hub.Douyin
 }
 
 func (a *app) modeHubSource(m appMode) hub.Source { return modeHubSource(m) }
 
-// builtinHubSources are OmniPlay's four sources, in the order the hub
+// builtinHubSources are OmniPlay's three sources, in the order the hub
 // lists them.
 var builtinHubSources = []hub.Source{
 	hub.Douyin,
 	hub.TikTok,
 	hub.Bili,
-	hub.YouTube,
 }
 
 func (a *app) allHubSources() []hub.Source {
@@ -366,10 +362,6 @@ func (a *app) hubCheckpointActive() {
 				a.biliReportProgress(bp, bp.currentPos(), true)
 			}
 		}
-	case modeYouTube:
-		if a.yt != nil && a.yt.player != nil && !a.yt.player.paused {
-			a.ytCheckpoint()
-		}
 	}
 }
 
@@ -515,10 +507,6 @@ func (a *app) hubImages(src hub.Source) *images {
 		if a.bili != nil {
 			return a.bili.img
 		}
-	case hub.YouTube:
-		if a.yt != nil {
-			return a.yt.img
-		}
 	}
 	return a.img
 }
@@ -571,8 +559,6 @@ func (a *app) hubOpenItem(it hub.Item) {
 		}
 	case hub.Bili:
 		a.switchMainMode(modeBili)
-	case hub.YouTube:
-		a.switchMainMode(modeYouTube)
 	case hub.Douyin, "":
 		a.switchMainMode(modeDouyin)
 		if it.Live {
@@ -657,8 +643,6 @@ func (a *app) hubResume(it hub.Item) {
 			return
 		}
 		a.biliOpenVideoAt(bili.Video{BVID: it.ID, CID: it.Ref, Title: it.Title, Cover: it.Cover, Duration: it.Duration}, it.Progress)
-	case hub.YouTube:
-		a.ytOpenVideoAt(yt.Video{ID: it.ID, Title: it.Title, Author: it.Author, Cover: it.Cover}, it.Progress)
 	}
 }
 
@@ -674,9 +658,6 @@ func (a *app) hubOpenNative(src hub.Source, q string) {
 	case hub.Bili:
 		a.switchMainMode(modeBili)
 		a.biliSearch(q)
-	case hub.YouTube:
-		a.switchMainMode(modeYouTube)
-		a.ytSearch(q)
 	case hub.Douyin, "":
 		a.switchMainMode(modeDouyin)
 		a.query = q
@@ -1150,8 +1131,6 @@ func hubSourceColor(src hub.Source) ui.Color {
 		return ui.Hex("#00c4bd")
 	case hub.Bili:
 		return biliAccent
-	case hub.YouTube:
-		return youtubeAccent
 	}
 	return douyinAccent
 }

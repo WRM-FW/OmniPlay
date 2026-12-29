@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/bili"
+	"douyin/internal/hub"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
-	"douyin/internal/bili"
-	"douyin/internal/hub"
 )
 
 func checkModeView(t *testing.T, a *app, mode appMode, full, theater bool) {
@@ -18,38 +18,31 @@ func checkModeView(t *testing.T, a *app, mode appMode, full, theater bool) {
 
 func TestModeMemoryTheaterAndFullscreen(t *testing.T) {
 	t.Parallel()
-	a, tt, _ := ytPlayerHarness(t, filepath.Join(t.TempDir(), "settings.json"), nil, nil)
-	yp := ytOpenAndWait(t, a, tt, "first")
-	yp.pl.vp.(*fakeVideoPlayer).setPos(12 * time.Second)
-	a.ytTogglePlay()
+	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
+	a.switchMode(modeBili)
+	a.biliOpenLive(bili.LiveRoom{RoomID: 123})
+	lp := a.bili.live
+	waitUntil(t, a, tt, "live playing", func() bool { return lp.pl.vp != nil })
+	a.theater = true
 	a.setFullScreen(true)
 	a.switchMode(modeDouyin)
 	checkModeView(t, a, modeDouyin, false, false)
-	a.bili = &biliApp{stack: []*biliPage{{kind: biliPagePlayer}}, player: &biliPlayer{}}
 	a.switchMode(modeBili)
-	a.theater = true
-	a.switchMode(modeYouTube)
-	checkModeView(t, a, modeYouTube, true, true)
-	waitYTPost(t, a, tt, func() bool { return yp.pl.vp != nil })
-	if yp.pl.vp.Playing() || yp.at() != 12*time.Second {
-		t.Fatalf("YouTube returned playing=%v at %v", yp.pl.vp.Playing(), yp.at())
-	}
-	a.switchMode(modeBili)
-	checkModeView(t, a, modeBili, false, true)
+	checkModeView(t, a, modeBili, true, true)
+	waitUntil(t, a, tt, "live reopened", func() bool { return lp.pl.vp != nil })
 	a.switchMode(modeDouyin)
 	checkModeView(t, a, modeDouyin, false, false)
 	a.bili.stack = nil
 	a.switchMode(modeBili)
 	checkModeView(t, a, modeBili, false, false)
-	a.hubOpenNative(hub.YouTube, "other videos")
-	checkModeView(t, a, modeYouTube, false, false)
-	if a.yt.top().kind != ytPageSearch {
+	a.hubOpenNative(hub.Bili, "other videos")
+	checkModeView(t, a, modeBili, false, false)
+	if top := a.bili.top(); top == nil || top.kind != biliPageSearch {
 		t.Fatal("search did not open")
 	}
-	ytOpenAndWait(t, a, tt, "second")
 	a.setFullScreen(true)
-	a.hubOpenNative(hub.YouTube, "same mode search")
-	checkModeView(t, a, modeYouTube, false, false)
+	a.hubOpenNative(hub.Bili, "same mode search")
+	checkModeView(t, a, modeBili, false, false)
 }
 
 func TestModeMemoryShortFeeds(t *testing.T) {

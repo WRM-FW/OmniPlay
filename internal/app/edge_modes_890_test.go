@@ -1,10 +1,9 @@
 package app
 
 import (
-	"path/filepath"
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // shownAt is where label is drawn in the window, or false when it is not,
@@ -74,44 +73,21 @@ func TestEdgeModesDouyinFullscreenOffersSidebarAndOtherModes(t *testing.T) {
 					t.Fatalf("left edge in %s: %q at %+v, %v", tc.name, label, r, ok)
 				}
 			}
-			yt := "切换到 " + a.modeTitle(modeYouTube)
-			if _, ok := shownAt(tt, yt); ok {
+			other := "切换到 " + a.modeTitle(modeBili)
+			if _, ok := shownAt(tt, other); ok {
 				t.Fatal("the other modes listed before the pointer came to 其他模式")
 			}
 			restOn(t, tt, "其他模式")
-			if _, ok := shownAt(tt, yt); !ok {
+			if _, ok := shownAt(tt, other); !ok {
 				t.Fatalf("resting on 其他模式 did not list the modes: %q", tt.Texts())
 			}
-			if err := tt.Click(yt); err != nil {
+			if err := tt.Click(other); err != nil {
 				t.Fatal(err)
 			}
 			settleEdge(tt)
-			if a.mode != modeYouTube || a.edgeModesOpen {
-				t.Fatalf("clicking %s: mode %v, list open %v", yt, a.mode, a.edgeModesOpen)
+			if a.mode != modeBili || a.edgeModesOpen {
+				t.Fatalf("clicking %s: mode %v, list open %v", other, a.mode, a.edgeModesOpen)
 			}
 		})
-	}
-}
-
-// YouTube's dock comes at the left edge in 全屏 too, its entries leaving the
-// video for the page chosen.
-func TestEdgeModesYouTubeFullscreenOffersDock(t *testing.T) {
-	t.Parallel()
-	a, tt, _ := ytPlayerHarness(t, filepath.Join(t.TempDir(), "settings.json"), nil, nil)
-	ytOpenAndWait(t, a, tt, "first")
-	a.setFullScreen(true)
-	settleEdge(tt)
-	edgeOut(tt)
-	for _, label := range []string{"首页", "订阅", "其他模式"} {
-		if r, ok := shownAt(tt, label); !ok || r.X < dockLeft {
-			t.Fatalf("left edge in 全屏: %q at %+v, %v (texts %q)", label, r, ok, tt.Texts())
-		}
-	}
-	if err := tt.Click("订阅"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if a.yt.root != ytRootSubs || a.ytPlaying() || a.theater || a.fullScreen() {
-		t.Fatalf("clicking 订阅 in 全屏: root %v, playing %v, theater %v, full screen %v", a.yt.root, a.ytPlaying(), a.theater, a.fullScreen())
 	}
 }

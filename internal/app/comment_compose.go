@@ -887,19 +887,6 @@ func (a *app) attachCommentImagePath(sh *sheet, path string) {
 	}()
 }
 
-func (a *app) attachCommentImageBytes(sh *sheet, raw []byte, name string, pasted bool) {
-	if sh == nil || len(raw) == 0 || sh.draft.sending {
-		return
-	}
-	prepared, err := prepareCommentImage(raw, name, pasted)
-	if err != nil {
-		sh.draft.err = err.Error()
-		return
-	}
-	sh.draft.image = prepared
-	sh.draft.err = ""
-}
-
 // prepareCommentImage validates raw image bytes, re-encodes oversized or
 // non-JPEG/PNG images to JPEG within Douyin's 10 MB limit, and builds a local
 // preview bitmap.
@@ -1195,4 +1182,17 @@ func (a *app) sendComment(sh *sheet) {
 			shown(cm)
 		})
 	}()
+}
+
+func (a *app) attachCommentImageBytes(sh *sheet, raw []byte, name string, pasted bool) {
+	if sh == nil || len(raw) == 0 || sh.draft.sending {
+		return
+	}
+	prepared, err := prepareCommentImage(raw, name, pasted)
+	if err != nil {
+		sh.draft.err = err.Error()
+		return
+	}
+	sh.draft.image = prepared
+	sh.draft.err = ""
 }

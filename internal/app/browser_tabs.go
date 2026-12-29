@@ -78,7 +78,6 @@ type browserTabForwardEntry struct {
 	shortGridIdx    int
 	shortGridPaused bool
 	biliPage        *biliPage
-	ytPage          *ytPage
 }
 
 type browserTabPreviewInfo struct {
@@ -184,7 +183,6 @@ type browserTab struct {
 
 	short  *shortTabSession
 	bili   *biliApp
-	yt     *ytApp
 }
 
 // browserWorkspace owns the desktop multi-tab browser mode state. When on is
@@ -283,7 +281,6 @@ type browserWorkspace struct {
 	// Shared canonical mode instances whose backend Service, Store, and cover
 	// cache are reused across sibling tabs of the same platform.
 	sharedBili    *biliApp
-	sharedYT      *ytApp
 }
 
 func (a *app) browserLayout() browserTabLayout {

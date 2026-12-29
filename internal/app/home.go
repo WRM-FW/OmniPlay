@@ -80,8 +80,6 @@ func (a *app) homeEnsureLoaded() {
 				go feed(hub.TikTok, p.Feed)
 			case biliHubProvider:
 				go feed(hub.Bili, func() ([]hub.Item, error) { return p.Feed(ctx) })
-			case ytHubProvider:
-				go feed(hub.YouTube, func() ([]hub.Item, error) { return p.Feed(ctx) })
 			default:
 				wg.Done()
 			}
@@ -201,7 +199,7 @@ func (a *app) homeView(c *ui.Context) {
 				Border(1, pal.searchBorder).Shadow(0, 1, 2, -1, pal.cardShadow).Children(func() {
 				ui.Icon(c, iconSearch).Size(14, 14).TextColor(pal.muted)
 				in := ui.TextInputBase(c.Key("home-search-input"), &h.query).Bind(&a.homeSearchBox).Grow(1).MinWidth(0).
-					Placeholder(tl("搜索四个平台")).FontSize(14).Label(tl("聚合搜索"))
+					Placeholder(tl("搜索三个平台")).FontSize(14).Label(tl("聚合搜索"))
 				if h.query != "" && iconButton(c.Key("home-search-clear"), iconClose, 12, pal.muted, "清空搜索").Clicked() {
 					h.query = ""
 					a.homeSearch("")
@@ -250,7 +248,7 @@ func (a *app) homeRows(w float32) []func(c *ui.Context) {
 	if h.searchQuery != "" {
 		head("搜索「" + h.searchQuery + "」")
 		if h.searching && len(h.sections) == 0 {
-			note("正在搜索四个平台…")
+			note("正在搜索三个平台…")
 		}
 		for _, sec := range h.sections {
 			if !a.homeSourcePicked(sec.Source) {
@@ -293,7 +291,7 @@ func (a *app) homeRows(w float32) []func(c *ui.Context) {
 	}
 	switch {
 	case h.loading && len(items) == 0:
-		note("正在读取四个平台的推荐…")
+		note("正在读取三个平台的推荐…")
 	case len(items) == 0:
 		note("暂时没有推荐，点右上角刷新试试")
 	default:

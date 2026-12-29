@@ -28,10 +28,6 @@ func (a *app) changeWebProxy(u *url.URL) {
 	a.ttWeb.layout, a.ttWeb.login, a.ttWeb.importOpen = false, false, false
 	a.ttWeb.title = ""
 	a.ttWeb.destroy()
-	a.ytCloseVerify()
-	if a.ytWeb.v != nil {
-		a.ytWeb.destroy()
-	}
 	o.upstream = u
 	o.proxyFallback = false
 	if o.bridge != nil {
@@ -39,7 +35,7 @@ func (a *app) changeWebProxy(u *url.URL) {
 	}
 	if u == nil && o.active {
 		o.active = false
-		for _, site := range []string{"tiktok.com", "youtube.com"} {
+		for _, site := range []string{"tiktok.com"} {
 			if err := copyWebCookies(o.session, mygo.DefaultSession(), site); err != nil {
 				log.Printf("%s: restore default cookies: %v", site, err)
 			}
@@ -75,7 +71,7 @@ func (o *overseasWeb) pageOptions() (mygo.PageOptions, error) {
 		o.session, o.bridge = s, bridge
 	}
 	if !o.active {
-		for _, site := range []string{"tiktok.com", "youtube.com"} {
+		for _, site := range []string{"tiktok.com"} {
 			if err := copyWebCookies(mygo.DefaultSession(), o.session, site); err != nil {
 				// mygo opens the native store lazily on the first cookie read.
 				if strings.Contains(err.Error(), `mygo: session "overseas":`) {

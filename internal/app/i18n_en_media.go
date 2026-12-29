@@ -88,7 +88,6 @@ var enTextMedia = map[string]string{
 	"翻译模板": "Translation templates",
 	"支持任意 OpenAI 兼容接口，填入后可自由修改接口地址、API Key 和模型名":       "Any OpenAI-compatible API works; after filling in, you can freely edit the URL, API key and model name",
 	"填到 /v1 或完整的 /chat/completions 地址均可":               "Either the /v1 address or the full /chat/completions URL works",
-	"同时用于 YouTube、TikTok 的外语字幕、简介和评论翻译，无需配置语音识别即可单独使用": "Also used to translate YouTube and TikTok foreign subtitles, descriptions and comments; works on its own without speech recognition",
 	"翻译已配置，可单独测试；AI 实时字幕还需配置语音识别（%s）":                  "Translation is set up and can be tested on its own; AI live subtitles also need speech recognition (%s)",
 
 	// aisub_models.go
@@ -175,7 +174,6 @@ var enTextMedia = map[string]string{
 	"用 %s 打开": "Open with %s",
 	"%s（超分、插帧在 设置 → 通用）": "%s (super resolution and frame interpolation in Settings → General)",
 	"外部播放器（4K 超分 / 插帧）":  "External player (4K super resolution / frame interpolation)",
-	"红果、B 站、YouTube 和人人播放栏的「外部播放」用它打开，从内置播放器停下的地方接着播": "\"External playback\" in the Hongguo, Bilibili, YouTube and Renren player bars opens with it, picking up where the built-in player stopped",
 	"没找到 mpv、PotPlayer、IINA 或 VLC。装在别处的点「选择程序」指定":     "No mpv, PotPlayer, IINA or VLC found. If it's installed elsewhere, click \"Choose program\" to pick it",
 	"播放器":   "Player",
 	"选择程序":  "Choose program",
@@ -216,7 +214,6 @@ var enTextMedia = map[string]string{
 	"正在打开…":   "Opening…",
 	"副栏还没有内容": "Side pane is empty",
 	"重新选片":    "Pick another",
-	"在主栏打开红果、B站、YouTube、人人或影视的视频，点播放栏里的「固定到分屏」放到这里": "Open a Hongguo, Bilibili, YouTube, Renren or Movies & TV video in the main pane, then click \"Pin to split view\" in its player bar to put it here",
 	"分屏快捷键：%s":     "Split view shortcut: %s",
 	"把主栏的 %s 放到副栏": "Move %s from the main pane to the side pane",
 	"副栏进度":         "Side pane progress",

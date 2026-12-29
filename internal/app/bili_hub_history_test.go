@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
-	"fmt"
-	"testing"
-	"time"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/bili"
 	"douyin/internal/hub"
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"testing"
+	"time"
 )
 
 func TestBiliHistorySearch(t *testing.T) {
@@ -63,7 +63,7 @@ func TestHubHistorySearch(t *testing.T) {
 		{Source: hub.Bili, ID: "BV1hs0000001", Title: "Go 进阶", Author: "Alice", Progress: 30 * time.Second},
 		{Source: hub.Bili, ID: "b2", Title: "Go 入门", Author: "Alice", Progress: time.Minute, Duration: time.Minute},
 		{Source: hub.Bili, ID: "b3", Title: "Go 并发", Author: "Ben", Progress: time.Minute},
-		{Source: hub.YouTube, ID: "yt1", Title: "Go 旅行", Author: "ALICE", Progress: time.Minute},
+		{Source: hub.TikTok, ID: "tt1", Title: "Go 旅行", Author: "ALICE", Progress: time.Minute},
 	} {
 		a.hub.Record(it)
 	}

@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/bili"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 func (m *fakeMusic) volume() float64 { m.mu.Lock(); defer m.mu.Unlock(); return m.vol }
@@ -176,8 +176,8 @@ func TestMute981AppKeyAcrossModes(t *testing.T) {
 	if g, muted := a.sound(modeBili); g != 0 || !muted {
 		t.Fatalf("the side pane muted before: %g muted %v", g, muted)
 	}
-	if g, muted := a.sound(modeYouTube); g != 0.8 || muted {
-		t.Fatalf("YouTube back at %g muted %v; want 0.8", g, muted)
+	if g, muted := a.sound(modeTikTok); g != 0.8 || muted {
+		t.Fatalf("TikTok back at %g muted %v; want 0.8", g, muted)
 	}
 }
 

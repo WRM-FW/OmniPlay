@@ -23,7 +23,6 @@ import (
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 	"douyin/internal/hub"
-	"douyin/internal/yt"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
@@ -95,8 +94,8 @@ func (a *app) setHomeSource(m appMode, on bool) {
 
 // defaultStartModeRow is 默认启动页: 主页, or straight into one platform.
 func (a *app) defaultStartModeRow(s *settingsUI) {
-	values := []string{"home", "bilibili", "youtube", "short"}
-	labels := []string{"主页", "哔哩哔哩", "YouTube", "抖音 · TikTok"}
+	values := []string{"home", "bilibili", "short"}
+	labels := []string{"主页", "哔哩哔哩", "抖音 · TikTok"}
 	cur := labels[0]
 	for i, v := range values {
 		if v == normalizeDefaultStartMode(a.settingsSave.defaultStartMode) {
@@ -155,7 +154,7 @@ func (a *app) modeLayoutSettings(s *settingsUI) {
 				})
 			})
 		}
-		s.row("恢复默认顺序", "顺序与显示用于左侧导航和「循环切换模式」快捷键；Ctrl+1..4 固定为主页、哔哩哔哩、YouTube、抖音·TikTok", func() {
+		s.row("恢复默认顺序", "顺序与显示用于左侧导航和「循环切换模式」快捷键；Ctrl+1..3 固定为主页、哔哩哔哩、抖音·TikTok", func() {
 			if ui.Button(c.Key("modes-reset"), tl("恢复默认")).Disabled(a.modes.equal(modeLayout{})).Clicked() {
 				a.modes.reset()
 			}
@@ -239,7 +238,7 @@ type settings struct {
 	ReleaseSource         string             `json:"releaseSource,omitempty"` // 更新线路: the host asked first, "" for 自动
 	Theme                 string             `json:"theme,omitempty"`         // "", "light", or "dark"
 	Mode                  string             `json:"mode,omitempty"`
-	DefaultStartMode      string             `json:"defaultStartMode,omitempty"` // launch surface: "home" (default) or a platform name (bilibili/youtube/douyin/tiktok)
+	DefaultStartMode      string             `json:"defaultStartMode,omitempty"` // launch surface: "home" (default) or a platform name (bilibili/douyin/tiktok)
 	HomeSources           []string           `json:"homeSources,omitempty"`      // aggregate home source chips last picked, by platform name; nil for all four
 	NavCollapsed          bool               `json:"navCollapsed,omitempty"`     // resident sidebar folded to the icon rail
 	ShortSource           string             `json:"shortSource,omitempty"`      // merged 抖音·TikTok entry: "douyin", "tiktok" or "both"
@@ -345,12 +344,6 @@ type settings struct {
 	WheelZoomMax          int                `json:"wheelZoomMax,omitempty"`           // the most, 0 for 150
 	UIFont                string             `json:"uiFont,omitempty"`                 // 界面字体, "" for default, preset value, or custom family list (#498)
 	UIBoldMax             int                `json:"uiBoldMax,omitempty"`              // 界面粗体字重: the heaviest text gets, 600 or 500; 0 for as designed (#1545)
-	YTQuality             int                `json:"ytQuality,omitempty"`              // YouTube's 固定画质, a height of ytQualities; 0 for 自动 (#128)
-	YTTheater             bool               `json:"ytTheater,omitempty"`              // YouTube opens videos in 剧场 (#130)
-	YTSubtitles           *bool              `json:"ytSubtitles,omitempty"`            // Subtitles for YouTube; nil, from before it had its own, follows that (#758)
-	YTSubTranslate        *bool              `json:"ytSubTranslate,omitempty"`         // SubTranslate for YouTube, nil as YTSubtitles
-	YTSubTransOnly        bool               `json:"ytSubTransOnly,omitempty"`         // YouTube's 仅显示译文 (#758)
-	YTAnonymousPlay       bool               `json:"ytAnonymousPlay,omitempty"`        // 播放时携带 YouTube 登录态 is off (#1349)
 	AISub                 *aisub.Config      `json:"aiSub,omitempty"`                  // AI 实时字幕接口与本地模型配置
 	AISubAuto             bool               `json:"aiSubAuto,omitempty"`              // 无自带字幕时自动启用 AI 字幕
 	Lang                  string             `json:"lang,omitempty"`                   // 界面语言: "" for Chinese, "en" for English (#228)
@@ -563,9 +556,6 @@ func (s settings) equal(other settings) bool {
 		s.CommentBilingual == other.CommentBilingual &&
 		eqBoolPtr(s.Subtitles, other.Subtitles, true) &&
 		eqBoolPtr(s.SubTranslate, other.SubTranslate, true) &&
-		eqBoolPtr(s.YTSubtitles, other.YTSubtitles, true) &&
-		eqBoolPtr(s.YTSubTranslate, other.YTSubTranslate, true) &&
-		s.YTSubTransOnly == other.YTSubTransOnly &&
 		s.SubtitleSize == other.SubtitleSize &&
 		s.SeeThrough == other.SeeThrough &&
 		s.pipSeeThrough() == other.pipSeeThrough() &&
@@ -630,9 +620,6 @@ func (s settings) equal(other settings) bool {
 		pickPct(s.WheelZoomMax, wheelZoomMaxes, wheelZoomMaxDefault) == pickPct(other.WheelZoomMax, wheelZoomMaxes, wheelZoomMaxDefault) &&
 		strings.TrimSpace(s.UIFont) == strings.TrimSpace(other.UIFont) &&
 		s.UIBoldMax == other.UIBoldMax &&
-		s.YTQuality == other.YTQuality &&
-		s.YTTheater == other.YTTheater &&
-		s.YTAnonymousPlay == other.YTAnonymousPlay &&
 		eqAISub(s.AISub, other.AISub) &&
 		s.AISubAuto == other.AISubAuto &&
 		s.Lang == other.Lang &&
@@ -1107,14 +1094,6 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.dmPrefs.normalize()
 	a.subtitlesOff = s.Subtitles != nil && !*s.Subtitles
 	a.subTranslateOff = s.SubTranslate != nil && !*s.SubTranslate
-	a.ytSubtitlesOff, a.ytSubTranslateOff = a.subtitlesOff, a.subTranslateOff
-	if s.YTSubtitles != nil {
-		a.ytSubtitlesOff = !*s.YTSubtitles
-	}
-	if s.YTSubTranslate != nil {
-		a.ytSubTranslateOff = !*s.YTSubTranslate
-	}
-	a.ytSubTransOnly = s.YTSubTransOnly
 	a.ttAutoTranslate = s.TikTokAutoTranslate == nil || *s.TikTokAutoTranslate
 	a.ttAutoTransSet = true
 	a.commentBilingual = s.CommentBilingual
@@ -1192,11 +1171,6 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.wheelZoomStep, a.wheelZoomMin, a.wheelZoomMax = s.WheelZoomStep, s.WheelZoomMin, s.WheelZoomMax
 	a.setUIFont(s.UIFont)
 	setUIBoldMax(s.UIBoldMax)
-	if slices.Contains(ytQualities, s.YTQuality) {
-		a.ytQuality = s.YTQuality
-	}
-	a.ytTheater = s.YTTheater
-	a.ytAnonymous.Store(s.YTAnonymousPlay)
 	var aiSub aisub.Config
 	if s.AISub != nil {
 		aiSub = s.AISub.Normalized()
@@ -1387,9 +1361,6 @@ func (a *app) current() settings {
 		CommentBilingual:      a.commentBilingual,
 		Subtitles:             subs,
 		SubTranslate:          subTr,
-		YTSubtitles:           new(!a.ytSubtitlesOff),
-		YTSubTranslate:        new(!a.ytSubTranslateOff),
-		YTSubTransOnly:        a.ytSubTransOnly,
 		SubtitleSize:          a.subSize,
 		SeeThrough:            a.seeThrough,
 		PipSeeThrough:         new(a.pipSeeThrough),
@@ -1458,9 +1429,6 @@ func (a *app) current() settings {
 		WheelZoomMax:          a.wheelZoomMax,
 		UIFont:                strings.TrimSpace(a.uiFont),
 		UIBoldMax:             int(uiBoldMax.Load()),
-		YTQuality:             a.ytQuality,
-		YTTheater:             a.ytTheater,
-		YTAnonymousPlay:       a.ytAnonymous.Load(),
 		AISub:                 aiSubCfg,
 		AISubAuto:             a.aiSub.autoEnable,
 		Lang:                  uiLang(),
@@ -1832,7 +1800,6 @@ var settingsNavSections = []struct {
 var settingsModeGroupLabels = [modeGroupCount]string{
 	modeGroupHome:    "主页",
 	modeGroupBili:    "哔哩哔哩",
-	modeGroupYouTube: "YouTube",
 	modeGroupDouyin:  "抖音",
 	modeGroupTikTok:  "TikTok",
 }
@@ -1868,7 +1835,7 @@ func (a *app) keyNote(id keyActionID) string {
 	case actBrowserNextTab, actBrowserPrevTab:
 		return "右侧面板显示标签时，与右侧面板切换标签页相同的键归面板"
 	case actModeGroup1, actModeGroup2, actModeGroup3, actModeGroup4, actModeGroup5:
-		return "主页 / 哔哩哔哩 / YouTube / 抖音 / TikTok"
+		return "主页 / 哔哩哔哩 / 抖音·TikTok"
 	case actWindowPin, actSeeThroughDown, actSeeThroughUp:
 		return "浏览器标签页模式下优先响应标签页快捷键"
 	}
@@ -2085,9 +2052,9 @@ func (a *app) settingsDialog(c *ui.Context) {
 						})
 						ui.Box(c).Height(1).Background(pal.hairline)
 						if !searching && a.settingsPage == settingsModes {
-							// One capsule per entry: 主页 / 哔哩哔哩 / YouTube / 抖音·TikTok.
+							// One capsule per entry: 主页 / 哔哩哔哩 / 抖音·TikTok.
 							ui.Row(c.Key("settings-mode-groups")).Padding(10, 20, 10, 20).Gap(6).AlignItems(ui.Center).NoWrap().Children(func() {
-								for _, m := range []appMode{modeHome, modeBili, modeYouTube, modeDouyin} {
+								for _, m := range []appMode{modeHome, modeBili, modeDouyin} {
 									gid := modeGroupOf(m)
 									on := gid == a.settingsModeGroup || (m == modeDouyin && a.settingsModeGroup == modeGroupTikTok)
 									label := onOff(m == modeDouyin, "抖音 · TikTok", modeAboutOf(m).short)
@@ -2876,58 +2843,6 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 			a.biliLayout().settings(c, s, "bili-dock", "B 站侧栏", biliDockResetNote, nil, a.leaveHiddenBiliPage)
 		}
 
-	case modeYouTube:
-		a.settingsModeCard(s, modeYouTube, "YouTube", isCurrent, collapsible, func() {
-			a.ytAccountRow(c, s.row)
-			a.startPageRow(c, s.row, modeYouTube)
-			s.row("YouTube 默认画质", "视频没有所选画质时，优先选用最接近的较低画质，没有更低的则选用最接近的较高画质", func() {
-				labels := make([]string, len(ytQualities))
-				label := ""
-				for i, h := range ytQualities {
-					labels[i] = yt.QualityLabel(h, 0)
-					if h == a.ytQuality {
-						label = labels[i]
-					}
-				}
-				if trSelect(c.Key("ytQuality"), &label, labels).Width(116).Label(tl("YouTube 固定画质")).Changed() {
-					a.ytQuality = ytQualities[slices.Index(labels, label)]
-					a.ytSetQuality(a.ytQuality) // the video playing follows its new default
-				}
-			})
-			s.row("YouTube 默认剧场模式", "打开视频自动铺满窗口并收起侧栏", func() {
-				ui.Switch(c.Key("ytTheater"), &a.ytTheater).Label(tl("默认剧场模式开关"))
-			})
-			s.row("播放时携带 YouTube 登录态", "Premium 会员免前贴片广告等待、可用增强画质；取流失败时自动改用匿名播放。关闭后只在 YouTube 要求验证时使用", func() {
-				signed := !a.ytAnonymous.Load()
-				if ui.Switch(c.Key("ytSignedPlay"), &signed).Label(tl("播放时携带 YouTube 登录态开关")).Changed() {
-					a.ytAnonymous.Store(!signed)
-				}
-			})
-			a.ytBlockedRow(c, s.row)
-			s.row("YouTube 空降助手", "按 SponsorBlock 社区标注跳过赞助、片头片尾，各类别的处理与 B 站空降助手共用", func() {
-				prefs := readYTPrefs(a.ytDir()) // before YouTube has opened
-				if a.yt != nil {
-					prefs = a.yt.prefs
-				}
-				if ui.Switch(c.Key("yt-sponsor"), &prefs.Sponsor).Label(tl("YouTube 空降助手开关")).Changed() {
-					a.ensureYT()
-					a.ytSetPrefs(prefs)
-				}
-			})
-			subOn := !a.ytSubtitlesOff
-			s.row("显示外语字幕", "YouTube 自动加载多语言字幕", func() {
-				if ui.Switch(c.Key("yt-subtitles"), &subOn).Label(tl("YouTube 显示字幕开关")).Changed() {
-					a.ytSubtitlesOff = !subOn
-				}
-			})
-			trOn := !a.ytSubTranslateOff
-			s.row("外语字幕自动译为中文", "外语字幕自动翻译为中文显示", func() {
-				if ui.Switch(c.Key("yt-subTranslate"), &trOn).Label(tl("YouTube 字幕译中开关")).Changed() {
-					a.ytSubTranslateOff = !trOn
-				}
-			})
-		})
-
 	}
 }
 
@@ -3003,7 +2918,7 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 				a.startupVolPct = onOff(v == "固定音量", 50, 0)
 			})
 		})
-		s.row("分平台记忆音量", "开启后分别记住哔哩哔哩、YouTube、抖音、TikTok 最后一次手动调节的音量，临时静音不会覆盖它", func() {
+		s.row("分平台记忆音量", "开启后分别记住哔哩哔哩、抖音、TikTok 最后一次手动调节的音量，临时静音不会覆盖它", func() {
 			if ui.Switch(c.Key("platformVolumeMemory"), &a.platformVolumeMemory).Label(tl("分平台记忆音量开关")).Changed() {
 				a.saveSettings()
 			}
@@ -3225,7 +3140,7 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 				a.commentsBelow = v == "下方"
 			})
 		})
-		s.row("楼中楼回复自动加载", "TikTok、B 站、YouTube 的评论展开回复后，滚到底自动加载下一页；关闭时点一次按钮加载一批。抖音始终手动展开，一级评论不受影响", func() {
+		s.row("楼中楼回复自动加载", "TikTok、B 站的评论展开回复后，滚到底自动加载下一页；关闭时点一次按钮加载一批。抖音始终手动展开，一级评论不受影响", func() {
 			ui.Switch(c.Key("replyAutoLoad"), &a.settingsSave.replyAutoLoad).Label(tl("楼中楼回复自动加载开关"))
 		})
 		s.row("竖屏宽屏三栏布局", "抖音窗口足够宽且播放竖屏视频时，左栏常驻相关推荐或合集、右栏常驻评论区，点头像或按 F 在右栏原位切到 TA的作品；横屏视频、窗口变窄或互动面板在下方时收起左栏", func() {
@@ -3465,7 +3380,7 @@ func (a *app) settingsLookBody(s *settingsUI) {
 		s.row("侧栏显示文字", "左侧栏图标下方常驻名称，宽度不变", func() {
 			ui.Switch(c.Key("dockLabels"), &a.dockLabels).Label(tl("侧栏显示文字开关"))
 		})
-		s.row("侧栏显示本地收藏", "用于 YouTube 和 TikTok 的左侧栏。抖音和 B 站在各自的侧栏设置里单独显示或隐藏。隐藏后仍可从「历史」里打开本地收藏", func() {
+		s.row("侧栏显示本地收藏", "用于 TikTok 的左侧栏。抖音和 B 站在各自的侧栏设置里单独显示或隐藏。隐藏后仍可从「历史」里打开本地收藏", func() {
 			on := !a.localFavDockOff
 			if ui.Switch(c.Key("localFavDock"), &on).Label(tl("侧栏显示本地收藏开关")).Changed() {
 				a.localFavDockOff = !on
@@ -3655,7 +3570,7 @@ func (a *app) settingsLookBody(s *settingsUI) {
 func (a *app) settingsNetworkBody(s *settingsUI) {
 	c := s.c
 	s.group("海外网络分流", func() {
-		s.row("海外网络代理", "TikTok 与 YouTube 共用，留空自动检测系统代理，支持 http:// 与 socks5://", func() {
+		s.row("海外网络代理", "TikTok 使用，留空自动检测系统代理，支持 http:// 与 socks5://", func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.TextInput(c.Key("proxyUrl"), &a.proxyDraft).Width(172).Height(28).
 					Placeholder(tl("自动（系统代理）")).Label(tl("海外网络代理"))
@@ -3676,7 +3591,7 @@ func (a *app) settingsNetworkBody(s *settingsUI) {
 				}
 			})
 		})
-		s.row("代理生效范围", "在 TikTok 和 YouTube 浏览和播放海外内容时使用代理", func() {
+		s.row("代理生效范围", "在 TikTok 浏览和播放海外内容时使用代理", func() {
 			ui.Row(c).Height(22).PaddingX(8).Radius(6).AlignItems(ui.Center).Background(pal.accent.Alpha(0.14)).Children(func() {
 				ui.Text(c, tl("走代理")).FontSize(11.5).FontWeight(500).TextColor(pal.accent).SingleLine()
 			})
@@ -4173,42 +4088,11 @@ func (a *app) biliAccountRow(c *ui.Context, row func(string, string, func())) {
 	})
 }
 
-func (a *app) ytAccountRow(c *ui.Context, row func(string, string, func())) {
-	ytWho := "没登录"
-	ytSignedIn := false
-	if a.yt != nil && a.yt.signedIn {
-		ytSignedIn = true
-		ytWho = ytFirstNonEmpty(a.yt.account.Name, a.yt.account.Handle, "已登录")
-	}
-	row("YouTube 账号", ytWho, func() {
-		if !ytSignedIn {
-			if ui.Button(c.Key("yt-settings-login"), tl("登录 YouTube")).Clicked() {
-				a.settingsOpen = false
-				a.ensureYT()
-				a.ytOpenLogin()
-			}
-		} else {
-			ui.Row(c).Gap(8).Children(func() {
-				if ui.Button(c.Key("yt-settings-account"), tl("账号管理")).Clicked() {
-					a.settingsOpen = false
-					a.switchMode(modeYouTube)
-					a.ensureYT().accountOpen = true
-				}
-				if ui.Button(c.Key("yt-settings-logout"), tl("退出登录")).Clicked() {
-					a.settingsOpen = false
-					a.ytLogout()
-				}
-			})
-		}
-	})
-}
-
 // allAccountsRows lists all platform accounts in one place under 频道与账号.
 func (a *app) allAccountsRows(c *ui.Context, row func(string, string, func())) {
 	a.douyinAccountRow(c, row)
 	a.tiktokAccountRow(c, row)
 	a.biliAccountRow(c, row)
-	a.ytAccountRow(c, row)
 }
 
 // updateRows renders the version, auto-update toggle and diagnostics in 备份与关于.

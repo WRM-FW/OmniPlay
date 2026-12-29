@@ -131,7 +131,6 @@ const (
 	actQuickHome
 	actQuickDouyin
 	actQuickBili
-	actQuickYouTube
 	actQuickTikTok
 	actBoostHold
 	actPanelTabNext
@@ -286,7 +285,6 @@ var keyActions = [actCount]keyAction{
 	actTabMute:      {"tabMute", scopeWindow, "静音 / 取消静音当前标签页（不影响其它标签页）", nil, nil},
 	actQuickHome:    {"quickHome", scopeWindow, "快速打开主页", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeHome) }},
 	actQuickBili:    {"quickBili", scopeWindow, "快速打开哔哩哔哩", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeBili) }},
-	actQuickYouTube: {"quickYouTube", scopeWindow, "快速打开 YouTube", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeYouTube) }},
 	actQuickDouyin:  {"quickDouyin", scopeWindow, "快速打开抖音", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeDouyin) }},
 	actQuickTikTok:  {"quickTikTok", scopeWindow, "快速打开 TikTok", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeTikTok) }},
 
@@ -368,7 +366,7 @@ var keyActions = [actCount]keyAction{
 	// #1254: former hardcoded windowKeys, now individually customizable and clearable.
 	actModeGroup1:     {"modeGroup1", scopeNormal, "切换到主页", []keyCombo{{ui.Cmd, ui.Key1}}, nil},
 	actModeGroup2:     {"modeGroup2", scopeNormal, "切换到哔哩哔哩", []keyCombo{{ui.Cmd, ui.Key2}}, nil},
-	actModeGroup3:     {"modeGroup3", scopeNormal, "切换到 YouTube", []keyCombo{{ui.Cmd, ui.Key3}}, nil},
+	actModeGroup3:     {"modeGroup3", scopeNormal, "切换到抖音 · TikTok", []keyCombo{{ui.Cmd, ui.Key3}}, nil},
 	actModeGroup4:     {"modeGroup4", scopeNormal, "切换到抖音", []keyCombo{{ui.Cmd, ui.Key4}}, nil},
 	actModeGroup5:     {"modeGroup5", scopeNormal, "切换到 TikTok", []keyCombo{{ui.Cmd, ui.Key5}}, nil},
 	actWindowPin:      {"windowPin", scopeNormal, "窗口置顶", []keyCombo{{ui.Cmd | ui.Shift, ui.KeyT}}, nil},
@@ -381,7 +379,7 @@ var keyActions = [actCount]keyAction{
 }
 
 // modeGroupActionIDs are Ctrl+1..Ctrl+5 (⌘1..⌘5 on macOS), in builtinModes
-// order: 主页 / 哔哩哔哩 / YouTube / 抖音 / TikTok.
+// order: 主页 / 哔哩哔哩 / 抖音·TikTok.
 var modeGroupActionIDs = [...]keyActionID{
 	actModeGroup1, actModeGroup2, actModeGroup3, actModeGroup4, actModeGroup5,
 }
@@ -469,7 +467,6 @@ var keyGroups = []struct {
 		actBiliDanmaku, actBiliMute, actBiliLater, actBiliFollow,
 		actBiliPrev, actBiliNext, actBiliAutoNext, actBiliBack,
 	}},
-	{"YouTube", []fixedKey{{refreshKeyName, "刷新首页、订阅、直播等当前列表或搜索结果"}}, nil},
 }
 
 // globalKeyOK reports whether k can be taken system wide: with Ctrl, Alt
@@ -981,10 +978,6 @@ func (a *app) focusSearch(c *ui.Context, mode appMode) {
 		if a.bili != nil {
 			box = &a.bili.searchBox
 		}
-	case modeYouTube:
-		if a.yt != nil {
-			box = &a.yt.searchBox
-		}
 	}
 	if box == nil {
 		return // the aggregate home has no search box of its own yet
@@ -1150,11 +1143,6 @@ func (a *app) seekBy() (seek func(time.Duration), canResume, finished bool) {
 			bp := a.bili.player
 			return a.biliSeekRelative, bp.paused && bp.pl.vp != nil, bp.finished
 		}
-	case modeYouTube:
-		if a.ytPlaying() && a.yt.player != nil {
-			yp := a.yt.player
-			return a.ytSeekRelative, yp.paused && yp.pl.vp != nil && !yp.isLive(), yp.finished
-		}
 	}
 	return nil, false, false
 }
@@ -1174,16 +1162,6 @@ func (a *app) seekStart() {
 			return
 		}
 		a.biliSeek(a.bili.player, 0)
-	case modeYouTube:
-		if a.yt == nil {
-			return
-		}
-		yp := a.yt.player
-		if yp == nil || yp.pl.vp == nil || yp.isLive() || yp.duration() <= 0 {
-			return
-		}
-		yp.jump(0)
-		a.ytCheckpoint()
 	default:
 		return
 	}
@@ -1218,7 +1196,7 @@ var quickOpenModeFn func(*app, appMode)
 
 // quickModeActionIDs are 快速打开's actions, in builtinModes order.
 var quickModeActionIDs = [...]keyActionID{
-	actQuickHome, actQuickBili, actQuickYouTube, actQuickDouyin, actQuickTikTok,
+	actQuickHome, actQuickBili, actQuickDouyin, actQuickTikTok,
 }
 
 func (a *app) quickModeKeys(c *ui.Context) {
@@ -1407,7 +1385,6 @@ func (a *app) playerKeys(c *ui.Context, blocked, pip bool) {
 	scope := scopePlayer // the players without keys of their own
 	s := a.shownVideo()
 	switch {
-	case a.ytPlaying() && a.yt.player != nil:
 	case a.biliPlaying() || a.biliLivePlaying():
 		scope = scopeBili
 	case s != nil:
@@ -1513,8 +1490,6 @@ func (a *app) playPause(blocked, shortVideoBlocked bool) func() {
 		return a.biliTogglePlay
 	case a.biliLivePlaying():
 		return a.biliToggleLivePlay
-	case a.ytPlaying():
-		return a.ytTogglePlay
 	}
 	return nil
 }
@@ -1781,7 +1756,4 @@ func (a *app) toggleTheater() {
 	took := a.tookScreen
 	a.takeScreen(false)
 	a.theater = !a.theater || took && a.fullScreen()
-	if a.ytPlaying() {
-		a.ytTheater = a.theater
-	}
 }

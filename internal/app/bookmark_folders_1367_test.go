@@ -1,14 +1,14 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"douyin/internal/hub"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/hub"
 )
 
 func clickAll(t *testing.T, tt interface {
@@ -123,7 +123,7 @@ func TestBookmarkFoldersShot1367(t *testing.T) {
 		{Source: hub.TikTok, ID: "n1", Title: "京都赏樱攻略：三天两夜怎么走", Author: "旅行家", Cover: "poster:#ef476f", ContentKind: "gallery"},
 		{Source: hub.Douyin, ID: "d2", Title: "胶片里的老城", Author: "旅行日记", Cover: "tall:#457b9d", ContentKind: "gallery"},
 		{Source: hub.Bili, ID: "BV2", Title: "稍后再看的 B站视频", Author: "作者", Cover: "poster:#6d597a", Duration: 9 * time.Minute},
-		{Source: hub.YouTube, ID: "yt1", Title: "How CPUs work, explained simply", Author: "Tech Explained", Cover: "wide:#264653", Duration: 18 * time.Minute},
+		{Source: hub.Bili, ID: "BV3", Title: "How CPUs work, explained simply", Author: "Tech Explained", Cover: "wide:#264653", Duration: 18 * time.Minute},
 	}
 	fa, _ := a.hub.CreateFolder("a")
 	fb, _ := a.hub.CreateFolder("旅行")
@@ -146,7 +146,7 @@ func TestBookmarkFoldersShot1367(t *testing.T) {
 			tt.SetSize(size.w, size.h)
 			name := func(what string) string { return filepath.Join(dir, "1367-"+what+"-"+size.name+"-"+theme+".png") }
 			a.openHubBookmarks()
-			for _, src := range []hub.Source{hub.Bili, hub.YouTube} {
+			for _, src := range []hub.Source{hub.Bili, hub.TikTok} {
 				*a.hubImages(src) = *newImages(fakeCover, func(fn func()) { pics <- fn })
 			}
 			a.hubUI.bookmarkFolder, a.hubUI.bookmarkKind = "", bookmarkAllKinds

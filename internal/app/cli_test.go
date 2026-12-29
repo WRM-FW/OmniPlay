@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"douyin/internal/bili"
-	"douyin/internal/yt"
 )
 
 func waitCLI(t *testing.T, a *app, cond func() bool) {
@@ -96,8 +95,6 @@ func TestParseCLI(t *testing.T) {
 			{"bili", modeBili},
 			{"bilibili", modeBili},
 			{"b站", modeBili},
-			{"yt", modeYouTube},
-			{"youtube", modeYouTube},
 			{"dy", modeDouyin},
 			{"douyin", modeDouyin},
 			{"抖音", modeDouyin},
@@ -119,9 +116,9 @@ func TestParseCLI(t *testing.T) {
 		if err != nil || cmd.Kind != cliKindHubSearch || cmd.Query != "三体" {
 			t.Fatalf("hub -> (%+v, %v)", cmd, err)
 		}
-		cmd, err = ParseCLI([]string{"yt", "--", "-dQw4w9WgXc"})
-		if err != nil || cmd.Mode != modeYouTube || cmd.Query != "-dQw4w9WgXc" {
-			t.Fatalf("yt -- -> (%+v, %v)", cmd, err)
+		cmd, err = ParseCLI([]string{"tt", "--", "-dQw4w9WgXc"})
+		if err != nil || cmd.Mode != modeTikTok || cmd.Query != "-dQw4w9WgXc" {
+			t.Fatalf("tt -- -> (%+v, %v)", cmd, err)
 		}
 
 		ctrlCases := []struct {
@@ -150,12 +147,12 @@ func TestParseCLI(t *testing.T) {
 		}{
 			{[]string{"--new-window"}, modeNone, ""},
 			{[]string{"--secondary"}, modeNone, ""},
-			{[]string{"--new-window", "yt"}, modeYouTube, ""},
+			{[]string{"--new-window", "tt"}, modeTikTok, ""},
 			{[]string{"--secondary", "bili", "BV1xx411c7mD"}, modeBili, "BV1xx411c7mD"},
-			{[]string{"--new-window=yt"}, modeYouTube, ""},
+			{[]string{"--new-window=tt"}, modeTikTok, ""},
 			{[]string{"--secondary=bili", "凡人修仙传"}, modeBili, "凡人修仙传"},
 			{[]string{"--new-window", "--mode", "dy"}, modeDouyin, ""},
-			{[]string{"yt", "--new-window"}, modeYouTube, ""},
+			{[]string{"tt", "--new-window"}, modeTikTok, ""},
 			{[]string{"bili", "--secondary", "凡人修仙传"}, modeBili, "凡人修仙传"},
 		} {
 			cmd, err := ParseCLI(tc.args)
@@ -183,6 +180,8 @@ func TestParseCLI(t *testing.T) {
 			{"--secondary="},
 			{"--new-window", "--unknown"},
 			{"bili", "--unknown", "凡人"},
+			{"yt", "lofi"},
+			{"youtube"},
 			{"hg", "龙王赘婿"},
 			{"hongguo"},
 			{"rr"},
@@ -239,7 +238,7 @@ func TestRunCLI(t *testing.T) {
 		{"-psn_0_12345"},
 		{"bili", "凡人修仙传"},
 		{"--new-window"},
-		{"--new-window", "yt"},
+		{"--new-window", "tt"},
 		{"--secondary", "bili"},
 		{"pause"},
 	} {
@@ -261,9 +260,6 @@ func TestCLIOtherModesAndHubSearch(t *testing.T) {
 		newBiliService: func(bili.Config) bili.Service {
 			return &stubBiliService{}
 		},
-		newYTService: func(yt.Config) yt.Service {
-			return &stubYTService{}
-		},
 	})
 
 	a.applyLaunchCLI([]string{"bili", "BV1xx411c7mD"})
@@ -271,9 +267,9 @@ func TestCLIOtherModesAndHubSearch(t *testing.T) {
 		t.Fatalf("bili BV launch did not open player: mode=%v top=%v", a.mode, a.bili)
 	}
 
-	a.applyLaunchCLI([]string{"yt", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"})
-	if a.mode != modeYouTube || a.yt == nil || a.yt.top() == nil || a.yt.top().kind != ytPagePlayer {
-		t.Fatalf("yt URL launch did not open player: mode=%v top=%v", a.mode, a.yt)
+	a.applyLaunchCLI([]string{"tt", "猫猫"})
+	if a.mode != modeTikTok || a.query != "猫猫" {
+		t.Fatalf("tt launch did not search TikTok: mode=%v query=%q", a.mode, a.query)
 	}
 
 	a.applyLaunchCLI([]string{"search", "凡人修仙传"})

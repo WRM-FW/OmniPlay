@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
-	"path/filepath"
-	"slices"
-	"testing"
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 	"github.com/egoist/mygo/ui"
+	"path/filepath"
+	"slices"
+	"testing"
 )
 
 // linkTestApp is a Bilibili player with a comment that holds link.
@@ -26,38 +26,35 @@ func linkTestApp(t *testing.T, link string) (*app, *ui.Tester, *[]string) {
 	return a, tt, opened
 }
 
-const linkTestYT = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+const linkTestDY = "https://www.douyin.com/video/7300000000000000000"
 
-func ytPlaying(a *app) string {
-	if a.mode != modeYouTube || a.yt == nil || a.yt.top() == nil {
-		return ""
-	}
-	return a.yt.top().video.ID
-}
+// dyOpened reports whether a Douyin video link took the window to Douyin.
+// The test app has no Douyin client, so the video itself is not fetched.
+func dyOpened(a *app) bool { return a.mode == modeDouyin }
 
 func TestLinkToAnotherChannelOpensThere(t *testing.T) {
 	t.Parallel()
 	t.Run("classic", func(t *testing.T) {
-		a, tt, opened := linkTestApp(t, linkTestYT)
-		if err := tt.Click(linkTestYT); err != nil {
+		a, tt, opened := linkTestApp(t, linkTestDY)
+		if err := tt.Click(linkTestDY); err != nil {
 			t.Fatal(err)
 		}
-		if ytPlaying(a) != "dQw4w9WgXcQ" || a.browser.on || len(*opened) != 0 {
+		if !dyOpened(a) || a.browser.on || len(*opened) != 0 {
 			t.Fatalf("mode %v, browser mode %v, opened %q", a.mode, a.browser.on, *opened)
 		}
 	})
 	for _, pos := range []browserTabOpenPosition{browserTabsAfterActive, browserTabsEnd} {
 		t.Run("tabs "+string(pos), func(t *testing.T) {
-			a, tt, opened := linkTestApp(t, linkTestYT)
+			a, tt, opened := linkTestApp(t, linkTestDY)
 			a.setBrowserMode(true)
 			a.setBrowserTabOpenPosition(pos)
 			a.openModeBrowserTab(modeBili, true)
 			from := a.browserActiveTab()
 			tt.Frame()
-			if err := tt.Click(linkTestYT); err != nil {
+			if err := tt.Click(linkTestDY); err != nil {
 				t.Fatal(err)
 			}
-			if ytPlaying(a) != "dQw4w9WgXcQ" || len(*opened) != 0 || len(a.browser.tabs) != 3 {
+			if !dyOpened(a) || len(*opened) != 0 || len(a.browser.tabs) != 3 {
 				t.Fatalf("mode %v, %d tabs, opened %q", a.mode, len(a.browser.tabs), *opened)
 			}
 			want := onOff(pos == browserTabsEnd, 2, 1)
@@ -72,14 +69,14 @@ func TestLinkLeavesForTheBrowser(t *testing.T) {
 	t.Parallel()
 	check := func(t *testing.T, a *app, opened []string) {
 		t.Helper()
-		if !slices.Equal(opened, []string{linkTestYT}) || a.mode != modeBili {
+		if !slices.Equal(opened, []string{linkTestDY}) || a.mode != modeBili {
 			t.Fatalf("opened %q, mode %v", opened, a.mode)
 		}
 	}
 	t.Run("switched off", func(t *testing.T) {
-		a, tt, opened := linkTestApp(t, linkTestYT)
+		a, tt, opened := linkTestApp(t, linkTestDY)
 		a.linksInBrowser = true
-		if err := tt.Click(linkTestYT); err != nil {
+		if err := tt.Click(linkTestDY); err != nil {
 			t.Fatal(err)
 		}
 		check(t, a, *opened)
@@ -89,8 +86,8 @@ func TestLinkLeavesForTheBrowser(t *testing.T) {
 		}
 	})
 	t.Run("alt click", func(t *testing.T) {
-		a, tt, opened := linkTestApp(t, linkTestYT)
-		r, ok := tt.Find(linkTestYT)
+		a, tt, opened := linkTestApp(t, linkTestDY)
+		r, ok := tt.Find(linkTestDY)
 		if !ok {
 			t.Fatal("no link")
 		}
@@ -98,8 +95,8 @@ func TestLinkLeavesForTheBrowser(t *testing.T) {
 		check(t, a, *opened)
 	})
 	t.Run("menu", func(t *testing.T) {
-		a, tt, opened := linkTestApp(t, linkTestYT)
-		if err := tt.RightClick(linkTestYT); err != nil {
+		a, tt, opened := linkTestApp(t, linkTestDY)
+		if err := tt.RightClick(linkTestDY); err != nil {
 			t.Fatal(err)
 		}
 		if err := tt.ChooseMenuItem("在外部浏览器打开"); err != nil {
@@ -130,15 +127,15 @@ func TestBareBVIDLeavesAsAnAddress(t *testing.T) {
 
 func TestLinkCmdClickOpensBackgroundTab(t *testing.T) {
 	t.Parallel()
-	a, tt, opened := linkTestApp(t, linkTestYT)
+	a, tt, opened := linkTestApp(t, linkTestDY)
 	a.setBrowserMode(true)
 	tt.Frame()
-	r, ok := tt.Find(linkTestYT)
+	r, ok := tt.Find(linkTestDY)
 	if !ok {
 		t.Fatal("no link")
 	}
 	tt.ClickAtWith(ui.Cmd, r.X+r.W/2, r.Y+r.H/2)
-	if a.mode != modeBili || len(a.browser.tabs) != 2 || a.browser.tabs[1].mode != modeYouTube || len(*opened) != 0 {
+	if a.mode != modeBili || len(a.browser.tabs) != 2 || a.browser.tabs[1].mode != modeDouyin || len(*opened) != 0 {
 		t.Fatalf("mode %v, %d tabs, opened %q", a.mode, len(a.browser.tabs), *opened)
 	}
 }
@@ -180,7 +177,7 @@ func TestLinkNamesContent(t *testing.T) {
 		"https://www.bilibili.com/bangumi/play/ep123":                         true,
 		"https://live.bilibili.com/21452505":                                  true,
 		"https://www.bilibili.com/blackboard/help.html":                       false,
-		"https://youtu.be/dQw4w9WgXcQ":                                        true,
+		"https://youtu.be/dQw4w9WgXcQ":                                        false,
 		"https://www.youtube.com/premium":                                     false,
 		"https://www.douyin.com/video/7300000000000000000":                    true,
 		"https://live.douyin.com/123456789":                                   true,
@@ -208,7 +205,7 @@ func TestCaptionWebLink(t *testing.T) {
 	var opened []string
 	a.openExternalURL = func(u string) error { opened = append(opened, u); return nil }
 	p := a.cur()
-	p.list[0].v = dy.Video{ID: "v", Author: "甲", Desc: "教程 https://example.com/tool。完整版" + linkTestYT + "看这里 #教程"}
+	p.list[0].v = dy.Video{ID: "v", Author: "甲", Desc: "教程 https://example.com/tool。完整版" + linkTestDY + "看这里 #教程"}
 	tt := newTester(a)
 	tt.Frame()
 	if err := tt.Click("https://example.com/tool"); err != nil {
@@ -217,10 +214,10 @@ func TestCaptionWebLink(t *testing.T) {
 	if !slices.Equal(opened, []string{"https://example.com/tool"}) || p.playing {
 		t.Fatalf("opened %q, playing %v", opened, p.playing)
 	}
-	if err := tt.Click(linkTestYT); err != nil {
+	if err := tt.Click(linkTestDY); err != nil {
 		t.Fatalf("%v; %q", err, tt.Texts())
 	}
-	if ytPlaying(a) != "dQw4w9WgXcQ" || len(opened) != 1 {
+	if !dyOpened(a) || len(opened) != 1 {
 		t.Fatalf("mode %v, opened %q", a.mode, opened)
 	}
 }
