@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/atomicfile"
 	"encoding/json"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
-	"douyin/internal/atomicfile"
 )
 
 const (

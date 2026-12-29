@@ -1,8 +1,8 @@
 package app
 
 import (
-	"testing"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 // #1529: settings.json had the old default step, 10, written out for

@@ -1,8 +1,8 @@
 package app
 
 import (
-	"testing"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 // newThreeColGridEnv is newThreeColEnv's videos as a grid of covers, the

@@ -5,7 +5,6 @@ import (
 	"douyin/internal/aisub"
 	"douyin/internal/dy"
 	"douyin/internal/media"
-	"douyin/internal/tiktok"
 	"github.com/egoist/mygo/ui"
 	"log"
 	"slices"
@@ -61,16 +60,10 @@ func (a *app) preferredSubtitleLang() string {
 	if a.subtitleLang != "" {
 		return a.subtitleLang
 	}
-	if strings.EqualFold(a.ttRegion, "TW") || strings.EqualFold(a.ttRegion, "HK") {
-		return "zh-Hant"
-	}
 	return "zh-Hans"
 }
 
 func (a *app) subtitleTranslateTarget() string {
-	if strings.EqualFold(a.ttRegion, "TW") || strings.EqualFold(a.ttRegion, "HK") {
-		return "zh-TW"
-	}
 	return "zh-CN"
 }
 
@@ -94,7 +87,7 @@ func (a *app) ensureSubtitle(s *slot) {
 		return
 	}
 	if s.subTrack < 0 || s.subTrack >= len(s.v.Subtitles) || (s.subLoadedURL == "" && !s.subPicked) {
-		s.subTrack = tiktok.PickSubtitleTrack(s.v.Subtitles, a.preferredSubtitleLang())
+		s.subTrack = dy.PickSubtitleTrack(s.v.Subtitles, a.preferredSubtitleLang())
 		s.subPicked = true
 	}
 	if s.subTrack < 0 || s.subTrack >= len(s.v.Subtitles) {
@@ -107,7 +100,7 @@ func (a *app) ensureSubtitle(s *slot) {
 
 	// If raw cues are already loaded, check whether we still need Chinese translation.
 	if s.subLoadedURL == track.URL {
-		if a.isTikTok() && !a.subTranslateOff && !isChineseSubtitleLang(track.Lang) && len(s.subRawCues) > 0 && len(s.subTransCues) == 0 && !s.subTranslating && !s.subTransFailed {
+		if !a.subTranslateOff && !isChineseSubtitleLang(track.Lang) && len(s.subRawCues) > 0 && len(s.subTransCues) == 0 && !s.subTranslating && !s.subTransFailed {
 			a.translateSubtitleCues(s, track.URL, s.subRawCues)
 		}
 		return
@@ -116,11 +109,8 @@ func (a *app) ensureSubtitle(s *slot) {
 		return
 	}
 	fetch := a.fetchSubtitle
-	if fetch == nil && a.tt != nil {
-		fetch = a.tt.FetchSubtitle
-	}
 	if sc := s.sidecars; sc != nil && strings.HasPrefix(track.URL, localSubtitleScheme) {
-		fetch = func(url string) ([]tiktok.SubtitleCue, error) { return sc.cuesOf(url), nil }
+		fetch = func(url string) ([]dy.SubtitleCue, error) { return sc.cuesOf(url), nil }
 	}
 	if fetch == nil {
 		return
@@ -128,7 +118,7 @@ func (a *app) ensureSubtitle(s *slot) {
 	s.subLoading = true
 	targetURL := track.URL
 	trackLang := track.Lang
-	wantTrans := a.isTikTok() && !a.subTranslateOff && !isChineseSubtitleLang(trackLang)
+	wantTrans := !a.subTranslateOff && !isChineseSubtitleLang(trackLang)
 	go func() {
 		cues, err := fetch(targetURL)
 		a.post(func() {
@@ -147,32 +137,15 @@ func (a *app) ensureSubtitle(s *slot) {
 	}()
 }
 
-// nativeSubs reports whether s has subtitle tracks of its own: TikTok's, or
-// the .srt files beside a local video. Only TikTok's translate.
+// nativeSubs reports whether s has subtitle tracks of its own: the .srt
+// files beside a local video.
 func (a *app) nativeSubs(s *slot) bool {
-	return s != nil && s.v.Live == nil && len(s.v.Subtitles) > 0 && (a.isTikTok() || isLocalVideo(s.v))
-}
-
-func originalSubtitleID(tracks []dy.SubtitleTrack, selected int) string {
-	for _, tr := range tracks {
-		if tr.Original && tr.ID != "" {
-			return tr.ID
-		}
-	}
-	if selected >= 0 && selected < len(tracks) && tracks[selected].ID != "" {
-		return tracks[selected].ID
-	}
-	for _, tr := range tracks {
-		if tr.ID != "" {
-			return tr.ID
-		}
-	}
-	return ""
+	return s != nil && s.v.Live == nil && len(s.v.Subtitles) > 0 && isLocalVideo(s.v)
 }
 
 // preferCustomText translates with the custom AI or local translator when
-// one is ready, and with fallback (TikTok's or the free chain) otherwise or
-// when it fails.
+// one is ready, and with fallback (the free chain) otherwise or when it
+// fails.
 func (a *app) preferCustomText(fallback func(string, string) (string, error)) func(string, string) (string, error) {
 	cfg, ok := a.customTranslation()
 	if !ok {
@@ -196,12 +169,12 @@ func (a *app) preferCustomText(fallback func(string, string) (string, error)) fu
 }
 
 // preferCustomCues is preferCustomText for a subtitle track.
-func (a *app) preferCustomCues(fallback func([]tiktok.SubtitleCue, string) ([]tiktok.SubtitleCue, error)) func([]tiktok.SubtitleCue, string) ([]tiktok.SubtitleCue, error) {
+func (a *app) preferCustomCues(fallback func([]dy.SubtitleCue, string) ([]dy.SubtitleCue, error)) func([]dy.SubtitleCue, string) ([]dy.SubtitleCue, error) {
 	cfg, ok := a.customTranslation()
 	if !ok {
 		return fallback
 	}
-	return func(cues []tiktok.SubtitleCue, target string) ([]tiktok.SubtitleCue, error) {
+	return func(cues []dy.SubtitleCue, target string) ([]dy.SubtitleCue, error) {
 		lines := make([]string, len(cues))
 		for i, cue := range cues {
 			lines[i] = cue.Text
@@ -226,28 +199,72 @@ func (a *app) preferCustomCues(fallback func([]tiktok.SubtitleCue, string) ([]ti
 	}
 }
 
-func (a *app) translateSubtitleCues(s *slot, trackURL string, cues []tiktok.SubtitleCue) {
+// freeTranslateText is the built-in free chain as a one-text translator.
+func freeTranslateText(text, target string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	out, err := aisub.TranslateFreeLines(ctx, []string{text}, target)
+	if err != nil || len(out) == 0 {
+		return "", err
+	}
+	if out[0] == "" {
+		return text, nil // already in the target language
+	}
+	return out[0], nil
+}
+
+// freeTranslateCues is the built-in free chain for a subtitle track.
+func freeTranslateCues(cues []dy.SubtitleCue, target string) ([]dy.SubtitleCue, error) {
+	lines := make([]string, len(cues))
+	for i, cue := range cues {
+		lines[i] = cue.Text
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	values, err := aisub.TranslateFreeLines(ctx, lines, target)
+	if err != nil {
+		return nil, err
+	}
+	out := slices.Clone(cues)
+	for i, v := range values {
+		if i < len(out) && v != "" {
+			out[i].Text = v
+		}
+	}
+	return out, nil
+}
+
+// transCacheGet/Put keep description and comment translations for the
+// session, keyed by target and text. UI thread only.
+func (a *app) transCacheGet(target, text string) (string, bool) {
+	v, ok := a.transCache[target+"\x00"+text]
+	return v, ok
+}
+
+func (a *app) transCachePut(target, text, translated string) {
+	if a.transCache == nil {
+		a.transCache = map[string]string{}
+	}
+	if len(a.transCache) >= 2048 {
+		clear(a.transCache)
+	}
+	a.transCache[target+"\x00"+text] = translated
+}
+
+func (a *app) translateSubtitleCues(s *slot, trackURL string, cues []dy.SubtitleCue) {
 	if s == nil || len(cues) == 0 || s.subTranslating {
 		return
 	}
-	itemID := s.v.ID
-	subID := originalSubtitleID(s.v.Subtitles, s.subTrack)
 	fn := a.translateCues
 	if fn == nil {
-		var fallback func([]tiktok.SubtitleCue, string) ([]tiktok.SubtitleCue, error)
-		if a.tt != nil {
-			fallback = func(in []tiktok.SubtitleCue, target string) ([]tiktok.SubtitleCue, error) {
-				return a.tt.TranslateSubtitle(itemID, subID, in, target)
-			}
-		}
-		fn = a.preferCustomCues(fallback)
+		fn = a.preferCustomCues(freeTranslateCues)
 	}
 	if fn == nil {
 		return
 	}
 	s.subTranslating = true
 	target := a.subtitleTranslateTarget()
-	copied := append([]tiktok.SubtitleCue(nil), cues...)
+	copied := append([]dy.SubtitleCue(nil), cues...)
 	go func() {
 		translated, err := fn(copied, target)
 		a.post(func() {
@@ -264,7 +281,7 @@ func (a *app) translateSubtitleCues(s *slot, trackURL string, cues []tiktok.Subt
 	}()
 }
 
-func (a *app) activeSubtitleCues(s *slot) []tiktok.SubtitleCue {
+func (a *app) activeSubtitleCues(s *slot) []dy.SubtitleCue {
 	if s == nil {
 		return nil
 	}
@@ -288,22 +305,15 @@ func (a *app) toggleDescTranslation(s *slot) {
 	if desc == "" {
 		return
 	}
-	itemID := s.v.ID
 	fn := a.translateText
 	if fn == nil {
-		var fallback func(string, string) (string, error)
-		if a.tt != nil {
-			fallback = func(text, target string) (string, error) {
-				return a.tt.TranslateDescription(itemID, text, target)
-			}
-		}
-		fn = a.preferCustomText(fallback)
+		fn = a.preferCustomText(freeTranslateText)
 	}
 	if fn == nil {
 		a.toast = "翻译服务暂不可用"
 		return
 	}
-	if cached, ok := a.ttTrans.get(target, desc); ok {
+	if cached, ok := a.transCacheGet(target, desc); ok {
 		s.descTrans, s.descTransTarget, s.descShowTrans, s.descTransFailed = cached, target, true, false
 		return
 	}
@@ -317,15 +327,15 @@ func (a *app) toggleDescTranslation(s *slot) {
 				a.toast = "翻译失败：" + err.Error()
 				return
 			}
-			a.ttTrans.put(target, desc, translated)
+			a.transCachePut(target, desc, translated)
 			s.descTrans, s.descTransTarget, s.descTransFailed = strings.TrimSpace(translated), target, false
 			s.descShowTrans = s.descTrans != ""
 		})
 	}()
 }
 
-// commentTrans is a TikTok comment's translation: on its way (busy), or
-// come and shown in place of the text until 原文 is clicked.
+// commentTrans is a comment's translation: on its way (busy), or come and
+// shown in place of the text until 原文 is clicked.
 type commentTrans struct {
 	text       string
 	target     string
@@ -351,11 +361,7 @@ func (a *app) toggleCommentTranslation(sh *sheet, cm dy.Comment) {
 	}
 	fn := a.translateText
 	if fn == nil {
-		var fallback func(string, string) (string, error)
-		if a.tt != nil {
-			fallback = a.tt.TranslateText
-		}
-		fn = a.preferCustomText(fallback)
+		fn = a.preferCustomText(freeTranslateText)
 	}
 	if fn == nil {
 		a.toast = "翻译服务暂不可用"
@@ -364,7 +370,7 @@ func (a *app) toggleCommentTranslation(sh *sheet, cm dy.Comment) {
 	if sh.trans == nil {
 		sh.trans = map[string]*commentTrans{}
 	}
-	if cached, ok := a.ttTrans.get(target, strings.TrimSpace(cm.Text)); ok {
+	if cached, ok := a.transCacheGet(target, strings.TrimSpace(cm.Text)); ok {
 		if sh.trans == nil {
 			sh.trans = map[string]*commentTrans{}
 		}
@@ -384,7 +390,7 @@ func (a *app) toggleCommentTranslation(sh *sheet, cm dy.Comment) {
 				return
 			}
 			t.text = strings.TrimSpace(translated)
-			a.ttTrans.put(target, strings.TrimSpace(text), t.text)
+			a.transCachePut(target, strings.TrimSpace(text), t.text)
 			t.target, t.failed, t.show = target, false, t.text != ""
 		})
 	}()
@@ -396,7 +402,7 @@ func (a *app) subtitleOverlay(c *ui.Context, s *slot, at time.Duration, bottomIn
 	if !a.nativeSubs(s) || a.subtitlesOff || a.clear || a.listen || len(cues) == 0 {
 		return
 	}
-	text := tiktok.ActiveSubtitle(cues, at)
+	text := dy.ActiveSubtitle(cues, at)
 	if text == "" {
 		return
 	}
@@ -413,9 +419,6 @@ func (a *app) subtitleOverlay(c *ui.Context, s *slot, at time.Duration, bottomIn
 func (a *app) slotAISubKey(s *slot) string {
 	if s == nil || s.v.ID == "" {
 		return ""
-	}
-	if a.isTikTok() {
-		return "tt:" + s.v.ID
 	}
 	return "dy:" + s.v.ID
 }
@@ -457,7 +460,7 @@ func (a *app) subtitleMenu(c *ui.Context, s *slot) {
 		return
 	}
 	hasSubs := a.nativeSubs(s)
-	translates := hasSubs && a.isTikTok()
+	translates := hasSubs
 	label := "字幕"
 	active := false
 	switch {

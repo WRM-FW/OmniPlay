@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
+
 	"github.com/egoist/mygo"
 )
 
@@ -58,6 +60,9 @@ func (a *app) healWindowBounds(goos string) {
 	w := a.win
 	if w == nil || w.IsMaximized() || w.IsFullScreen() || w.IsMinimized() || !w.IsVisible() {
 		return
+	}
+	if time.Now().Before(a.fsHealSuppressUntil) {
+		return // full-screen exit restoring maximized; see leaveFullScreen
 	}
 	b := w.Bounds()
 	if r, ok := fitWindowBounds(goos, b, mygo.Screen.DisplayMatching(b).WorkArea); ok {

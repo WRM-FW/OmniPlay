@@ -1,9 +1,9 @@
 package app
 
 import (
+	"github.com/egoist/mygo"
 	"strings"
 	"testing"
-	"github.com/egoist/mygo"
 )
 
 func TestThemeLinuxGTKTitlebarButtonCSS(t *testing.T) {

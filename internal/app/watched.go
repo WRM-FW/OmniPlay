@@ -1,6 +1,8 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"douyin/internal/hub"
 	"encoding/json"
 	"log"
 	"os"
@@ -8,8 +10,6 @@ import (
 	"slices"
 	"strconv"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/hub"
 )
 
 // Douyin's page tells it of each video as it plays (history/write and
@@ -38,7 +38,7 @@ func (a *app) markWatched(v dy.Video) {
 			UID: v.AuthorUID, Cover: v.Cover, Duration: v.Duration, ContentKind: dyContentKind(v),
 		})
 	}
-	if a.sendWatched == nil || !a.signedIn || a.isTikTok() { // sendWatched is Douyin's
+	if a.sendWatched == nil || !a.signedIn { // sendWatched is Douyin's
 		return
 	}
 	a.watched = append(a.watched, v)

@@ -1,13 +1,13 @@
 package app
 
 import (
+	"douyin/internal/media"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"slices"
 	"testing"
 	"time"
-	"douyin/internal/media"
-	"github.com/egoist/mygo/ui"
 )
 
 // shown is where the quarters of a 2×2 picture, 0 1 over 2 3, show as o

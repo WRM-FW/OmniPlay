@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
 	"errors"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 // TestSearchVerifyNoFrameRetryStorm verifies that a Douyin search page hitting

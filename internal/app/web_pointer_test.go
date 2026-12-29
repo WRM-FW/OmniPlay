@@ -1,8 +1,8 @@
 package app
 
 import (
-	"testing"
 	"github.com/MoeForge/moejs"
+	"testing"
 )
 
 type pointerMoveEvent struct {

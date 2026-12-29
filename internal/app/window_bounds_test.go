@@ -2,10 +2,10 @@ package app
 
 import (
 	"encoding/json"
+	"github.com/egoist/mygo"
 	"os"
 	"path/filepath"
 	"testing"
-	"github.com/egoist/mygo"
 )
 
 // #925's display: 2560×1600 px at 150%, a 48 DIP taskbar below.

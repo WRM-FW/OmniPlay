@@ -1,12 +1,12 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestWindowKeysDefaultsAndSettingsGroup1254(t *testing.T) {
@@ -15,8 +15,6 @@ func TestWindowKeysDefaultsAndSettingsGroup1254(t *testing.T) {
 		actModeGroup1:     {{ui.Cmd, ui.Key1}},
 		actModeGroup2:     {{ui.Cmd, ui.Key2}},
 		actModeGroup3:     {{ui.Cmd, ui.Key3}},
-		actModeGroup4:     {{ui.Cmd, ui.Key4}},
-		actModeGroup5:     {{ui.Cmd, ui.Key5}},
 		actWindowPin:      {{ui.Cmd | ui.Shift, ui.KeyT}},
 		actSeeThroughDown: {{ui.Cmd | ui.Shift, ui.KeyBracketLeft}},
 		actSeeThroughUp:   {{ui.Cmd | ui.Shift, ui.KeyBracketRight}},

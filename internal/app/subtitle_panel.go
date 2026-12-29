@@ -1,13 +1,13 @@
 package app
 
 import (
+	"douyin/internal/aisub"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"log"
 	"sort"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/aisub"
 )
 
 // subPanelTab is 字幕 among a long-video player's drawer tabs (#920).
@@ -32,7 +32,7 @@ type subPanel struct {
 // its AI subtitles while they are on, else the track it shows.
 func (a *app) subSource() (title string, cues []subCue, at time.Duration) {
 	switch a.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		if s := a.shownVideo(); s != nil {
 			title, at = s.v.Desc, s.at()
 			for i, c := range s.subRawCues {

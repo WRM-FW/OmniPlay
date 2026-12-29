@@ -1,13 +1,13 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"go/ast"
 	"go/token"
 	"path/filepath"
 	"reflect"
 	"strconv"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestUIBoldWeightSetting1545(t *testing.T) { // not parallel: every window shares the weight

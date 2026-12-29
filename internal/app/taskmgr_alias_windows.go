@@ -3,8 +3,10 @@
 package app
 
 import (
+	"douyin/internal/atomicfile"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo"
 	"io"
 	"os"
 	"os/exec"
@@ -17,8 +19,6 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
-	"github.com/egoist/mygo"
-	"douyin/internal/atomicfile"
 )
 
 const (

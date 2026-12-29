@@ -1,10 +1,10 @@
 package app
 
 import (
-	"testing"
-	"time"
 	"douyin/internal/dy"
 	"github.com/egoist/mygo/ui"
+	"testing"
+	"time"
 )
 
 // #1477: in 网页全屏 and 全屏 the top-left back button and Escape close the

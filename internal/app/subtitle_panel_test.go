@@ -1,15 +1,14 @@
 package app
 
 import (
+	"douyin/internal/aisub"
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/aisub"
-	"douyin/internal/dy"
-	"douyin/internal/tiktok"
 )
 
 func TestFormatSubs(t *testing.T) {
@@ -91,7 +90,7 @@ func TestSubtitlePanelSeeksAndFinds(t *testing.T) {
 		t.Fatal("字幕 shows with 启用侧栏字幕列表 off")
 	}
 	a.subPanel.sidebar = true
-	s.subRawCues = []tiktok.SubtitleCue{
+	s.subRawCues = []dy.SubtitleCue{
 		{Start: 0, End: 2 * time.Second, Text: "first line"},
 		{Start: 20 * time.Second, End: 22 * time.Second, Text: "second line"},
 		{Start: 40 * time.Second, End: 42 * time.Second, Text: "third words"},

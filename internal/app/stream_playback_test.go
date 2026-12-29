@@ -1,6 +1,8 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"douyin/internal/media"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -9,8 +11,6 @@ import (
 	"runtime"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/media"
 )
 
 func TestStreamPlaybackRoundTrip(t *testing.T) {

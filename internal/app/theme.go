@@ -133,9 +133,8 @@ var (
 // Platform badge colors, kept in the palette for platform marks only; the
 // window theme's accent is the Windows system accent.
 var (
-	douyinAccent  = ui.Hex("#fe2c55")
-	tiktokAccent  = ui.Hex("#fe2c55")
-	biliAccent    = ui.Hex("#fb7299")
+	douyinAccent = ui.Hex("#fe2c55")
+	biliAccent   = ui.Hex("#fb7299")
 )
 
 // paletteFor returns the window palette for the given appearance and mode
@@ -152,8 +151,6 @@ func paletteFor(dark bool, mode appMode) palette {
 		p.badge = biliAccent
 	case modeDouyin:
 		p.badge = douyinAccent
-	case modeTikTok:
-		p.badge = tiktokAccent
 	}
 	return p
 }

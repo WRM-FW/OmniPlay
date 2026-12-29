@@ -69,7 +69,8 @@ func TestWebDAVLoginsRoundTrip(t *testing.T) {
 		}
 	}
 
-	// The phone uploads its TikTok login and a newer Douyin one.
+	// The phone uploads a login for the removed TikTok mode and a newer
+	// Douyin one; the TikTok login is ignored, not restored.
 	phone := davsync.Client{Config: davsync.Config{URL: cfg.URL, Dir: cfg.Dir, User: cfg.User, Password: cfg.Password}, HTTP: srv.Client()}
 	if _, err := phone.UploadAccounts(t.Context(), []davsync.File{
 		{Path: "TikTok/cookies.json", Data: []byte("tt-phone")},
@@ -107,8 +108,8 @@ func TestWebDAVLoginsRoundTrip(t *testing.T) {
 		t.Fatalf("without a passphrase: locked=%v logins=%d settings=%d err=%v", locked.loginsLocked, len(locked.logins), len(locked.settings), err)
 	}
 
-	if b, _ := os.ReadFile(filepath.Join(filepath.Dir(toDir), "TikTok", "cookies.json")); string(b) != "tt-phone" {
-		t.Errorf("TikTok cookies = %q, want tt-phone", b)
+	if b, err := os.ReadFile(filepath.Join(filepath.Dir(toDir), "TikTok", "cookies.json")); !os.IsNotExist(err) {
+		t.Errorf("TikTok cookies restored = %q (err %v), want none: the mode is removed", b, err)
 	}
 
 	// A folder only a phone uploaded to restores its logins alone.

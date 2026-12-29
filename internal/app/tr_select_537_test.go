@@ -2,12 +2,12 @@ package app
 
 import (
 	"bytes"
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/png"
 	"testing"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 func solidPNG(c color.RGBA) ([]byte, error) {

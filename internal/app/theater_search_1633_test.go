@@ -1,9 +1,9 @@
 package app
 
 import (
-	"testing"
 	"douyin/internal/dy"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 const promptWord = "猫猫跳舞"

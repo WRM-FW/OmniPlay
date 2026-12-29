@@ -2,7 +2,9 @@ package app
 
 import (
 	"bytes"
+	"douyin/internal/media"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"io"
@@ -12,8 +14,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-	"douyin/internal/media"
-	"github.com/egoist/mygo/ui"
 )
 
 type streamFrames struct{ n int }

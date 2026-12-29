@@ -1,8 +1,8 @@
 package app
 
 import (
-	"testing"
 	"douyin/internal/dy"
+	"testing"
 )
 
 // #260: a recommendation Douyin holds for identity verification brings the

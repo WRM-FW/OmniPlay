@@ -2,13 +2,13 @@ package app
 
 import (
 	"fmt"
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 	"os"
 	"slices"
 	"strings"
 	"syscall"
 	"unsafe"
-	"golang.org/x/sys/windows"
-	"golang.org/x/sys/windows/registry"
 )
 
 var (

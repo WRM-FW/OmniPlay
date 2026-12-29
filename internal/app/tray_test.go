@@ -1,10 +1,10 @@
 package app
 
 import (
+	"github.com/egoist/mygo"
 	"path/filepath"
 	"slices"
 	"testing"
-	"github.com/egoist/mygo"
 )
 
 type fakeTray struct {

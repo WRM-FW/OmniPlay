@@ -9,7 +9,7 @@ func init() {
 	enText["视频播放到结尾且识别完整时保存，再次播放直接载入，不再重复识别"] = "Saved once a video plays to the end fully transcribed; loaded next time instead of transcribing again"
 	enText["AI 字幕自动缓存开关"] = "AI subtitle cache switch"
 	enText["下载视频时同步下载可用字幕"] = "Download subtitles with videos"
-	enText["抖音、TikTok 与 B 站视频有字幕时，同时保存同名 .srt 到视频旁，不含弹幕"] = "Saves a matching .srt beside Douyin, TikTok and Bilibili videos that have subtitles, without bullet comments"
+	enText["抖音与 B 站视频有字幕时，同时保存同名 .srt 到视频旁，不含弹幕"] = "Saves a matching .srt beside Douyin and Bilibili videos that have subtitles, without bullet comments"
 	enText["下载视频时同步下载可用字幕开关"] = "Download subtitles with videos switch"
 	enText["译文"] = "Translation"
 	enText["双语"] = "Bilingual"

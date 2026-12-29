@@ -2,9 +2,9 @@ package app
 
 import (
 	"fmt"
+	"github.com/egoist/mygo"
 	"math"
 	"testing"
-	"github.com/egoist/mygo"
 )
 
 // fakeSizedWindow is a window that keeps what the layout asks of it. Its

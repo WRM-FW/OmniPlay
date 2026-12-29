@@ -1,8 +1,8 @@
 package app
 
 import (
-	"testing"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 // says reports whether tt's stage says label and value as every player's does:
@@ -51,4 +51,3 @@ func TestPipWheelSaysVolumeInPip(t *testing.T) {
 		t.Fatalf("the main window says it too: %q", tt.Texts())
 	}
 }
-

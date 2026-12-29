@@ -1,13 +1,13 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"image/png"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // barWidth1724 is the share of row y, between the cover's round corners, in

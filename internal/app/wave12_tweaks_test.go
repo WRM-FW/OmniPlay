@@ -2,13 +2,13 @@ package app
 
 import (
 	"encoding/json"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/draw"
 	"os"
 	"path/filepath"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 func wave12TempSettings(t *testing.T) string {
@@ -160,4 +160,3 @@ func TestWave12DanmakuFontSizeSetting(t *testing.T) {
 		t.Fatal("settings view did not reflect 26px")
 	}
 }
-

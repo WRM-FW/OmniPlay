@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // worksStepEnv is 推荐 playing w1, the author's, before rec1 and rec2, with

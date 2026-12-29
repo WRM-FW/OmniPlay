@@ -586,19 +586,6 @@ func (a *app) startLogin() {
 		a.post(func() {
 			a.acctBusy = false
 			defer dmLoginChanged(a)
-			if a.isTikTok() {
-				if a.dySnap == nil {
-					a.dySnap = &platformSnapshot{}
-				}
-				switch action {
-				case startupLoginSignedIn:
-					a.dySnap.signedIn = true
-					a.loadAccount()
-				case startupLoginLoggedOut:
-					a.dySnap.signedIn = false
-				}
-				return
-			}
 			if err != nil && !a.noteBackgroundWebView2Missing("startup-cookies", err) {
 				a.toast = "登录状态没读到：" + err.Error()
 			}
@@ -767,7 +754,7 @@ func (a *app) openLogin() {
 		a.host.openLogin()
 		return
 	}
-	if !a.signedIn && !a.isTikTok() {
+	if !a.signedIn {
 		dmLoginChanged(a) // an expired login also ends its notification session
 	}
 	if a.loginOpen {

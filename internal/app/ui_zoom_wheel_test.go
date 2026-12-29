@@ -1,11 +1,11 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"math"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // wheelFeedApp is 推荐 playing, three videos long, in a window 1280×820.
@@ -167,4 +167,3 @@ func TestWheelZoomSettingsPersist(t *testing.T) {
 	}
 	flushTestSettings(t, next)
 }
-

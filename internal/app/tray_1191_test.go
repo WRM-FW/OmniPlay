@@ -88,7 +88,7 @@ func TestTrayHushesBackgroundTab1191(t *testing.T) {
 			player: &biliPlayer{pl: players{vp: vp}},
 			stack:  []*biliPage{{kind: biliPagePlayer}},
 		}
-		a.openModeBrowserTab(modeTikTok, false)
+		a.openModeBrowserTab(modeDouyin, false)
 		a.browserApplyAllBackgroundVolumes()
 		if vp.volume == 0 {
 			t.Fatal("background B站 tab silent before the tray")

@@ -3,12 +3,12 @@
 package app
 
 import (
+	"douyin/internal/media"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
-	"douyin/internal/media"
 )
 
 // A native video whose server stops sending keeps its last picture on the

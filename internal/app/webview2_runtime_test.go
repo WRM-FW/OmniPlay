@@ -2,11 +2,10 @@ package app
 
 import (
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/tiktok"
 )
 
 var errSimulatedMissingWebView2 = errors.New("mygo: cannot create a web view: mygo: the Microsoft Edge WebView2 Runtime is not installed; get it from " + webview2DownloadURL)
@@ -122,34 +121,12 @@ func TestWebView2MissingDouyinLoginOpensGuidanceModalAndActions(t *testing.T) {
 	}
 }
 
-func TestWebView2MissingTikTokLoginOpensGuidanceModalAndCloses(t *testing.T) {
+func TestWebView2MissingDouyinVerifyOpensGuidanceModalAndCloses(t *testing.T) {
 	a := settingsApp(t, `{}`)
-	a.tt = &tiktok.Client{}
-	a.ttWeb.a = a
-	a.ttWeb.openFn = func(string) error { return errSimulatedMissingWebView2 }
-
-	a.openTikTokLogin()
-	if a.toast != "" {
-		t.Fatalf("expected no raw English toast on TikTok login, got %q", a.toast)
-	}
-	if !a.webview2ModalOpen() {
-		t.Fatal("expected WebView2 modal to open on TikTok login")
-	}
-	if got := a.webview2State().actionLabel; got != "登录 TikTok" {
-		t.Fatalf("actionLabel = %q, want %q", got, "登录 TikTok")
-	}
-
 	tt := ui.NewTester(func(c *ui.Context) {
 		a.webview2RuntimeDialog(c)
 	}, 900, 640)
-	if err := tt.Click("关闭"); err != nil {
-		t.Fatalf("click close: %v", err)
-	}
-	if a.webview2ModalOpen() {
-		t.Fatal("expected modal to close on 关闭")
-	}
-
-	// Re-open via user-initiated Douyin verify and confirm Esc closes cleanly.
+	// User-initiated Douyin verify opens the modal; Esc closes it cleanly.
 	a.web.a = a
 	a.web.openFn = func(string) error { return errSimulatedMissingWebView2 }
 	a.verify("/aweme/v1/web/comment/list/", nil)

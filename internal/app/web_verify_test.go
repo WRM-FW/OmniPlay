@@ -3,12 +3,12 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 // #754: a verification page that never answers (no Douyin page ready, so

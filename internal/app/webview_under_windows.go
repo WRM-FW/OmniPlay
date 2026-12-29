@@ -2,11 +2,11 @@ package app
 
 import (
 	"fmt"
+	"github.com/egoist/mygo"
+	"golang.org/x/sys/windows"
 	"log"
 	"time"
 	"unsafe"
-	"github.com/egoist/mygo"
-	"golang.org/x/sys/windows"
 )
 
 var (

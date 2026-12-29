@@ -4,10 +4,10 @@ package app
 
 import (
 	"bytes"
+	"github.com/ebitengine/purego"
 	"os"
 	"path/filepath"
 	"strings"
-	"github.com/ebitengine/purego"
 )
 
 type gtkGValue struct {

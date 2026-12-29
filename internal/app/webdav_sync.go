@@ -163,7 +163,7 @@ var localSettings = []string{
 }
 
 // sharedSettings mean the same on every computer.
-var sharedSettings = []string{"danmakuBlock", "tiktokRegion"}
+var sharedSettings = []string{"danmakuBlock"}
 
 // syncedSettings is s member by member, as settings.json has it.
 func syncedSettings(s settings) (map[string]json.RawMessage, error) {

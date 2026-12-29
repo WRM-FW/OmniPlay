@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"debug/pe"
+	"douyin/internal/atomicfile"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"golang.org/x/image/draw"
 	"image"
 	"image/png"
 	"io/fs"
@@ -15,10 +19,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"golang.org/x/image/draw"
-	"douyin/internal/atomicfile"
 )
 
 // taskMgrIcon is the user's own icon for the windows, the tray and, through

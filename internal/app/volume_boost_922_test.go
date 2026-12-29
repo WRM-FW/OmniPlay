@@ -1,8 +1,8 @@
 package app
 
 import (
-	"testing"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 // 超 100% 音量增益 is off by default: the volume stops at 100%. Turned on it

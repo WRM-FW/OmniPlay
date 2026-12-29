@@ -1,16 +1,16 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"encoding/json"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 // sizedFrames is a video whose every frame is w×h.

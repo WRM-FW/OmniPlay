@@ -1,7 +1,7 @@
 package app
 
 // platformVolumeKey returns the stable key used by per-platform startup
-// volume: the app mode name, which keeps Douyin and TikTok separate.
+// volume: the app mode name.
 func (a *app) platformVolumeKey() string {
 	return platformVolumeKeyForMode(a.mode)
 }
@@ -50,4 +50,3 @@ func (a *app) initialPlatformVolume(mode appMode, fallback float64) float64 {
 	}
 	return max(0, min(a.maxVolume(), cleanVolume(fallback)))
 }
-

@@ -1,9 +1,9 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"math"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 // #1192: the knob of a bar's switch (全部弹幕, 清屏, 连播…) sits on the

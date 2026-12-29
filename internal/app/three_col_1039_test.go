@@ -1,9 +1,9 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // noFrameYet is a video whose player has not decoded a frame: Douyin's size

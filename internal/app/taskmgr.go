@@ -3,11 +3,11 @@ package app
 import (
 	"cmp"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"log"
 	"os"
 	"runtime"
 	"strings"
-	"github.com/egoist/mygo/ui"
 )
 
 const (

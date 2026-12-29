@@ -1,9 +1,9 @@
 package app
 
 import (
-	"testing"
 	"douyin/internal/bili"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 // #1544: in a window the user made full screen, the player's 全屏 has the

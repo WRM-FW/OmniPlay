@@ -1,11 +1,11 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestVideoRotationControls(t *testing.T) {

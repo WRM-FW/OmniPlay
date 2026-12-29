@@ -3,14 +3,14 @@ package app
 import (
 	"context"
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"testing"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 // #754, on WebKit: going to a page over a loaded one, the old document stays

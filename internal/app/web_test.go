@@ -2,15 +2,15 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
 	"errors"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 func TestWebIdleKeepsPageInUse(t *testing.T) {

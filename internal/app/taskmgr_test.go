@@ -4,13 +4,13 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"github.com/egoist/mygo"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf16"
-	"github.com/egoist/mygo"
 )
 
 func decodeVerStringValue(t *testing.T, n peVerNode) string {

@@ -2,6 +2,7 @@ package app
 
 import (
 	"crypto/sha256"
+	"douyin/internal/aisub"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -9,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"douyin/internal/aisub"
 )
 
 // subCue is one timed line of the subtitles the player on screen shows: a
