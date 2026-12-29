@@ -85,7 +85,7 @@ func (a *app) ytStartDeviceAuth() {
 	y.authActivateURL = ""
 	y.authQRBmp = nil
 	y.authStatus = yt.DeviceAuthWaiting
-	y.authMsg = "正在向 Google 请求安全登录授权…"
+	y.authMsg = "正在获取授权码…"
 	y.authBrowserOpened = false
 	svc := y.svc
 	overrideInterval := y.authPollInterval
@@ -117,7 +117,7 @@ func (a *app) ytStartDeviceAuth() {
 			y.authActivateURL = code.ActivateURL
 			y.authQRBmp = bmp
 			y.authStatus = yt.DeviceAuthWaiting
-			y.authMsg = "点击上方按钮在浏览器一键确认，或用手机扫码授权"
+			y.authMsg = "在浏览器确认，或手机扫码"
 		})
 		if err != nil {
 			return
@@ -141,6 +141,8 @@ func (a *app) ytPollDeviceAuth(ctx context.Context, y *ytApp, gen int, deviceCod
 	}
 	timer := time.NewTimer(interval)
 	defer timer.Stop()
+	deadline := time.Now().Add(30 * time.Minute)
+	fails := 0
 
 	// stop is set on the UI thread, which runs a poll's answer after the
 	// poll has moved on: a later round reads it.
@@ -159,10 +161,33 @@ func (a *app) ytPollDeviceAuth(ctx context.Context, y *ytApp, gen int, deviceCod
 			return
 		}
 		if err != nil {
-			// Transient network glitch: keep polling until user cancels or expires.
+			// Keep polling through transient glitches, but never fail
+			// silently forever: log it and tell the user after a few
+			// rounds (a dead proxy or a refused client otherwise looks
+			// exactly like "waiting for approval").
+			fails++
+			log.Printf("youtube: device auth poll: %v", err)
+			if time.Now().After(deadline) {
+				a.post(func() {
+					if a.yt == y && y.authGen == gen && y.loginOpen {
+						y.authStatus = yt.DeviceAuthExpired
+						y.authMsg = "授权码已过期，请刷新"
+					}
+				})
+				return
+			}
+			if fails == 3 {
+				msg := "一直连不上 Google（" + err.Error() + "），检查代理后刷新授权码"
+				a.post(func() {
+					if a.yt == y && y.authGen == gen && y.loginOpen {
+						y.authMsg = msg
+					}
+				})
+			}
 			timer.Reset(interval)
 			continue
 		}
+		fails = 0
 
 		if stop.Load() {
 			return
@@ -176,7 +201,7 @@ func (a *app) ytPollDeviceAuth(ctx context.Context, y *ytApp, gen int, deviceCod
 			switch res.Status {
 			case yt.DeviceAuthWaiting, yt.DeviceAuthSlowDown:
 				if y.authBrowserOpened {
-					y.authMsg = "已在浏览器打开授权页，点击「继续 → 允许」后自动登录…"
+					y.authMsg = "在浏览器点「允许」后自动登录…"
 				} else if res.Message != "" {
 					y.authMsg = res.Message
 				}
@@ -236,7 +261,7 @@ func (a *app) ytLoginDialog(c *ui.Context) {
 				}
 			})
 
-			ui.Text(c, tl("登录后自动同步个性化首页、频道订阅、观看历史、稍后观看与点赞互动")).
+			ui.Text(c, tl("同步订阅与观看历史")).
 				FontSize(12).TextColor(pal.muted).TextAlign(ui.Center)
 
 			// Primary one-click browser login button (opens pre-filled youtube.com/activate)
@@ -261,7 +286,7 @@ func (a *app) ytLoginDialog(c *ui.Context) {
 					mygo.Clipboard.WriteText(userCode)
 				}
 				y.authBrowserOpened = true
-				y.authMsg = "正在打开系统浏览器，请在页面中点击「继续 → 允许」…"
+				y.authMsg = "正在打开浏览器…"
 				openFn := a.openExternalURL
 				if openFn == nil {
 					openFn = openExternalBrowser
@@ -277,11 +302,11 @@ func (a *app) ytLoginDialog(c *ui.Context) {
 								mygo.Clipboard.WriteText(urlToOpen)
 							}
 							y.authBrowserOpened = false
-							y.authMsg = "未能自动拉起浏览器，已复制授权链接到剪贴板，请直接粘贴到浏览器打开或手机扫码"
+							y.authMsg = "浏览器没打开，链接已复制，粘贴打开或扫码"
 							a.toast = "已复制授权链接到剪贴板"
 							return
 						}
-						y.authMsg = "已在浏览器打开授权页，点击「继续 → 允许」后自动登录…"
+						y.authMsg = "在浏览器点「允许」后自动登录…"
 					})
 				}()
 			}
@@ -523,7 +548,7 @@ func (a *app) ytVerifyDialog(c *ui.Context) {
 			Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 10, 30, -6, pal.cardShadow).Label(tl("登录 YouTube 完成验证"))
 		ui.Row(c).Height(52).PaddingX(18).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("登录 YouTube 账号完成验证，登录后自动继续播放")).FontSize(14).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl("登录后自动继续播放")).FontSize(14).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1)
 			if ui.Button(c.Key("yt-verify-close"), tl("以后再说")).Clicked() {
 				open = false
 			}

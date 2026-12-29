@@ -12,10 +12,10 @@ import "github.com/egoist/mygo/ui"
 // small content badges (palette.badge).
 
 const (
-	fluentRadiusCard    = 8 // cards, dialogs, menus, search box
-	fluentRadiusControl = 4 // buttons, chips, inputs, nav rows use 6 below
-	fluentRadiusNav     = 6 // NavigationView rows
-	fluentNavRowH       = 40
+	fluentRadiusCard    = 8  // cards, dialogs, menus, search box
+	fluentRadiusControl = 4  // buttons, chips, inputs, nav rows use 6 below
+	fluentRadiusNav     = 10 // sidebar rows, ChatGPT-style
+	fluentNavRowH       = 38
 	fluentControlH      = 32
 	fluentPagePad       = 32 // page content inset, Store/Settings style
 	fluentCaptionSafe   = 12 // gap kept between content and caption buttons
@@ -115,5 +115,5 @@ func fluentCardSurface(el ui.Element, hovered bool) ui.Element {
 }
 
 // Segoe Fluent Icons-style line glyphs for the shell, drawn as strokes.
-var iconNavToggle = strokeIcon(`<path d="M4 6h16M4 12h16M4 18h16"/>`)
+var iconNavToggle = strokeIcon(`<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9.5 4v16"/>`)
 var iconHome = strokeIcon(`<path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>`)

@@ -240,13 +240,13 @@ func (c *Client) PollDeviceLogin(ctx context.Context, deviceCode string) (Device
 
 	switch res.Error {
 	case "authorization_pending":
-		return DeviceAuthPollResult{Status: DeviceAuthWaiting, Message: "等待在浏览器或手机上点击「允许」…"}, nil
+		return DeviceAuthPollResult{Status: DeviceAuthWaiting, Message: "等待确认…"}, nil
 	case "slow_down":
 		return DeviceAuthPollResult{Status: DeviceAuthSlowDown, Message: "等待授权确认…"}, nil
 	case "expired_token":
-		return DeviceAuthPollResult{Status: DeviceAuthExpired, Message: "授权码已过期，请点击刷新"}, nil
+		return DeviceAuthPollResult{Status: DeviceAuthExpired, Message: "授权码已过期，请刷新"}, nil
 	case "access_denied":
-		return DeviceAuthPollResult{Status: DeviceAuthDenied, Message: "已取消授权，可重新发起登录"}, nil
+		return DeviceAuthPollResult{Status: DeviceAuthDenied, Message: "已取消授权"}, nil
 	}
 	if res.Error != "" {
 		return DeviceAuthPollResult{}, fmt.Errorf("yt: 授权失败：%s", res.Error)
@@ -280,7 +280,10 @@ func (c *Client) PollDeviceLogin(ctx context.Context, deviceCode string) (Device
 
 	acc, err := c.accountForSession(ctx, gen, false)
 	if err != nil {
-		return DeviceAuthPollResult{}, err
+		// The token is already saved and the device code is spent:
+		// report success with the placeholder account rather than an
+		// error the caller would retry against a dead code forever.
+		acc = Account{Name: "YouTube 用户"}
 	}
 	return DeviceAuthPollResult{
 		Status:  DeviceAuthSuccess,

@@ -22,7 +22,8 @@ type palette struct {
 	accentText          ui.Color // text on the accent
 	badge               ui.Color // the platform's brand color, content badges only
 	layerHover          ui.Color // card layer while hovered
-	micaTint            ui.Color // translucent Fluent ground over the Mica nav column
+	micaTint            ui.Color // sidebar gray ground
+	sidebar             ui.Color // opaque sidebar card (auto-hide overlay)
 	danger              ui.Color
 	veil                []ui.GradientStop // transparent: the Mica ground shows through
 
@@ -36,9 +37,9 @@ type palette struct {
 
 var (
 	lightPal = palette{
-		bgHex:      "#f3f3f3",
-		bg:         ui.Hex("#f3f3f3"),
-		raised:     ui.Hex("#ffffff"),
+		bgHex:      "#f7f7f7",
+		bg:         ui.Hex("#ffffff"),
+		raised:     ui.Hex("#f7f7f7"),
 		popover:    ui.Hex("#ffffff"),
 		well:       ui.Hex("#eaeaea"),
 		text:       ui.Hex("#1b1b1b"),
@@ -51,8 +52,9 @@ var (
 		accent:     ui.Hex("#0067c0"),
 		accentText: white,
 		badge:      ui.Hex("#0067c0"),
-		layerHover: ui.Hex("#f9f9f9"),
-		micaTint:   ui.RGBA(243, 243, 243, 0.88),
+		layerHover: ui.Hex("#f0f0f0"),
+		micaTint:   ui.Hex("#f7f7f7"),
+		sidebar:    ui.Hex("#f7f7f7"),
 		danger:     ui.Hex("#c42b1c"),
 		veil: []ui.GradientStop{
 			{Color: ui.RGBA(243, 243, 243, 0), At: 0},
@@ -82,8 +84,8 @@ var (
 
 	darkPal = palette{
 		dark:       true,
-		bgHex:      "#202020",
-		bg:         ui.Hex("#202020"),
+		bgHex:      "#171717",
+		bg:         ui.Hex("#212121"),
 		raised:     ui.Hex("#2c2c2c"),
 		popover:    ui.Hex("#2c2c2c"),
 		well:       ui.Hex("#2c2c2c"),
@@ -98,7 +100,8 @@ var (
 		accentText: ui.Hex("#000000"),
 		badge:      ui.Hex("#4cc2ff"),
 		layerHover: ui.Hex("#323232"),
-		micaTint:   ui.RGBA(32, 32, 32, 0.88),
+		micaTint:   ui.Hex("#171717"),
+		sidebar:    ui.Hex("#171717"),
 		danger:     ui.Hex("#ff99a4"),
 		veil: []ui.GradientStop{
 			{Color: ui.RGBA(32, 32, 32, 0), At: 0},

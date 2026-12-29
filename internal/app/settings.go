@@ -1963,165 +1963,169 @@ func (a *app) settingsDialog(c *ui.Context) {
 	// Windows 11 Settings is a full-window page, not a centered dialog:
 	// Mica navigation pane on the left, card groups on the right.
 	ui.Box(c.Key("settings")).Absolute().Top(0).Left(0).Right(0).Bottom(0).ZIndex(60).
-		Background(pal.bg).Label(tl("设置")).Children(func() {
-		// Window theme leaves Background transparent for the native video hole;
-		// restore an opaque background inside the dialog so ui.Select popups do
-		// not render transparent over the rows behind them.
-		dlgTheme := *c.Theme()
-		dlgTheme.Background = pal.bg
-		ui.Themed(c, &dlgTheme).Grow(1).Background(ui.Transparent).Children(func() {
-			ui.Row(c).Grow(1).AlignItems(ui.Stretch).Children(func() {
-				ui.Column(c.Key("settings-nav")).Width(navW).Padding(20, 16, 16, 16).Gap(4).
-					Background(pal.micaTint).Role(ui.RoleTabList).Children(func() {
-					ui.Row(c).AlignItems(ui.Center).Padding(0, 6, 8, 8).Gap(6).Children(func() {
-						ui.Text(c, tl("设置")).FontSize(24).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0).SingleLine()
-					})
-					ui.Row(c.Key("settings-search-wrap")).Height(30).PaddingX(9).Gap(5).Radius(8).Margin(0, 2, 6, 2).AlignItems(ui.Center).
-						Background(pal.searchTint).Border(1, onOff(c.Focused(a.settingsSearchBox), pal.focusBorder, pal.searchBorder)).Children(func() {
-						ui.Icon(c, iconSearch).Size(13, 13).TextColor(pal.muted)
-						ui.TextInputBase(c.Key("settings-search"), &a.settingsQuery).Bind(&a.settingsSearchBox).Grow(1).MinWidth(0).
-							Placeholder(tl("搜索设置项…")).FontSize(12).Label(tl("搜索设置项"))
-						if a.settingsQuery != "" {
-							if iconButton(c.Key("settings-search-clear"), iconClose, 11, pal.muted, "清空搜索").Clicked() {
-								a.settingsQuery = ""
-							}
-						}
-					})
-					for secIdx, sec := range settingsNavSections {
-						topMargin := float32(8)
-						if secIdx == 0 {
-							topMargin = 2
-						}
-						ui.Text(c, tl(sec.title)).FontSize(11).FontWeight(boldWeight(600)).TextColor(pal.faint).Padding(topMargin, 10, 3, 10).SingleLine()
-						for _, p := range sec.pages {
-							name := settingsPageNames[p]
-							on := !searching && p == a.settingsPage
-							b := ui.ButtonBase(c.Key("settings-nav-"+name)).Role(ui.RoleTab).AccessSelected(on).Label(tl(name)).
-								Row().Height(40).Padding(0, 12, 0, 0).Gap(12).Radius(fluentRadiusNav).AlignItems(ui.Center).Justify(ui.Start).FocusRing(false)
-							switch {
-							case on:
-								b.Background(pal.press)
-							case b.Hovered() || b.FocusVisible():
-								b.Background(pal.hover)
-							}
-							b.Children(func() {
-								ui.Box(c).Width(3).Height(17).Radius(2).Background(onOff(on, pal.accent, ui.Transparent))
-								ui.Icon(c, settingsPageIcons[p]).Size(15, 15).TextColor(onOff(on, pal.strong, pal.muted))
-								ui.Text(c, tl(name)).FontSize(13).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(onOff(on, pal.strong, pal.muted)).Grow(1).Shrink(1).MinWidth(0).SingleLine()
-							})
-							if b.Clicked() {
-								a.settingsQuery = ""
-								a.upd.changelogOpen = false
-								a.settingsPage = p
-								if p != settingsKeys {
-									a.keyRec = nil
+		Background(pal.micaTint).Label(tl("设置")).Children(func() {
+		ui.Box(c.Key("settings-card")).Grow(1).Margin(shellCardGap, shellCardGap, shellCardGap, shellCardGap).
+			Radius(shellCardRadius).Clip().Background(pal.bg).Border(1, pal.hairline).
+			Shadow(0, 2, 12, -4, pal.cardShadow).Children(func() {
+			// Window theme leaves Background transparent for the native video hole;
+			// restore an opaque background inside the dialog so ui.Select popups do
+			// not render transparent over the rows behind them.
+			dlgTheme := *c.Theme()
+			dlgTheme.Background = pal.bg
+			ui.Themed(c, &dlgTheme).Grow(1).Background(ui.Transparent).Children(func() {
+				ui.Row(c).Grow(1).AlignItems(ui.Stretch).Children(func() {
+					ui.Column(c.Key("settings-nav")).Width(navW).Padding(20, 16, 16, 16).Gap(4).
+						Background(pal.micaTint).Role(ui.RoleTabList).Children(func() {
+						ui.Row(c).AlignItems(ui.Center).Padding(0, 6, 8, 8).Gap(6).Children(func() {
+							ui.Text(c, tl("设置")).FontSize(24).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0).SingleLine()
+						})
+						ui.Row(c.Key("settings-search-wrap")).Height(30).PaddingX(9).Gap(5).Radius(8).Margin(0, 2, 6, 2).AlignItems(ui.Center).
+							Background(pal.searchTint).Border(1, onOff(c.Focused(a.settingsSearchBox), pal.focusBorder, pal.searchBorder)).Children(func() {
+							ui.Icon(c, iconSearch).Size(13, 13).TextColor(pal.muted)
+							ui.TextInputBase(c.Key("settings-search"), &a.settingsQuery).Bind(&a.settingsSearchBox).Grow(1).MinWidth(0).
+								Placeholder(tl("搜索设置项…")).FontSize(12).Label(tl("搜索设置项"))
+							if a.settingsQuery != "" {
+								if iconButton(c.Key("settings-search-clear"), iconClose, 11, pal.muted, "清空搜索").Clicked() {
+									a.settingsQuery = ""
 								}
 							}
-						}
-					}
-					ui.Spacer(c)
-					ui.Box(c).Height(1).Margin(6, 4, 6, 4).Background(pal.hairline)
-					verTag := "开发版"
-					if v := mygo.App.Version(); v != "" {
-						verTag = "v" + v
-					}
-					vb := ui.ButtonBase(c.Key("settings-nav-version")).Row().Height(30).PaddingX(10).Gap(6).Radius(7).
-						AlignItems(ui.Center).FocusRing(false).Label(tl("关于与更新"))
-					if vb.Hovered() || vb.FocusVisible() {
-						vb.Background(pal.hover)
-					}
-					vb.Children(func() {
-						ui.Text(c, "OmniPlay").FontSize(12).TextColor(pal.muted).Grow(1)
-						ui.Text(c, tl(verTag)).FontSize(12).TextColor(pal.muted).SingleLine()
-					})
-					if vb.Clicked() {
-						a.settingsQuery = ""
-						a.upd.changelogOpen = false
-						a.settingsPage = settingsAbout
-						a.keyRec = nil
-					}
-				})
-				ui.Box(c).Width(1).Background(pal.hairline)
-				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-					ui.Row(c).Height(54).AlignItems(ui.Center).Padding(0, 18+captionInsetRight(c), 0, 24).Gap(12).Children(func() {
-						headerTitle := settingsPageNames[a.settingsPage]
-						if searching {
-							headerTitle = "搜索结果"
-						}
-						ui.Text(c, tl(headerTitle)).FontSize(24).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0).SingleLine()
-						if !searching && a.settingsPage != settingsModes {
-							jb := ui.ButtonBase(c.Key("settings-jump-mode")).Row().Height(28).PaddingX(10).Gap(6).Radius(8).
-								AlignItems(ui.Center).FocusRing(false).Border(1, pal.hairline).Label(tl("当前模式设置"))
-							jb.Background(onOff(jb.Hovered() || jb.FocusVisible(), pal.press, pal.hover))
-							jb.Children(func() {
-								if bmp := a.modeLogo(mode); bmp != nil {
-									ui.Image(c, bmp).Size(15, 15).Radius(3)
-								}
-								ui.Text(c, tl(a.modeAboutOf(mode).short+" 设置")).FontSize(12).FontWeight(500).TextColor(pal.text).SingleLine()
-							})
-							if jb.Clicked() {
-								a.openModeSettings(mode)
+						})
+						for secIdx, sec := range settingsNavSections {
+							topMargin := float32(8)
+							if secIdx == 0 {
+								topMargin = 2
 							}
-						}
-						if !searching && a.settingsPage == settingsKeys {
-							rst := ui.Button(c.Key("keys-reset"), tl("恢复默认"))
-							if a.keyOverrides == nil {
-								rst.Disabled(true)
-							} else if rst.Clicked() {
-								a.resetKeys()
-							}
-						}
-						if iconButton(c.Key("close"), iconClose, 16, pal.muted, "关闭设置").Clicked() {
-							a.settingsOpen = false
-						}
-					})
-					ui.Box(c).Height(1).Background(pal.hairline)
-					if !searching && a.settingsPage == settingsModes {
-						// One capsule per entry: 主页 / 哔哩哔哩 / YouTube / 抖音·TikTok.
-						ui.Row(c.Key("settings-mode-groups")).Padding(10, 20, 10, 20).Gap(6).AlignItems(ui.Center).NoWrap().Children(func() {
-							for _, m := range []appMode{modeHome, modeBili, modeYouTube, modeDouyin} {
-								gid := modeGroupOf(m)
-								on := gid == a.settingsModeGroup || (m == modeDouyin && a.settingsModeGroup == modeGroupTikTok)
-								label := onOff(m == modeDouyin, "抖音 · TikTok", modeAboutOf(m).short)
-								b := ui.ButtonBase(c.Key("settings-mode-grp-" + m.String())).Role(ui.RoleTab).AccessSelected(on).
-									Label(tl(label)).Row().Grow(1).Shrink(1).MinWidth(0).Height(32).PaddingX(6).Gap(4).Radius(fluentRadiusControl).
-									AlignItems(ui.Center).Justify(ui.Center).FocusRing(false)
+							ui.Text(c, tl(sec.title)).FontSize(11).FontWeight(boldWeight(600)).TextColor(pal.faint).Padding(topMargin, 10, 3, 10).SingleLine()
+							for _, p := range sec.pages {
+								name := settingsPageNames[p]
+								on := !searching && p == a.settingsPage
+								b := ui.ButtonBase(c.Key("settings-nav-"+name)).Role(ui.RoleTab).AccessSelected(on).Label(tl(name)).
+									Row().Height(40).Padding(0, 12, 0, 0).Gap(12).Radius(fluentRadiusNav).AlignItems(ui.Center).Justify(ui.Start).FocusRing(false)
 								switch {
 								case on:
-									b.Background(pal.accent.Alpha(0.14)).Border(1, pal.accent.Alpha(0.45))
+									b.Background(pal.press)
 								case b.Hovered() || b.FocusVisible():
-									b.Background(pal.press).Border(1, pal.hairline)
-								default:
-									b.Background(pal.hover).Border(1, pal.hairline)
+									b.Background(pal.hover)
 								}
 								b.Children(func() {
-									if bmp := a.modeLogo(m); bmp != nil {
-										ui.Image(c, bmp).Size(14, 14).Radius(3)
-									}
-									ui.Text(c, tl(label)).FontSize(11.5).FontWeight(boldWeight(onOff(on, 600, 500))).
-										TextColor(onOff(on, pal.strong, pal.muted)).SingleLine()
+									ui.Box(c).Width(3).Height(17).Radius(2).Background(onOff(on, pal.accent, ui.Transparent))
+									ui.Icon(c, settingsPageIcons[p]).Size(15, 15).TextColor(onOff(on, pal.strong, pal.muted))
+									ui.Text(c, tl(name)).FontSize(13).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(onOff(on, pal.strong, pal.muted)).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 								})
 								if b.Clicked() {
-									a.settingsModeGroup = gid
+									a.settingsQuery = ""
+									a.upd.changelogOpen = false
+									a.settingsPage = p
+									if p != settingsKeys {
+										a.keyRec = nil
+									}
 								}
+							}
+						}
+						ui.Spacer(c)
+						ui.Box(c).Height(1).Margin(6, 4, 6, 4).Background(pal.hairline)
+						verTag := "开发版"
+						if v := mygo.App.Version(); v != "" {
+							verTag = "v" + v
+						}
+						vb := ui.ButtonBase(c.Key("settings-nav-version")).Row().Height(30).PaddingX(10).Gap(6).Radius(7).
+							AlignItems(ui.Center).FocusRing(false).Label(tl("关于与更新"))
+						if vb.Hovered() || vb.FocusVisible() {
+							vb.Background(pal.hover)
+						}
+						vb.Children(func() {
+							ui.Text(c, "OmniPlay").FontSize(12).TextColor(pal.muted).Grow(1)
+							ui.Text(c, tl(verTag)).FontSize(12).TextColor(pal.muted).SingleLine()
+						})
+						if vb.Clicked() {
+							a.settingsQuery = ""
+							a.upd.changelogOpen = false
+							a.settingsPage = settingsAbout
+							a.keyRec = nil
+						}
+					})
+					ui.Box(c).Width(1).Background(pal.hairline)
+					ui.Column(c).Grow(1).MinWidth(0).Children(func() {
+						ui.Row(c).Height(54).AlignItems(ui.Center).Padding(0, 18+captionInsetRight(c), 0, 24).Gap(12).Children(func() {
+							headerTitle := settingsPageNames[a.settingsPage]
+							if searching {
+								headerTitle = "搜索结果"
+							}
+							ui.Text(c, tl(headerTitle)).FontSize(24).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0).SingleLine()
+							if !searching && a.settingsPage != settingsModes {
+								jb := ui.ButtonBase(c.Key("settings-jump-mode")).Row().Height(28).PaddingX(10).Gap(6).Radius(8).
+									AlignItems(ui.Center).FocusRing(false).Border(1, pal.hairline).Label(tl("当前模式设置"))
+								jb.Background(onOff(jb.Hovered() || jb.FocusVisible(), pal.press, pal.hover))
+								jb.Children(func() {
+									if bmp := a.modeLogo(mode); bmp != nil {
+										ui.Image(c, bmp).Size(15, 15).Radius(3)
+									}
+									ui.Text(c, tl(a.modeAboutOf(mode).short+" 设置")).FontSize(12).FontWeight(500).TextColor(pal.text).SingleLine()
+								})
+								if jb.Clicked() {
+									a.openModeSettings(mode)
+								}
+							}
+							if !searching && a.settingsPage == settingsKeys {
+								rst := ui.Button(c.Key("keys-reset"), tl("恢复默认"))
+								if a.keyOverrides == nil {
+									rst.Disabled(true)
+								} else if rst.Clicked() {
+									a.resetKeys()
+								}
+							}
+							if iconButton(c.Key("close"), iconClose, 16, pal.muted, "关闭设置").Clicked() {
+								a.settingsOpen = false
 							}
 						})
 						ui.Box(c).Height(1).Background(pal.hairline)
-					}
-
-					if a.upd.changelogOpen && !searching && a.settingsPage == settingsAbout {
-						a.changelogSettingsView(c)
-					} else {
-						scrollKey := fmt.Sprint("settings-page", a.settingsPage)
-						if searching {
-							scrollKey = "settings-search-results"
-						} else if a.settingsPage == settingsModes {
-							scrollKey = "settings-mode-" + a.settingsModeGroup.String()
+						if !searching && a.settingsPage == settingsModes {
+							// One capsule per entry: 主页 / 哔哩哔哩 / YouTube / 抖音·TikTok.
+							ui.Row(c.Key("settings-mode-groups")).Padding(10, 20, 10, 20).Gap(6).AlignItems(ui.Center).NoWrap().Children(func() {
+								for _, m := range []appMode{modeHome, modeBili, modeYouTube, modeDouyin} {
+									gid := modeGroupOf(m)
+									on := gid == a.settingsModeGroup || (m == modeDouyin && a.settingsModeGroup == modeGroupTikTok)
+									label := onOff(m == modeDouyin, "抖音 · TikTok", modeAboutOf(m).short)
+									b := ui.ButtonBase(c.Key("settings-mode-grp-" + m.String())).Role(ui.RoleTab).AccessSelected(on).
+										Label(tl(label)).Row().Grow(1).Shrink(1).MinWidth(0).Height(32).PaddingX(6).Gap(4).Radius(fluentRadiusControl).
+										AlignItems(ui.Center).Justify(ui.Center).FocusRing(false)
+									switch {
+									case on:
+										b.Background(pal.accent.Alpha(0.14)).Border(1, pal.accent.Alpha(0.45))
+									case b.Hovered() || b.FocusVisible():
+										b.Background(pal.press).Border(1, pal.hairline)
+									default:
+										b.Background(pal.hover).Border(1, pal.hairline)
+									}
+									b.Children(func() {
+										if bmp := a.modeLogo(m); bmp != nil {
+											ui.Image(c, bmp).Size(14, 14).Radius(3)
+										}
+										ui.Text(c, tl(label)).FontSize(11.5).FontWeight(boldWeight(onOff(on, 600, 500))).
+											TextColor(onOff(on, pal.strong, pal.muted)).SingleLine()
+									})
+									if b.Clicked() {
+										a.settingsModeGroup = gid
+									}
+								}
+							})
+							ui.Box(c).Height(1).Background(pal.hairline)
 						}
-						ui.Scroll(c.Key(scrollKey)).Grow(1).Padding(12, 32, 32, 32).Children(func() {
-							a.settingsBody(c)
-						})
-					}
+
+						if a.upd.changelogOpen && !searching && a.settingsPage == settingsAbout {
+							a.changelogSettingsView(c)
+						} else {
+							scrollKey := fmt.Sprint("settings-page", a.settingsPage)
+							if searching {
+								scrollKey = "settings-search-results"
+							} else if a.settingsPage == settingsModes {
+								scrollKey = "settings-mode-" + a.settingsModeGroup.String()
+							}
+							ui.Scroll(c.Key(scrollKey)).Grow(1).Padding(12, 32, 32, 32).Children(func() {
+								a.settingsBody(c)
+							})
+						}
+					})
 				})
 			})
 		})
