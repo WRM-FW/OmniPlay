@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
-	"fmt"
-	"strings"
-	"time"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/bili"
 	"douyin/internal/hub"
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"strings"
+	"time"
 )
 
 type biliPGCList struct {
@@ -201,7 +201,7 @@ func (a *app) biliPGCFollowsBody(c *ui.Context, b *biliApp, inset float32) {
 			name string
 		}{{bili.PGCFollowAnime, "追番"}, {bili.PGCFollowShows, "追剧"}} {
 			on := b.pgcFollowList == k.list
-			btn := ui.ButtonBase(c.Key(fmt.Sprintf("bpgcf:%d", k.list))).Height(28).PaddingX(14).Radius(14).Center().
+			btn := ui.ButtonBase(c.Key(fmt.Sprintf("bpgcf:%d", k.list))).Height(28).PaddingX(14).Radius(fluentRadiusCard).Center().
 				FocusRing(false).AccessSelected(on).Label(tl(k.name))
 			btn.Background(onOff(on, pal.accent.Alpha(0.14), onOff(btn.Hovered(), pal.pillHoverBg, pal.pillBg))).
 				Border(1, onOff(on, pal.accent.Alpha(0.5), pal.pillBorder))

@@ -2,9 +2,12 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"log"
 	"os"
 	"runtime"
@@ -12,9 +15,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // web is the app's Douyin page (dy.Web), in WebKit: the user logs in there
@@ -997,7 +997,7 @@ func (a *app) loginPanel(c *ui.Context) {
 	verify := !paste && l.verify && a.web.v != nil
 	ui.DialogBase(c.Key("login"), &a.loginOpen, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.55))
-		panel.Radius(16).Clip().Background(pal.popover).Border(1, pal.popoverBd).
+		panel.Radius(fluentRadiusCard).Clip().Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 10, 30, -6, pal.cardShadow).Label(tl("扫码登录抖音"))
 		if paste {
 			w, _ := c.Size()
@@ -1041,7 +1041,7 @@ func (a *app) loginPanel(c *ui.Context) {
 		ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Background(pal.popover).
 			Padding(22, 24, 20, 24).Gap(14).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, tl("扫码登录抖音")).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong)
-			ui.Box(c).Size(220, 220).Radius(12).Background(white).Border(1, pal.hairline).Center().Children(func() {
+			ui.Box(c).Size(220, 220).Radius(fluentRadiusCard).Background(white).Border(1, pal.hairline).Center().Children(func() {
 				if l.qr != nil {
 					ui.Image(c, l.qr).Size(196, 196).Opacity(onOff(strings.HasPrefix(l.status, "已扫码"), float32(0.25), 1))
 				} else {

@@ -200,7 +200,7 @@ func (a *app) hubBookmarksPanel(c *ui.Context, panelW float32, cols int) {
 
 	ui.ScrollHorizontal(c.Key("hub-bookmark-filters")).Shrink(0).Height(40).Padding(0, 16, 4, 20).Gap(6).AlignItems(ui.Center).Children(func() {
 		chip := func(key, label string, on bool, n int, act func()) {
-			b := ui.ButtonBase(c.Key("hub-bm-filter:" + key)).Row().Height(28).PaddingX(12).Gap(4).Radius(14).
+			b := ui.ButtonBase(c.Key("hub-bm-filter:" + key)).Row().Height(28).PaddingX(12).Gap(4).Radius(fluentRadiusCard).
 				AlignItems(ui.Center).FocusRing(false).Label(tl(label))
 			bg, tc := ui.Transparent, pal.muted
 			switch {
@@ -333,6 +333,3 @@ func (a *app) localBookmarkPillIn(c *ui.Context, key string, it hub.Item, height
 	}
 	return false
 }
-
-
-

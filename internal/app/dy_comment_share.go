@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"strconv"
 	"strings"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // commentShare is the panel a comment's 分享 opens (#1016). Douyin's own page
@@ -132,7 +132,7 @@ func (a *app) commentShareDialog(c *ui.Context) {
 	open := true
 	ui.DialogBase(c.Key("comment-share"), &open, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.45))
-		panel.Width(360).Padding(14, 0, 0, 0).Gap(8).Radius(14).Background(ui.Hex("#252632")).
+		panel.Width(360).Padding(14, 0, 0, 0).Gap(8).Radius(fluentRadiusCard).Background(ui.Hex("#252632")).
 			Border(0.5, ui.RGBA(255, 255, 255, 0.12)).Shadow(0, 10, 30, -6, ui.RGBA(0, 0, 0, 0.5)).Label(tl("分享评论"))
 		ui.Row(c).PaddingX(16).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, tl("分享评论")).FontSize(15).FontWeight(boldWeight(700)).TextColor(vid.text).Grow(1)
@@ -140,16 +140,16 @@ func (a *app) commentShareDialog(c *ui.Context) {
 				open = false
 			}
 		})
-		ui.Column(c).Margin(0, 12, 0, 12).Padding(10, 12).Gap(4).Radius(10).Background(vid.hover).Children(func() {
+		ui.Column(c).Margin(0, 12, 0, 12).Padding(10, 12).Gap(4).Radius(fluentRadiusCard).Background(vid.hover).Children(func() {
 			ui.Text(c, rawStr(p.cm.Author)).FontSize(12).TextColor(vid.faint).SingleLine()
 			ui.Text(c, rawStr(commentGist(p.cm))).FontSize(13.5).TextColor(vid.text).MaxLines(3)
 		})
 		ui.Text(c, tl("附言（随视频一起私信发出，可修改或清空）")).FontSize(12).TextColor(vid.faint).Margin(2, 16, 0, 16)
-		ui.Row(c).Margin(0, 12, 0, 12).PaddingX(12).Height(38).Radius(10).AlignItems(ui.Center).Background(vid.hover).Children(func() {
+		ui.Row(c).Margin(0, 12, 0, 12).PaddingX(12).Height(38).Radius(fluentRadiusCard).AlignItems(ui.Center).Background(vid.hover).Children(func() {
 			ui.TextInputBase(c.Key("comment-share-note"), &p.note).Grow(1).Placeholder(tl("说点什么")).PlaceholderColor(vid.faint).
 				TextColor(vid.text).FontSize(13).Label(tl("分享评论的附言"))
 		})
-		ui.Row(c).Height(36).Margin(4, 12, 0, 12).PaddingX(12).Gap(8).Radius(10).AlignItems(ui.Center).Background(vid.hover).Children(func() {
+		ui.Row(c).Height(36).Margin(4, 12, 0, 12).PaddingX(12).Gap(8).Radius(fluentRadiusCard).AlignItems(ui.Center).Background(vid.hover).Children(func() {
 			ui.Icon(c, iconSearch).Size(15, 15).TextColor(vid.faint)
 			ui.TextInputBase(c.Key("comment-share-search"), &p.query).Grow(1).Placeholder(tl("搜索")).PlaceholderColor(vid.faint).
 				TextColor(vid.text).FontSize(13.5).Label(tl("搜索朋友"))
@@ -207,7 +207,7 @@ func (a *app) commentShareDialog(c *ui.Context) {
 			}
 		})
 		ui.Row(c).Padding(10, 12, 12, 12).Gap(8).AlignItems(ui.Center).BorderWidth(0.5, 0, 0, 0).BorderColor(vid.hairline).Children(func() {
-			cp := ui.ButtonBase(c.Key("comment-share-copy")).Grow(1).Height(38).Radius(10).Gap(6).Center().FocusRing(false).Label(tl("复制评论"))
+			cp := ui.ButtonBase(c.Key("comment-share-copy")).Grow(1).Height(38).Radius(fluentRadiusCard).Gap(6).Center().FocusRing(false).Label(tl("复制评论"))
 			cp.Background(onOff(cp.Hovered(), vid.press, vid.hover)).Children(func() {
 				ui.Icon(c, iconLink).Size(15, 15).TextColor(vid.text)
 				ui.Text(c, tl("复制评论")).FontSize(13.5).TextColor(vid.text)

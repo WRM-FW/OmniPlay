@@ -353,7 +353,7 @@ func (a *app) playFromOrbit(src *page, idx int) {
 const (
 	dockLeft       = float32(16)
 	dockCollapsedW = float32(58)
-	dockExpandedW  = float32(124)
+	dockExpandedW  = float32(148)
 	dockRowH       = float32(42) // a dock entry, its name beside the icon
 	dockStackedH   = float32(52) // a dock entry with its name under the icon (#151)
 	// dockStackedPadX is the dock's side padding with names under the icons:
@@ -361,7 +361,7 @@ const (
 	dockStackedPadX = float32(4)
 	// contentLeft is where a page's content starts, right of the dock at rest;
 	// the dock, opened, goes over it.
-	contentLeft = dockLeft + dockCollapsedW + 14
+	contentLeft = dockLeft + dockExpandedW + 16
 	// dockAwayLeft is where it starts while the dock is away (pageLeft), and
 	// dockEdgeW the strip along the window's left edge that brings it back.
 	dockAwayLeft = float32(16)
@@ -1107,7 +1107,7 @@ func (a *app) dockFrame(c *ui.Context, key string, winH float32, rows, divs int)
 	maxH := max(rowH+16, winH-dockMinTop-bottomReserve)
 	overflow := estH > maxH
 	dockH := min(estH, maxH)
-	top := max(dockMinTop, min((winH-dockH)/2, winH-bottomReserve-dockH))
+	top := max(dockMinTop, min(float32(topBarHeight)+12, winH-bottomReserve-dockH))
 	a.dockFrameRect = dockFrameMetrics{
 		key:    key,
 		top:    top,
@@ -1123,8 +1123,8 @@ func (a *app) dockFrame(c *ui.Context, key string, winH float32, rows, divs int)
 		dock = ui.Column(c.Key(key))
 	}
 	dock.Absolute().Left(dockLeft).Top(top).
-		Padding(9, onOff(look.stacked, dockStackedPadX, 8)).Gap(5).Radius(8).Clip().AlignItems(ui.Stretch).
-		Material(glassLook()).Shadow(0, 16, 38, -8, pal.dockShadow).ZIndex(35)
+		Padding(8, onOff(look.stacked, dockStackedPadX, 8)).Gap(4).Radius(fluentRadiusCard).Clip().AlignItems(ui.Stretch).
+		Background(pal.micaTint).Border(1, pal.hairline).ZIndex(35)
 	if a.dockFrameRect.atEdge {
 		// Away, it waits past the window's left edge: the pointer at that edge
 		// brings it out over the page, until it leaves the dock.
@@ -1144,10 +1144,10 @@ func (a *app) dockFrame(c *ui.Context, key string, winH float32, rows, divs int)
 	if look.stacked {
 		return dock.Width(dockCollapsedW), look
 	}
-	progress := min(max(dock.AnimateTo("expand", onOff(dock.Hovered(), float32(1), 0), ui.Snappy), 0), 1)
-	look.labelAlpha = min(max((progress-0.2)/0.8, 0), 1)
+	// Labels are always visible: no hover-to-expand hidden navigation.
+	look.labelAlpha = 1
 	open := onOff(uiEnglish.Load(), dockExpandedW+36, dockExpandedW) // room for New releases, Watch history
-	return dock.Width(dockCollapsedW + (open-dockCollapsedW)*progress), look
+	return dock.Width(open), look
 }
 
 // renderDockBackToTop renders the standalone circular "回到顶部" button below
@@ -1177,14 +1177,11 @@ func (a *app) renderDockBackToTop(c *ui.Context) {
 // reports whether it was clicked.
 func backToTopButton(c *ui.Context, key string, place func(b ui.Element)) bool {
 	b := ui.ButtonBase(c.Key(key)).Absolute().
-		Size(dockBackToTopSize, dockBackToTopSize).Radius(dockBackToTopSize/2).
+		Size(dockBackToTopSize, dockBackToTopSize).Radius(fluentRadiusCard).
 		Center().FocusRing(false).Label(tl("回到顶部")).Tooltip(tl("回到顶部")).
-		Shadow(0, 10, 26, -6, pal.dockShadow).
+		Background(pal.raised).Border(1, pal.cardBorder).Shadow(0, 4, 12, -4, pal.cardShadow).
 		ZIndex(35)
 	place(b)
-	look := glassLook()
-	look.Interactive = true
-	b.Material(look)
 	color := onOff(b.Hovered(), pal.strong, pal.muted)
 	iconScale := float32(1)
 	switch {
@@ -1202,7 +1199,7 @@ func backToTopButton(c *ui.Context, key string, place func(b ui.Element)) bool {
 // dockRow draws one entry of a mode's left dock and reports whether it was
 // clicked. A dot, when named, marks something new behind the entry.
 func dockRow(c *ui.Context, key string, icon *ui.SVG, label string, on bool, activeText ui.Color, look dockLook, dot string) bool {
-	b := ui.ButtonBase(c.Key(key)).Radius(8).AlignItems(ui.Center).FocusRing(false).Label(tl(label))
+	b := ui.ButtonBase(c.Key(key)).Radius(fluentRadiusNav).AlignItems(ui.Center).FocusRing(false).Label(tl(label))
 	if look.stacked {
 		b.Column().Height(dockStackedH).Gap(3).Justify(ui.Center)
 	} else {
@@ -1211,9 +1208,11 @@ func dockRow(c *ui.Context, key string, icon *ui.SVG, label string, on bool, act
 	bg, color := ui.Transparent, pal.muted
 	switch {
 	case on:
-		bg, color = pal.dockActiveBg, activeText
+		bg, color = pal.press, pal.text
+	case b.Pressed():
+		bg, color = pal.press, pal.text
 	case b.Hovered():
-		bg, color = pal.dockHoverBg, pal.text
+		bg, color = pal.hover, pal.text
 	}
 	b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 140 * time.Millisecond, Oklab: true}))
 	iconScale := float32(1)

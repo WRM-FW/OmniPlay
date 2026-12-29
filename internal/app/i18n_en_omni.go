@@ -15,7 +15,7 @@ func init() {
 		"打开 OmniPlay 时先进入的页面；选平台则跳过聚合主页直接进入": "The page OmniPlay opens on; pick a platform to skip the aggregate home",
 		"默认启动页选择": "Default start page choice",
 		"来源筛选":    "Source filter",
-		"聚合主页推荐、搜索与继续观看包含的平台，至少保留一个；主页上的筛选 chips 也记在这里": "Platforms included in the aggregate home's recommendations, search, and continue watching; keep at least one. The home page's filter chips are saved here too",
+		"聚合主页推荐、搜索与继续观看包含的平台，至少保留一个": "Platforms included in the aggregate home's recommendations, search, and continue watching; keep at least one",
 		"安装中…":        "Installing…",
 		"安装失败：%s":     "Install failed: %s",
 		"OmniPlay 小窗": "OmniPlay mini window",

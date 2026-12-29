@@ -443,6 +443,7 @@ type app struct {
 	liveHideGifts             bool // 屏蔽礼物: live chats leave out gift messages (#1137)
 
 	searchBox      ui.Handle
+	homeSearchBox  ui.Handle
 	searchFieldEl  ui.Element // the field around searchBox this frame, which searchList drops from
 	portableSwitch portableSwitch
 	toast          string     // a message to show once
@@ -611,31 +612,31 @@ type app struct {
 	dmSprites      dmSpriteCache           // cached GPU canvases for flying bullet comments
 	dmSettingsOpen bool                    // the bar's danmaku style popover
 
-	quality         string  // the definition chosen, "" or "智能" for Douyin's pick
-	liveQuality     string  // the live room definition chosen, "" or "智能" for live default
-	ytQuality       int     // MyYouTube's 固定画质: the height each video starts at, 0 for 自动 (#128)
-	ytTheater       bool    // MyYouTube opens videos in 剧场, as its 剧场 button last left it (#130)
-	volume                float64 // 0 to maxVolume()
-	muted                 bool
-	muteOnStartup         bool
-	startupVolPct         int
-	platformVolumeMemory  bool // remember manual volume separately per platform (#1670)
-	platformVolumes       map[string]float64
-	globalMute      bool // 全局静音 (#981): every player silent, its own volume and mute kept for after
-	clear           bool // 清屏: the video alone, without its text, rail or bullet comments
-	clearDanmaku    bool // 清屏时保留弹幕: Douyin's bullet comments keep flying in 清屏 (#902)
-	keepOverlay     bool // 沉浸播放 off: Douyin's bar, caption and rail stay while it plays (#143)
-	revealOnSwitch  bool // 切换视频时显示文案: in 沉浸播放 a switch shows the caption and bar until they idle out again (#765)
-	keepIdleCaption bool // 空闲时保留标题: in 沉浸播放 keep a single unshaded author + title line after controls hide (#795)
-	fsHideProgress  bool // 全屏隐藏进度条: no miniProgress in 全屏 (#1513)
-	turnToastsOff   bool // 点赞 / 收藏操作提示 off: a like or a save turns its icon without the toast saying so (#976)
-	worksStepOff    bool // 打开「TA的作品」时优先切换作者作品 off: the wheel and keys step the feed until 正在播放 locates the video (#1003)
+	quality              string  // the definition chosen, "" or "智能" for Douyin's pick
+	liveQuality          string  // the live room definition chosen, "" or "智能" for live default
+	ytQuality            int     // MyYouTube's 固定画质: the height each video starts at, 0 for 自动 (#128)
+	ytTheater            bool    // MyYouTube opens videos in 剧场, as its 剧场 button last left it (#130)
+	volume               float64 // 0 to maxVolume()
+	muted                bool
+	muteOnStartup        bool
+	startupVolPct        int
+	platformVolumeMemory bool // remember manual volume separately per platform (#1670)
+	platformVolumes      map[string]float64
+	globalMute           bool // 全局静音 (#981): every player silent, its own volume and mute kept for after
+	clear                bool // 清屏: the video alone, without its text, rail or bullet comments
+	clearDanmaku         bool // 清屏时保留弹幕: Douyin's bullet comments keep flying in 清屏 (#902)
+	keepOverlay          bool // 沉浸播放 off: Douyin's bar, caption and rail stay while it plays (#143)
+	revealOnSwitch       bool // 切换视频时显示文案: in 沉浸播放 a switch shows the caption and bar until they idle out again (#765)
+	keepIdleCaption      bool // 空闲时保留标题: in 沉浸播放 keep a single unshaded author + title line after controls hide (#795)
+	fsHideProgress       bool // 全屏隐藏进度条: no miniProgress in 全屏 (#1513)
+	turnToastsOff        bool // 点赞 / 收藏操作提示 off: a like or a save turns its icon without the toast saying so (#976)
+	worksStepOff         bool // 打开「TA的作品」时优先切换作者作品 off: the wheel and keys step the feed until 正在播放 locates the video (#1003)
 
 	// 影视剧集自动换线路 off: a line that fails or shows no picture stays
 	// until the user picks another (#1064).
-	hoverPreview      *hoverPreviewState
-	hoverSlot         chan struct{}
-	hoverBlocked      bool
+	hoverPreview *hoverPreviewState
+	hoverSlot    chan struct{}
+	hoverBlocked bool
 
 	commentFindPrefs commentFindPrefs // 评论区查找's 加载更多 and 自动加载更多评论 (#1048)
 
@@ -708,11 +709,14 @@ type app struct {
 	awaySideMin, awaySideOff         bool          // detached secondary window minimized or unfocused
 	// closeToTray keeps the app in the tray when the window closes (#33);
 	// quitting is set once a quit is under way, which closes it all the same.
-	closeToTray  bool
-	quitting     bool
-	shutdownDone bool
-	previousExit string
-	uiScale      float32 // 界面大小, one of uiScales or a wheel's 5% step (#965); 0 for 100% (#37)
+	closeToTray     bool
+	closeBehavior   string // "" ask on first close, "quit", or "tray" (close_behavior.go)
+	closeChoiceOpen bool
+	closeRemember   bool
+	quitting        bool
+	shutdownDone    bool
+	previousExit    string
+	uiScale         float32 // 界面大小, one of uiScales or a wheel's 5% step (#965); 0 for 100% (#37)
 
 	// wheelZoom has Ctrl (or ⌘) and the wheel zoom the window, by
 	// wheelZoomStep percent between wheelZoomMin and wheelZoomMax, each 0
@@ -733,7 +737,7 @@ type app struct {
 	tray          trayHandle
 	trayVisTimer  *time.Timer
 	trayTipBase   string
-	trayIconID    string // taskMgrIconID of what it shows
+	trayIconID    string                     // taskMgrIconID of what it shows
 	newTray       func() (trayHandle, error) // nil uses mygo.NewTray when a.win != nil
 	setDockVisFn  func(visible bool)         // nil uses mygo.App.Dock.Show/Hide when a.win != nil
 	trayCheckWait time.Duration              // 0 uses 400ms for post-layout occlusion recheck (#1214)
@@ -802,17 +806,17 @@ type app struct {
 	// fullScreenMaximized has Windows full screen keep the window maximized,
 	// so that tools at the screen's top edge still show over it (#757).
 	fullScreenMaximized  bool
-	taskMgrName          string    // Windows Task Manager process display name (#1549)
-	taskMgrBranchName    string    // Windows Task Manager branch / OS window title (#1549)
-	taskMgrNameDraft     string    // draft text in Settings for taskMgrName
-	taskMgrBranchDraft   string    // draft text in Settings for taskMgrBranchName
-	taskMgrNameBox       ui.Handle // focus handle for taskMgrName input
-	taskMgrBranchBox     ui.Handle // focus handle for taskMgrBranchName input
-	taskMgrRunningName   string    // alias process name currently active in this process
+	taskMgrName          string       // Windows Task Manager process display name (#1549)
+	taskMgrBranchName    string       // Windows Task Manager branch / OS window title (#1549)
+	taskMgrNameDraft     string       // draft text in Settings for taskMgrName
+	taskMgrBranchDraft   string       // draft text in Settings for taskMgrBranchName
+	taskMgrNameBox       ui.Handle    // focus handle for taskMgrName input
+	taskMgrBranchBox     ui.Handle    // focus handle for taskMgrBranchName input
+	taskMgrRunningName   string       // alias process name currently active in this process
 	taskMgrIcon          *taskMgrIcon // the user's own icon, nil for the app's (#1598)
-	taskMgrRunningIcon   string    // taskMgrIconID of the icon in this process's alias
-	settingsTaskMgrOpen  bool      // whether Task Manager display name disclosure is open
-	taskMgrSettingsForce bool      // tests may force showing the Windows-only settings section
+	taskMgrRunningIcon   string       // taskMgrIconID of the icon in this process's alias
+	settingsTaskMgrOpen  bool         // whether Task Manager display name disclosure is open
+	taskMgrSettingsForce bool         // tests may force showing the Windows-only settings section
 	// rightClick and middleClick are what a click of the right and the middle
 	// button does on a playing video's picture, in place of its menu (#963).
 	// rightClickFullScreen is the right button's former switch, kept in step
@@ -906,40 +910,40 @@ type app struct {
 	historyFind    string // what is typed in 观看历史's search field (#61)
 	historyFilter  string // 观看历史 filter: "" (全部), "live" (直播), "video" (视频)
 
-	settingsOpen             bool            // the settings dialog (settings.go)
-	settingsPage             settingsPage    // the page of it shown
-	settingsModeGroup        modeGroupID     // active group in 各模式专属
-	settingsCollapsedMode    [modeCount]bool // sibling mode cards collapsed in 各模式专属
-	settingsQuery            string          // live global search query in settings nav
-	settingsSearchBox        ui.Handle       // focus handle for global settings search input
-	settingsKeyQuery         string          // live search query on 快捷键
-	settingsKeyBox           ui.Handle       // focus handle for 快捷键 search input
-	settingsKeyScope         string          // active scope filter pill on 快捷键 ("", "all", "window", "player", "short", "bili")
-	settingsAISubOpen        bool            // collapsible AI 实时字幕接口 panel
-	settingsExtAdvOpen       bool            // collapsible 外部播放器高级选项 panel
-	settingsDAVOpen          bool            // collapsible WebDAV 云同步 panel
-	settingsSponsorOpen      bool            // collapsible B 站空降助手 panel (#278)
-	sponsor                  sponsorSettings
-	settingsFile             string      // where the settings are kept, "" not to keep them
-	dl                       dyDownloads // 抖音 and TikTok's 下载列表 (dy_download.go)
-	lv                       localVideos // 抖音's 本地, the videos of folders here (dy_local.go)
-	saved                    settings    // latest settings queued for disk
-	settingsSave             settingsWriter
-	backup                   backupState // the settings' 备份 page (#189)
-	davSync                  *webdavSync // 坚果云 / WebDAV 自动同步, on the first window
+	settingsOpen          bool            // the settings dialog (settings.go)
+	settingsPage          settingsPage    // the page of it shown
+	settingsModeGroup     modeGroupID     // active group in 各模式专属
+	settingsCollapsedMode [modeCount]bool // sibling mode cards collapsed in 各模式专属
+	settingsQuery         string          // live global search query in settings nav
+	settingsSearchBox     ui.Handle       // focus handle for global settings search input
+	settingsKeyQuery      string          // live search query on 快捷键
+	settingsKeyBox        ui.Handle       // focus handle for 快捷键 search input
+	settingsKeyScope      string          // active scope filter pill on 快捷键 ("", "all", "window", "player", "short", "bili")
+	settingsAISubOpen     bool            // collapsible AI 实时字幕接口 panel
+	settingsExtAdvOpen    bool            // collapsible 外部播放器高级选项 panel
+	settingsDAVOpen       bool            // collapsible WebDAV 云同步 panel
+	settingsSponsorOpen   bool            // collapsible B 站空降助手 panel (#278)
+	sponsor               sponsorSettings
+	settingsFile          string      // where the settings are kept, "" not to keep them
+	dl                    dyDownloads // 抖音 and TikTok's 下载列表 (dy_download.go)
+	lv                    localVideos // 抖音's 本地, the videos of folders here (dy_local.go)
+	saved                 settings    // latest settings queued for disk
+	settingsSave          settingsWriter
+	backup                backupState // the settings' 备份 page (#189)
+	davSync               *webdavSync // 坚果云 / WebDAV 自动同步, on the first window
 
 	isolatedSearch       map[hub.Source]bool
 	incognitoSources     map[hub.Source]bool // where 无痕模式 is set apart from incognito; replaced, never changed (#1603)
-	searchRetentionDays  int        // 搜索历史保留时长（天）；0=默认 365 天，-1=长期保存 (#1252)
-	hub                  *hub.Log   // the cross-mode watch timeline and recent searches (hub_ui.go)
-	hubUI                hubUIState // its 历史 / 全部来源搜索 panel
-	hubRev               int        // counts what was recorded, so the panel reloads after one
-	incognito            bool       // 无痕模式, which pauses the hub's log (#1151)
-	refreshOnEnter       bool       // 进入时刷新 (#1154): see refreshesOnEnter
-	refreshSavesProgress bool       // refresh snapshots can be restored by browser back (#1181)
-	escapeRefresh        bool       // Esc at an exhausted root refreshes it (#1182)
-	defaultVideoPanel    string     // default panel for newly opened videos (#1185)
-	hubLast              hub.Item   // the item recorded last, which a relaunch for an update opens again (#131)
+	searchRetentionDays  int                 // 搜索历史保留时长（天）；0=默认 365 天，-1=长期保存 (#1252)
+	hub                  *hub.Log            // the cross-mode watch timeline and recent searches (hub_ui.go)
+	hubUI                hubUIState          // its 历史 / 全部来源搜索 panel
+	hubRev               int                 // counts what was recorded, so the panel reloads after one
+	incognito            bool                // 无痕模式, which pauses the hub's log (#1151)
+	refreshOnEnter       bool                // 进入时刷新 (#1154): see refreshesOnEnter
+	refreshSavesProgress bool                // refresh snapshots can be restored by browser back (#1181)
+	escapeRefresh        bool                // Esc at an exhausted root refreshes it (#1182)
+	defaultVideoPanel    string              // default panel for newly opened videos (#1185)
+	hubLast              hub.Item            // the item recorded last, which a relaunch for an update opens again (#131)
 
 	mouseGestures                 bool         // 鼠标手势 (#1130)
 	mouseSideNavigation           bool         // 鼠标侧键作为浏览器前进 / 后退 (#1180)
@@ -955,17 +959,17 @@ type app struct {
 	brandMenuDown         bool
 	brandMenuHover        map[string]bool // by modeGroup.key
 	quitConfirmOpen       bool
-	brandHoverAt          time.Time               // last pointer hover over brand-cluster for quick sibling tab linger
-	groupLast             map[string]appMode      // the mode last used of each group, by modeGroup.key
-	modes                 modeLayout              // their order, their groups and the ones hidden from the lists (#197, #1737)
-	groupNaming           string                  // what 频道顺序与显示 takes a group name for: a modeGroup.key
+	brandHoverAt          time.Time          // last pointer hover over brand-cluster for quick sibling tab linger
+	groupLast             map[string]appMode // the mode last used of each group, by modeGroup.key
+	modes                 modeLayout         // their order, their groups and the ones hidden from the lists (#197, #1737)
+	groupNaming           string             // what 频道顺序与显示 takes a group name for: a modeGroup.key
 	groupDraft            string
 	groupBox              ui.Handle
 	dyDock                dockLayout
 	biliSidebar           dockLayout
-	edgeModesOpen         bool                // the other modes listed beside a dock at the edge over a video (#890)
-	dockOff               bool                // 边缘浮窗 off: the left edge brings no dock out
-	watchBarHex           string              // the watch bars' color as #rrggbb, "" for each mode's accent (#1724)
+	edgeModesOpen         bool   // the other modes listed beside a dock at the edge over a video (#890)
+	dockOff               bool   // 边缘浮窗 off: the left edge brings no dock out
+	watchBarHex           string // the watch bars' color as #rrggbb, "" for each mode's accent (#1724)
 	watchBarDraft         string
 	watchBarBox           ui.Handle
 	localFavDockOff       bool                // 本地收藏 is left out of the sidebars modeDock draws
@@ -988,43 +992,43 @@ type app struct {
 	guestSigner           guestLiveSigner
 
 	// MyTikTok's state (platform.go, tt_web.go).
-	tt                   *tiktok.Client
-	ttWeb                ttWeb
-	overseas             overseasWeb
-	proxyURL             string
-	proxyDraft           string
-	ttRegion             string
-	ttRegionCustomOpen   bool
-	ttRegionDraft        string
-	ttFeed               *page
-	ttFollow             *page
-	ttFollows            []dy.User // the TikTok accounts followed, atop its 关注
-	ttFollowMsg          string    // why they did not load
-	ttLive               *page
-	dySnap               *platformSnapshot
-	ttSnap               *platformSnapshot
-	subtitlesOff         bool
-	subSize              float32 // 字幕大小, a scale of subSizes; 0 for 标准
-	subTranslateOff      bool
-	ytSubtitlesOff       bool // MyYouTube's own, apart from TikTok's above (#758)
-	ytSubTranslateOff    bool
-	ytSubTransOnly       bool         // 仅显示译文: MyYouTube's subtitles without the original under them
-	ttAutoTranslate      bool         // TikTok 标题与评论自动翻译 (#1190)
-	ttAutoTransSet       bool         // whether settings supplied tiktokAutoTranslate
-	ttTrans              ttTransState // TikTok auto-translation cache & batch queue (#1190)
-	commentBilingual     bool         // 自动双语 on YouTube's comments and X's replies (#1510)
-	subtitleLang         string
-	subtitleOpen         bool
-	aiSub                aiSubState
-	subPanel             subPanel
-	fetchSubtitle        func(string) ([]tiktok.SubtitleCue, error)
-	translateCues        func([]tiktok.SubtitleCue, string) ([]tiktok.SubtitleCue, error)
-	translateText        func(string, string) (string, error)
-	settingsWasOpen      bool // as of the last frame, so the dialog knows it opened or closed
-	installHEVCExt       func(context.Context, bool, func(int)) (bool, error) // test hook; nil means media.InstallHEVC
-	douyinStarted        bool
-	newBiliService       func(bili.Config) bili.Service // desktop client or injected test service
-	openBiliStream       func(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error)
+	tt                 *tiktok.Client
+	ttWeb              ttWeb
+	overseas           overseasWeb
+	proxyURL           string
+	proxyDraft         string
+	ttRegion           string
+	ttRegionCustomOpen bool
+	ttRegionDraft      string
+	ttFeed             *page
+	ttFollow           *page
+	ttFollows          []dy.User // the TikTok accounts followed, atop its 关注
+	ttFollowMsg        string    // why they did not load
+	ttLive             *page
+	dySnap             *platformSnapshot
+	ttSnap             *platformSnapshot
+	subtitlesOff       bool
+	subSize            float32 // 字幕大小, a scale of subSizes; 0 for 标准
+	subTranslateOff    bool
+	ytSubtitlesOff     bool // MyYouTube's own, apart from TikTok's above (#758)
+	ytSubTranslateOff  bool
+	ytSubTransOnly     bool         // 仅显示译文: MyYouTube's subtitles without the original under them
+	ttAutoTranslate    bool         // TikTok 标题与评论自动翻译 (#1190)
+	ttAutoTransSet     bool         // whether settings supplied tiktokAutoTranslate
+	ttTrans            ttTransState // TikTok auto-translation cache & batch queue (#1190)
+	commentBilingual   bool         // 自动双语 on YouTube's comments and X's replies (#1510)
+	subtitleLang       string
+	subtitleOpen       bool
+	aiSub              aiSubState
+	subPanel           subPanel
+	fetchSubtitle      func(string) ([]tiktok.SubtitleCue, error)
+	translateCues      func([]tiktok.SubtitleCue, string) ([]tiktok.SubtitleCue, error)
+	translateText      func(string, string) (string, error)
+	settingsWasOpen    bool                                                 // as of the last frame, so the dialog knows it opened or closed
+	installHEVCExt     func(context.Context, bool, func(int)) (bool, error) // test hook; nil means media.InstallHEVC
+	douyinStarted      bool
+	newBiliService     func(bili.Config) bili.Service // desktop client or injected test service
+	openBiliStream     func(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error)
 
 	biliGridDensity        string // "" (large), "medium", or "compact"
 	biliDynamicGridDensity string // "large", "medium" (default), or "compact"
@@ -1040,16 +1044,21 @@ type app struct {
 	prepareYTSABR func(ctx context.Context, svc yt.Service, ws *yt.WatchSession) (string, []byte, error)
 	// saveYTSABR is media.DownloadSABR; tests can supply a local downloader.
 	saveYTSABR           func(ctx context.Context, client *http.Client, headers map[string]string, src media.SABRSource, dst string, progress func(done, total time.Duration)) error
-	openExternalURL      func(rawURL string) error // test hook for external browser launches
-	linkEmbeds           map[string]*linkEmbed     // what links in posts lead to, by address (link_embeds.go)
-	linkEmbedSlots       chan struct{}             // how many are asked for at once
-	linkEmbedTransport   http.RoundTripper         // tests' own
-	linksInBrowser       bool                      // links to what another channel shows go to the browser (#1443)
-	launchExternalPlayer func(p externalPlayer, url, title string, headers map[string]string) error // defaults to launchExternalPlayer
+	openExternalURL      func(rawURL string) error                                                                            // test hook for external browser launches
+	linkEmbeds           map[string]*linkEmbed                                                                                // what links in posts lead to, by address (link_embeds.go)
+	linkEmbedSlots       chan struct{}                                                                                        // how many are asked for at once
+	linkEmbedTransport   http.RoundTripper                                                                                    // tests' own
+	linksInBrowser       bool                                                                                                 // links to what another channel shows go to the browser (#1443)
+	launchExternalPlayer func(p externalPlayer, url, title string, headers map[string]string) error                           // defaults to launchExternalPlayer
 	exposeStream         func(ctx context.Context, source string, opts media.StreamOptions, vod bool) (string, func(), error) // defaults to media.ExposeProxy
-	aggHome              aggHomeState // the aggregate home (home.go)
-	ext                  extPlayback                                                                                          // 外部播放器 (ext_player.go)
-	cli                  cliState                                                                                             // CLI dispatch state (cli.go)
+	aggHome              aggHomeState
+	shortAgg             bool
+	shortList            ui.ListState // merged 抖音·TikTok aggregate feed is showing (short.go)
+	navAutoOpen          bool         // auto-hide sidebar currently expanded
+	navHoverSince        time.Time
+	navLeaveSince        time.Time   // the aggregate home (home.go)
+	ext                  extPlayback // 外部播放器 (ext_player.go)
+	cli                  cliState    // CLI dispatch state (cli.go)
 
 	web       web  // the app's Douyin page, which logs in and writes (web.go)
 	signedIn  bool // WebKit holds a login
@@ -4434,7 +4443,7 @@ func (a *app) post(fn func()) {
 			a.splitWin.Invalidate()
 		}
 		a.biliInvalidateWindows()
-			for _, w := range a.allWindows() { // which may show what fn changed, as a cover or a download
+		for _, w := range a.allWindows() { // which may show what fn changed, as a cover or a download
 			if w != a {
 				w.invalidateWindow()
 			}
@@ -6924,6 +6933,14 @@ func (a *app) onMainClose(e *mygo.CloseEvent) {
 	if w := a.frontWindow(); w != nil {
 		e.PreventDefault()
 		a.closeFirstWindow(w)
+		return
+	}
+	if a.closeBehavior == "" && !a.pipOn {
+		// First close: ask 完全退出 / 保留托盘 (close_behavior.go).
+		e.PreventDefault()
+		a.closeRemember = true
+		a.closeChoiceOpen = true
+		a.redraw()
 		return
 	}
 	// 小窗 alone keeps the app only where a tray can bring the window back.

@@ -2,10 +2,10 @@ package app
 
 import (
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"math"
 	"slices"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // 允许 Ctrl + 鼠标滚轮缩放界面 (#965): turned on, the wheel turned with Ctrl,
@@ -119,7 +119,7 @@ func (a *app) zoomBadge(c *ui.Context) {
 		return
 	}
 	c.After(left)
-	ui.Row(c.Key("zoom-badge")).Absolute().Top(topBarHeight + 8).Right(20).Height(28).PaddingX(12).Radius(14).
+	ui.Row(c.Key("zoom-badge")).Absolute().Top(topBarHeight + 8).Right(20).Height(28).PaddingX(12).Radius(fluentRadiusCard).
 		AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.62)).ZIndex(90).PassThrough().Children(func() {
 		ui.Text(c, fmt.Sprintf("%d%%", int(math.Round(float64(a.zoomScale())*100)))).
 			FontSize(13).FontWeight(boldWeight(600)).TextColor(white).PassThrough()

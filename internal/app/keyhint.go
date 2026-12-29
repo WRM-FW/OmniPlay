@@ -1,11 +1,11 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"runtime"
 	"slices"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // 界面快捷键提示 (#1004): held, ? or / puts each control's keys beside it, as
@@ -152,7 +152,7 @@ func (a *app) keyHintCard(c *ui.Context) {
 		return
 	}
 	ui.Row(c.Key("keyhint-card-wrap")).Absolute().Top(topBarHeight + 8).Left(0).Right(0).Justify(ui.Center).PassThrough().ZIndex(90).Children(func() {
-		ui.Row(c.Key("keyhint-card")).Gap(10).Padding(8, 8, 8, 14).Radius(12).AlignItems(ui.Center).MaxWidth(820).Wrap().
+		ui.Row(c.Key("keyhint-card")).Gap(10).Padding(8, 8, 8, 14).Radius(fluentRadiusCard).AlignItems(ui.Center).MaxWidth(820).Wrap().
 			Background(ui.RGBA(18, 20, 28, 0.92)).Border(1, white.Alpha(0.14)).Shadow(0, 8, 24, -6, ui.RGBA(0, 0, 0, 0.45)).
 			Role(ui.RoleStatus).Label(tl("快捷键提示")).Children(func() {
 			ui.Text(c, tl("快捷键提示")).FontSize(12.5).FontWeight(boldWeight(700)).TextColor(white).SingleLine()

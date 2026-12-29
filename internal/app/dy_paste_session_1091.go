@@ -1,16 +1,16 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"encoding/json"
 	"errors"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"log"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // Manual browser Cookie paste login for Douyin desktop (#1091).
@@ -452,7 +452,7 @@ func unescapeWindowsCmdCurl(raw string) string {
 
 // readShellArg reads one shell argument starting at start, handling POSIX
 // single quotes ('...'), ANSI-C quotes ($'...'), double quotes ("..." with
-// backslash escapes), concatenated adjacent segments ('foo'\''bar'), and
+// backslash escapes), concatenated adjacent segments ('foo'\”bar'), and
 // unquoted tokens.
 func readShellArg(s string, start int) (val string, next int) {
 	i := start
@@ -925,7 +925,7 @@ func cookieFromInput(raw string) string {
 	} else if strings.HasPrefix(s, "{") {
 		var wrap struct {
 			Cookies []cookieJSONItem `json:"cookies"`
-			Cookie  string                 `json:"cookie"`
+			Cookie  string           `json:"cookie"`
 		}
 		if err := json.Unmarshal([]byte(s), &wrap); err == nil {
 			if wrap.Cookies != nil {
@@ -981,7 +981,7 @@ func (a *app) dyPasteForm(c *ui.Context, st *dyPasteSessionState, inLogin bool) 
 		ui.Text(c, tl("在浏览器登录 douyin.com 后，粘贴请求头中的 Cookie（key=val; ...）或 Cookie-Editor 导出的 JSON 数组。")).
 			FontSize(12).LineHeight(1.45).TextColor(pal.muted)
 		focused := c.Focused(st.box)
-		ui.Row(c.Key("dy-paste-box")).FillWidth().MinHeight(96).Padding(9, 11).Radius(10).
+		ui.Row(c.Key("dy-paste-box")).FillWidth().MinHeight(96).Padding(9, 11).Radius(fluentRadiusCard).
 			Background(onOff(focused, pal.searchFocus, pal.searchTint)).
 			Border(1, onOff(focused, pal.focusBorder, pal.searchBorder)).Children(func() {
 			ui.TextAreaBase(c.Key("dy-paste-input"), &st.draft).Bind(&st.box).
@@ -1026,7 +1026,7 @@ func (a *app) dyPasteDialog(c *ui.Context) {
 	wasOpen := st.open
 	ui.DialogBase(c.Key("dy-paste-dialog"), &st.open, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.55))
-		panel.Width(min(480, max(340, w-48))).Padding(20, 22, 20, 22).Radius(16).
+		panel.Width(min(480, max(340, w-48))).Padding(20, 22, 20, 22).Radius(fluentRadiusCard).
 			Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 10, 30, -6, pal.cardShadow).Label(tl("Cookie 登录抖音"))
 		a.dyPasteForm(c, st, false)

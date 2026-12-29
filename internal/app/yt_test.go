@@ -2,7 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/media"
+	"douyin/internal/yt"
 	"encoding/json"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,10 +17,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/media"
-	"douyin/internal/yt"
 )
 
 type stubYTService struct {
@@ -407,10 +407,10 @@ func TestYTModeSwitchLazyInitAndPersistence(t *testing.T) {
 	if a.mode != modeYouTube || a.windowTitle() != "MyYouTube" || a.brandLogo() != youtubeLogo {
 		t.Fatalf("mode=%v title=%q logo=%v", a.mode, a.windowTitle(), a.brandLogo())
 	}
-	if p := paletteFor(true, modeYouTube); p.accent != youtubeAccent {
+	if p := paletteFor(true, modeYouTube); p.badge != youtubeAccent || p.accent == youtubeAccent {
 		t.Fatalf("modeYouTube dark accent = %v, want %v", p.accent, youtubeAccent)
 	}
-	if p := paletteFor(false, modeYouTube); p.accent != youtubeAccent {
+	if p := paletteFor(false, modeYouTube); p.badge != youtubeAccent || p.accent == youtubeAccent {
 		t.Fatalf("modeYouTube light accent = %v, want %v", p.accent, youtubeAccent)
 	}
 	if initCalls != 1 {

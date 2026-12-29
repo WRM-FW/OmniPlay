@@ -2,7 +2,6 @@ package app
 
 import (
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -19,7 +18,11 @@ type palette struct {
 	strong              ui.Color // ink marking what is chosen
 	hairline            ui.Color
 	hover, press        ui.Color
-	accent              ui.Color // the platform badge color, not the theme accent
+	accent              ui.Color // the Windows system accent: chosen, focused, primary
+	accentText          ui.Color // text on the accent
+	badge               ui.Color // the platform's brand color, content badges only
+	layerHover          ui.Color // card layer while hovered
+	micaTint            ui.Color // translucent Fluent ground over the Mica nav column
 	danger              ui.Color
 	veil                []ui.GradientStop // transparent: the Mica ground shows through
 
@@ -33,20 +36,24 @@ type palette struct {
 
 var (
 	lightPal = palette{
-		bgHex:    "#f3f3f3",
-		bg:       ui.Hex("#f3f3f3"),
-		raised:   ui.Hex("#ffffff"),
-		popover:  ui.Hex("#ffffff"),
-		well:     ui.Hex("#eaeaea"),
-		text:     ui.Hex("#1b1b1b"),
-		muted:    ui.Hex("#5d5d5d"),
-		faint:    ui.RGBA(0, 0, 0, 0.45),
-		strong:   ui.Hex("#1b1b1b"),
-		hairline: ui.RGBA(0, 0, 0, 0.08),
-		hover:    ui.RGBA(0, 0, 0, 0.04),
-		press:    ui.RGBA(0, 0, 0, 0.08),
-		accent:   ui.Hex("#0067c0"),
-		danger:   ui.Hex("#c42b1c"),
+		bgHex:      "#f3f3f3",
+		bg:         ui.Hex("#f3f3f3"),
+		raised:     ui.Hex("#ffffff"),
+		popover:    ui.Hex("#ffffff"),
+		well:       ui.Hex("#eaeaea"),
+		text:       ui.Hex("#1b1b1b"),
+		muted:      ui.Hex("#5d5d5d"),
+		faint:      ui.RGBA(0, 0, 0, 0.45),
+		strong:     ui.Hex("#1b1b1b"),
+		hairline:   ui.RGBA(0, 0, 0, 0.08),
+		hover:      ui.RGBA(0, 0, 0, 0.04),
+		press:      ui.RGBA(0, 0, 0, 0.08),
+		accent:     ui.Hex("#0067c0"),
+		accentText: white,
+		badge:      ui.Hex("#0067c0"),
+		layerHover: ui.Hex("#f9f9f9"),
+		micaTint:   ui.RGBA(243, 243, 243, 0.88),
+		danger:     ui.Hex("#c42b1c"),
 		veil: []ui.GradientStop{
 			{Color: ui.RGBA(243, 243, 243, 0), At: 0},
 			{Color: ui.RGBA(243, 243, 243, 0), At: 1},
@@ -74,21 +81,25 @@ var (
 	}
 
 	darkPal = palette{
-		dark:     true,
-		bgHex:    "#202020",
-		bg:       ui.Hex("#202020"),
-		raised:   ui.Hex("#2c2c2c"),
-		popover:  ui.Hex("#2c2c2c"),
-		well:     ui.Hex("#2c2c2c"),
-		text:     ui.Hex("#ffffff"),
-		muted:    ui.Hex("#c8c8c8"),
-		faint:    ui.RGBA(255, 255, 255, 0.45),
-		strong:   white,
-		hairline: ui.RGBA(255, 255, 255, 0.08),
-		hover:    ui.RGBA(255, 255, 255, 0.06),
-		press:    ui.RGBA(255, 255, 255, 0.1),
-		accent:   ui.Hex("#4cc2ff"),
-		danger:   ui.Hex("#ff99a4"),
+		dark:       true,
+		bgHex:      "#202020",
+		bg:         ui.Hex("#202020"),
+		raised:     ui.Hex("#2c2c2c"),
+		popover:    ui.Hex("#2c2c2c"),
+		well:       ui.Hex("#2c2c2c"),
+		text:       ui.Hex("#ffffff"),
+		muted:      ui.Hex("#c8c8c8"),
+		faint:      ui.RGBA(255, 255, 255, 0.45),
+		strong:     white,
+		hairline:   ui.RGBA(255, 255, 255, 0.08),
+		hover:      ui.RGBA(255, 255, 255, 0.06),
+		press:      ui.RGBA(255, 255, 255, 0.1),
+		accent:     ui.Hex("#4cc2ff"),
+		accentText: ui.Hex("#000000"),
+		badge:      ui.Hex("#4cc2ff"),
+		layerHover: ui.Hex("#323232"),
+		micaTint:   ui.RGBA(32, 32, 32, 0.88),
+		danger:     ui.Hex("#ff99a4"),
 		veil: []ui.GradientStop{
 			{Color: ui.RGBA(32, 32, 32, 0), At: 0},
 			{Color: ui.RGBA(32, 32, 32, 0), At: 1},
@@ -127,18 +138,22 @@ var (
 
 // paletteFor returns the window palette for the given appearance and mode
 // without mutating lightPal or darkPal. Every mode shares the Fluent
-// ground; each platform keeps its own badge accent, 主页 the default.
+// ground and the Windows system accent; the platform's brand color is
+// kept apart in badge, for small content marks only — it never colors
+// selection, focus or chrome.
 func paletteFor(dark bool, mode appMode) palette {
 	p := onOff(dark, darkPal, lightPal)
+	p.accent = fluentAccent(dark)
+	p.accentText = onOff(dark, ui.Hex("#000000"), white)
 	switch mode {
 	case modeBili:
-		p.accent = biliAccent
+		p.badge = biliAccent
 	case modeYouTube:
-		p.accent = youtubeAccent
+		p.badge = youtubeAccent
 	case modeDouyin:
-		p.accent = douyinAccent
+		p.badge = douyinAccent
 	case modeTikTok:
-		p.accent = tiktokAccent
+		p.badge = tiktokAccent
 	}
 	return p
 }
@@ -147,12 +162,6 @@ func paletteFor(dark bool, mode appMode) palette {
 // so Mica shows through where the window material provides it.
 func pageWash() ui.LinearGradient {
 	return ui.LinearGradient{From: pal.bg, To: pal.bg, Angle: 0}
-}
-
-// glassLook is the Acrylic of the bars and docks that float over a page,
-// tinted enough to read their controls over running text.
-func glassLook() glass.Glass {
-	return glass.Glass{Tint: onOff(pal.dark, ui.RGBA(44, 44, 44, 0.7), ui.RGBA(255, 255, 255, 0.7))}
 }
 
 func (a *app) paletteFor(dark bool, mode appMode) palette {

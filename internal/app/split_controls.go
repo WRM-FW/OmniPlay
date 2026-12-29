@@ -1,14 +1,14 @@
 package app
 
 import (
+	"douyin/internal/media"
+	"douyin/internal/yt"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"math"
 	"strconv"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/media"
-	"douyin/internal/yt"
 )
 
 // The side pane's playback bar (#166) is docked under its picture, never
@@ -187,7 +187,7 @@ func (a *app) sideControls(c *ui.Context, sp sidePlay, w float32) {
 				}
 			}
 			if sp.live {
-				ui.Row(c.Key("split-side-live")).Height(20).PaddingX(7).Gap(5).Radius(10).Margin(0, 4, 0, 6).AlignItems(ui.Center).
+				ui.Row(c.Key("split-side-live")).Height(20).PaddingX(7).Gap(5).Radius(fluentRadiusCard).Margin(0, 4, 0, 6).AlignItems(ui.Center).
 					Background(ui.RGB(242, 54, 69)).Children(func() {
 					ui.Box(c).Size(6, 6).Radius(3).Background(white)
 					ui.Text(c, tl("直播")).FontSize(11.5).FontWeight(boldWeight(700)).TextColor(white).SingleLine()

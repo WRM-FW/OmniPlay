@@ -107,7 +107,7 @@ func (a *app) browserQuickPanelOverlay(c *ui.Context) {
 
 	panel := ui.Column(c.Key("browser-quick-panel")).Absolute().
 		Top(top).Left(left).Size(w, h).ZIndex(95).
-		Background(pal.popover).Radius(12).Border(1, pal.hairline).
+		Background(pal.popover).Radius(fluentRadiusCard).Border(1, pal.hairline).
 		Shadow(0, 14, 34, -8, pal.cardShadow).Clip().Label(tl("快速打开频道"))
 	if panel.OverlayShortcut(0, ui.KeyEscape) {
 		a.closeBrowserQuickPanel()

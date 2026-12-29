@@ -2,10 +2,10 @@ package app
 
 import (
 	"cmp"
-	"fmt"
-	"time"
 	"douyin/internal/dy"
+	"fmt"
 	"github.com/egoist/mygo/ui"
+	"time"
 )
 
 const dyPreviewMaxZoom float32 = 5
@@ -228,7 +228,7 @@ func (a *app) dyPreviewDialog(c *ui.Context) {
 				d.orient(ui.Image(c, bmp).Absolute().Left((w-bw)/2+d.panX).Top((h-bh)/2+d.panY).Size(bw, bh).Fit(ui.Contain).PassThrough())
 			}
 			if z > 1.01 {
-				zr := ui.ButtonBase(c.Key("zoom-reset")).Absolute().Top(8).Left(8).Height(24).PaddingX(8).Radius(12).Center().
+				zr := ui.ButtonBase(c.Key("zoom-reset")).Absolute().Top(8).Left(8).Height(24).PaddingX(8).Radius(fluentRadiusCard).Center().
 					FocusRing(false).Label(tl("重置缩放")).Tooltip(tl("重置缩放")).Cursor(ui.CursorPointer)
 				zr.Background(ui.RGBA(0, 0, 0, onOff[float32](zr.Hovered(), 0.72, 0.45))).Children(func() {
 					ui.Text(c, fmt.Sprintf("%d%%", int(z*100+0.5))).FontSize(11.5).TextColor(white)
@@ -237,7 +237,7 @@ func (a *app) dyPreviewDialog(c *ui.Context) {
 					d.resetZoom()
 				}
 			}
-			close := ui.ButtonBase(c.Key("close")).Absolute().Top(8).Right(8).Size(28, 28).Radius(14).Center().
+			close := ui.ButtonBase(c.Key("close")).Absolute().Top(8).Right(8).Size(28, 28).Radius(fluentRadiusCard).Center().
 				Label(tl("关闭快捷预览")).Tooltip(tl("关闭快捷预览")).Cursor(ui.CursorPointer)
 			close.Background(ui.RGBA(0, 0, 0, onOff[float32](close.Hovered(), 0.72, 0.4))).Children(func() {
 				ui.Icon(c, iconClose).Size(14, 14).TextColor(white)

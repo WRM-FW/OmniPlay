@@ -44,6 +44,12 @@ func normalizeDefaultVideoPanel(raw string) string {
 // normalizeDefaultStartMode is 默认启动页 as kept: "home", or one platform's
 // name. Anything else (a mode OmniPlay removed, a typo) starts at 主页.
 func normalizeDefaultStartMode(raw string) string {
+	// 抖音 and TikTok share one entry now; an old douyin/tiktok default
+	// page migrates to the merged entry.
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "douyin", "tiktok", "short":
+		return "short"
+	}
 	if m, ok := parseBuiltinAppMode(raw); ok {
 		return m.String()
 	}
@@ -89,17 +95,17 @@ func (a *app) setHomeSource(m appMode, on bool) {
 
 // defaultStartModeRow is 默认启动页: 主页, or straight into one platform.
 func (a *app) defaultStartModeRow(s *settingsUI) {
-	labels := make([]string, len(builtinModes))
-	cur := modeAboutOf(modeHome).short
-	for i, m := range builtinModes {
-		labels[i] = modeAboutOf(m).short
-		if m.String() == normalizeDefaultStartMode(a.settingsSave.defaultStartMode) {
+	values := []string{"home", "bilibili", "youtube", "short"}
+	labels := []string{"主页", "哔哩哔哩", "YouTube", "抖音 · TikTok"}
+	cur := labels[0]
+	for i, v := range values {
+		if v == normalizeDefaultStartMode(a.settingsSave.defaultStartMode) {
 			cur = labels[i]
 		}
 	}
 	s.row("默认启动页", "打开 OmniPlay 时先进入的页面；选平台则跳过聚合主页直接进入", func() {
 		s.seg("defaultStartMode", "默认启动页选择", cur, labels, func(v string) {
-			a.settingsSave.defaultStartMode = builtinModes[slices.Index(labels, v)].String()
+			a.settingsSave.defaultStartMode = values[slices.Index(labels, v)]
 		})
 	})
 }
@@ -149,7 +155,7 @@ func (a *app) modeLayoutSettings(s *settingsUI) {
 				})
 			})
 		}
-		s.row("恢复默认顺序", "顺序与显示用于左侧导航和「循环切换模式」快捷键；Ctrl+1..5 固定为主页、哔哩哔哩、YouTube、抖音、TikTok", func() {
+		s.row("恢复默认顺序", "顺序与显示用于左侧导航和「循环切换模式」快捷键；Ctrl+1..4 固定为主页、哔哩哔哩、YouTube、抖音·TikTok", func() {
 			if ui.Button(c.Key("modes-reset"), tl("恢复默认")).Disabled(a.modes.equal(modeLayout{})).Clicked() {
 				a.modes.reset()
 			}
@@ -235,6 +241,9 @@ type settings struct {
 	Mode                  string             `json:"mode,omitempty"`
 	DefaultStartMode      string             `json:"defaultStartMode,omitempty"` // launch surface: "home" (default) or a platform name (bilibili/youtube/douyin/tiktok)
 	HomeSources           []string           `json:"homeSources,omitempty"`      // aggregate home source chips last picked, by platform name; nil for all four
+	NavMode               string             `json:"navMode,omitempty"`          // sidebar: ""/"pinned" resident, "auto" auto-hide
+	NavCollapsed          bool               `json:"navCollapsed,omitempty"`     // resident sidebar folded to the icon rail
+	ShortSource           string             `json:"shortSource,omitempty"`      // merged 抖音·TikTok entry: "douyin", "tiktok" or "both"
 	StartPage             string             `json:"startPage,omitempty"`        // 抖音's launch page: "" for 引力场, "picks" or "feed" (#257)
 	ModeOrder             []string           `json:"modeOrder,omitempty"`        // the modes' order in the lists, by appMode.String; nil for appMode's (#197)
 	ModeGroups            map[string]string  `json:"modeGroups,omitempty"`       // the user's group of a mode, by appMode.String; "" for by itself (#1737)
@@ -278,6 +287,7 @@ type settings struct {
 	PipSeeThrough         *float64           `json:"pipSeeThrough,omitempty"`          // 小窗's (#1725); nil, as before it was its own, takes SeeThrough
 	PipShape              string             `json:"pipShape,omitempty"`               // 小窗方向: "" follows the picture, "portrait" or "landscape" (#371)
 	CloseToTray           bool               `json:"closeToTray,omitempty"`            // 关闭窗口时缩到托盘 rather than quit
+	CloseBehavior         string             `json:"closeBehavior,omitempty"`          // "" ask on first close, "quit", or "tray"
 	MinimizeToTray        bool               `json:"minimizeToTray,omitempty"`         // 最小化窗口时缩到托盘 (#362)
 	AlwaysShowTray        bool               `json:"alwaysShowTray,omitempty"`         // 托盘图标常驻 (#503)
 	TrayKeepsPlaying      bool               `json:"trayPlaying,omitempty"`            // 缩到托盘时继续播放 rather than pause (#362)
@@ -971,7 +981,17 @@ func (a *app) applySettings(s settings, load bool, file string) {
 		a.browserClearPendingRestore()
 		// 默认启动页 wins over the mode last left in, once it is saved;
 		// a settings file from before it existed keeps its mode once.
-		if s.DefaultStartMode != "" {
+		if normalizeDefaultStartMode(s.DefaultStartMode) == "short" {
+			// The merged entry opens as picked: one platform, or the aggregate.
+			switch normalizeShortSource(s.ShortSource) {
+			case "tiktok":
+				a.mode = modeTikTok
+			case "both":
+				a.mode, a.shortAgg = modeDouyin, true
+			default:
+				a.mode = modeDouyin
+			}
+		} else if s.DefaultStartMode != "" {
 			a.mode = parseAppMode(normalizeDefaultStartMode(s.DefaultStartMode))
 		} else {
 			a.mode = parseAppMode(s.Mode)
@@ -1001,6 +1021,9 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.modes, a.dockOff = parseModeLayout(s.ModeOrder, s.HiddenModes, s.ModeGroups), s.EdgeDockOff
 	a.settingsSave.defaultStartMode = normalizeDefaultStartMode(s.DefaultStartMode)
 	a.settingsSave.homeSources = normalizeHomeSources(s.HomeSources)
+	a.settingsSave.navMode = normalizeNavMode(s.NavMode)
+	a.settingsSave.navCollapsed = s.NavCollapsed
+	a.settingsSave.shortSource = normalizeShortSource(s.ShortSource)
 	a.localFavDockOff = s.LocalFavDockOff
 	a.watchBarHex = normalizeHexColor(s.WatchBarColor)
 	a.hiddenDocks = parseHiddenDocks(s.HiddenDocks)
@@ -1103,7 +1126,12 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	if slices.ContainsFunc(pipShapes, func(p struct{ value, label string }) bool { return p.value == s.PipShape }) {
 		a.pipShape = s.PipShape
 	}
-	a.closeToTray = s.CloseToTray
+	a.closeBehavior = normalizeCloseBehavior(s.CloseBehavior)
+	a.closeToTray = a.closeBehavior == "tray" || (a.closeBehavior == "" && s.CloseToTray && s.CloseBehavior != "")
+	if a.closeBehavior == "" && s.CloseToTray {
+		a.closeBehavior = "tray" // legacy explicit close-to-tray counts as chosen
+		a.closeToTray = true
+	}
 	a.minimizeToTray, a.trayKeepsPlaying = s.MinimizeToTray, s.TrayKeepsPlaying
 	a.alwaysShowTray = s.AlwaysShowTray
 	a.blurKeepLive = s.BlurKeepLive
@@ -1316,8 +1344,11 @@ func (a *app) current() settings {
 		ReleaseSource:         a.upd.source,
 		Theme:                 a.orbit.theme,
 		Mode:                  a.mode.String(),
-		DefaultStartMode:      normalizeDefaultStartMode(a.settingsSave.defaultStartMode),
+		DefaultStartMode:      onOff(normalizeDefaultStartMode(a.settingsSave.defaultStartMode) == "home", "", normalizeDefaultStartMode(a.settingsSave.defaultStartMode)),
 		HomeSources:           normalizeHomeSources(a.settingsSave.homeSources),
+		NavMode:               normalizeNavMode(a.settingsSave.navMode),
+		NavCollapsed:          a.settingsSave.navCollapsed,
+		ShortSource:           normalizeShortSource(a.settingsSave.shortSource),
 		StartPage:             a.launchPage,
 		ModeOrder:             modeOrder,
 		HiddenModes:           hiddenModes,
@@ -1367,6 +1398,7 @@ func (a *app) current() settings {
 		PipSeeThrough:         new(a.pipSeeThrough),
 		PipShape:              a.pipShape,
 		CloseToTray:           a.closeToTray,
+		CloseBehavior:         a.closeBehavior,
 		MinimizeToTray:        a.minimizeToTray,
 		AlwaysShowTray:        a.alwaysShowTray,
 		TrayKeepsPlaying:      a.trayKeepsPlaying,
@@ -1496,6 +1528,9 @@ type settingsWriter struct {
 	// 默认启动页 and the aggregate home's source chips, as last picked.
 	defaultStartMode string
 	homeSources      []string
+	navMode          string
+	navCollapsed     bool
+	shortSource      string
 
 	// Hold-forward temporary playback speed persisted across restarts (#518).
 	boostRate float64
@@ -1911,27 +1946,34 @@ func (a *app) settingsDialog(c *ui.Context) {
 		a.settingsModeGroup = modeGroupOf(mode)
 		a.settingsQuery = ""
 	}
-	panelW, panelH, topPad := dialogSafeSize(c, 820, 600, 32, 48)
-	navW := min(float32(204), max(float32(136), panelW*0.30))
-	searching := strings.TrimSpace(a.settingsQuery) != ""
-	ui.DialogBase(c.Key("settings"), &a.settingsOpen, func(back, panel ui.Element) {
-		back.Background(ui.RGBA(0, 0, 0, 0.45))
-		if topPad > 0 {
-			back.Padding(topPad, 0, 16, 0)
+	if !a.settingsOpen {
+		if a.settingsWasOpen {
+			a.keyRec = nil
+			if err := a.saveWebDAV(); err != nil {
+				a.toast = err.Error()
+			}
 		}
-		panel.Width(panelW).Height(panelH).Radius(14).Clip().Background(pal.popover).
-			Border(1, pal.popoverBd).Shadow(0, 10, 30, -6, pal.cardShadow).Label(tl("设置"))
+		a.settingsWasOpen = false
+		return
+	}
+	winW, _ := c.Size()
+	navW := min(float32(300), max(float32(220), winW*0.24))
+	searching := strings.TrimSpace(a.settingsQuery) != ""
+	// Windows 11 Settings is a full-window page, not a centered dialog:
+	// Mica navigation pane on the left, card groups on the right.
+	ui.Box(c.Key("settings")).Absolute().Top(0).Left(0).Right(0).Bottom(0).ZIndex(60).
+		Background(pal.bg).Label(tl("设置")).Children(func() {
 		// Window theme leaves Background transparent for the native video hole;
 		// restore an opaque background inside the dialog so ui.Select popups do
 		// not render transparent over the rows behind them.
 		dlgTheme := *c.Theme()
-		dlgTheme.Background = pal.popover
+		dlgTheme.Background = pal.bg
 		ui.Themed(c, &dlgTheme).Grow(1).Background(ui.Transparent).Children(func() {
 			ui.Row(c).Grow(1).AlignItems(ui.Stretch).Children(func() {
-				ui.Column(c.Key("settings-nav")).Width(navW).Padding(16, 12, 12, 12).Gap(4).
-					Background(onOff(pal.dark, pal.raised, pal.bg)).Role(ui.RoleTabList).Children(func() {
+				ui.Column(c.Key("settings-nav")).Width(navW).Padding(20, 16, 16, 16).Gap(4).
+					Background(pal.micaTint).Role(ui.RoleTabList).Children(func() {
 					ui.Row(c).AlignItems(ui.Center).Padding(0, 6, 8, 8).Gap(6).Children(func() {
-						ui.Text(c, tl("设置")).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0).SingleLine()
+						ui.Text(c, tl("设置")).FontSize(24).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 						curBadge := ui.ButtonBase(c.Key("settings-nav-cur-mode")).Row().Height(22).PaddingX(7).Gap(4).Radius(6).
 							AlignItems(ui.Center).FocusRing(false).Background(pal.press).Label(tl("当前模式"))
 						curBadge.Children(func() {
@@ -1965,7 +2007,7 @@ func (a *app) settingsDialog(c *ui.Context) {
 							name := settingsPageNames[p]
 							on := !searching && p == a.settingsPage
 							b := ui.ButtonBase(c.Key("settings-nav-"+name)).Role(ui.RoleTab).AccessSelected(on).Label(tl(name)).
-								Row().Height(35).Padding(0, 10, 0, 0).Gap(9).Radius(8).AlignItems(ui.Center).Justify(ui.Start).FocusRing(false)
+								Row().Height(40).Padding(0, 12, 0, 0).Gap(12).Radius(fluentRadiusNav).AlignItems(ui.Center).Justify(ui.Start).FocusRing(false)
 							switch {
 							case on:
 								b.Background(pal.press)
@@ -2019,12 +2061,12 @@ func (a *app) settingsDialog(c *ui.Context) {
 				})
 				ui.Box(c).Width(1).Background(pal.hairline)
 				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-					ui.Row(c).Height(54).AlignItems(ui.Center).Padding(0, 18, 0, 24).Gap(8).Children(func() {
+					ui.Row(c).Height(54).AlignItems(ui.Center).Padding(0, 18+captionInsetRight(c), 0, 24).Gap(12).Children(func() {
 						headerTitle := settingsPageNames[a.settingsPage]
 						if searching {
 							headerTitle = "搜索结果"
 						}
-						ui.Text(c, tl(headerTitle)).FontSize(15).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0).SingleLine()
+						ui.Text(c, tl(headerTitle)).FontSize(24).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 						if !searching && a.settingsPage != settingsModes {
 							jb := ui.ButtonBase(c.Key("settings-jump-mode")).Row().Height(28).PaddingX(10).Gap(6).Radius(8).
 								AlignItems(ui.Center).FocusRing(false).Border(1, pal.hairline).Label(tl("当前模式设置"))
@@ -2053,14 +2095,14 @@ func (a *app) settingsDialog(c *ui.Context) {
 					})
 					ui.Box(c).Height(1).Background(pal.hairline)
 					if !searching && a.settingsPage == settingsModes {
-						// One capsule per mode: 主页 / 哔哩哔哩 / YouTube / 抖音 / TikTok.
-						ui.Row(c.Key("settings-mode-groups")).Padding(10, 20, 10, 20).Gap(6).AlignItems(ui.Center).Children(func() {
-							for _, m := range builtinModes {
+						// One capsule per entry: 主页 / 哔哩哔哩 / YouTube / 抖音·TikTok.
+						ui.Row(c.Key("settings-mode-groups")).Padding(10, 20, 10, 20).Gap(6).AlignItems(ui.Center).NoWrap().Children(func() {
+							for _, m := range []appMode{modeHome, modeBili, modeYouTube, modeDouyin} {
 								gid := modeGroupOf(m)
-								on := gid == a.settingsModeGroup
-								label := modeAboutOf(m).short
+								on := gid == a.settingsModeGroup || (m == modeDouyin && a.settingsModeGroup == modeGroupTikTok)
+								label := onOff(m == modeDouyin, "抖音 · TikTok", modeAboutOf(m).short)
 								b := ui.ButtonBase(c.Key("settings-mode-grp-" + m.String())).Role(ui.RoleTab).AccessSelected(on).
-									Label(tl(label)).Row().Grow(1).Shrink(1).MinWidth(0).Height(34).PaddingX(6).Gap(4).Radius(9).
+									Label(tl(label)).Row().Grow(1).Shrink(1).MinWidth(0).Height(32).PaddingX(6).Gap(4).Radius(fluentRadiusControl).
 									AlignItems(ui.Center).Justify(ui.Center).FocusRing(false)
 								switch {
 								case on:
@@ -2094,7 +2136,7 @@ func (a *app) settingsDialog(c *ui.Context) {
 						} else if a.settingsPage == settingsModes {
 							scrollKey = "settings-mode-" + a.settingsModeGroup.String()
 						}
-						ui.Scroll(c.Key(scrollKey)).Grow(1).Padding(12, 24, 24, 24).Children(func() {
+						ui.Scroll(c.Key(scrollKey)).Grow(1).Padding(12, 32, 32, 32).Children(func() {
 							a.settingsBody(c)
 						})
 					}
@@ -2230,7 +2272,7 @@ func (s *settingsUI) group(title string, body func()) {
 			ui.Box(s.c).Height(14)
 		}
 		s.groupIdx++
-		ui.Column(s.c).Radius(12).Background(pal.hover).Border(1, pal.hairline).Clip().Children(func() {
+		ui.Column(s.c).Radius(fluentRadiusCard).Background(pal.raised).Border(1, pal.cardBorder).Clip().Children(func() {
 			s.rows = 0
 			body()
 		})
@@ -2269,7 +2311,7 @@ func (s *settingsUI) group(title string, body func()) {
 	}
 	ui.Text(s.c, tl(heading)).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.muted).Margin(top, 4, 8, 4)
 	s.groupIdx++
-	ui.Column(s.c).Radius(12).Background(pal.hover).Border(1, pal.hairline).Clip().Children(func() {
+	ui.Column(s.c).Radius(fluentRadiusCard).Background(pal.raised).Border(1, pal.cardBorder).Clip().Children(func() {
 		s.rows = 0
 		for _, it := range matched {
 			switch it.kind {
@@ -2340,8 +2382,8 @@ func segmented(c *ui.Context, key, label, cur string, opts []string, onPick func
 // segmentedNamed is segmented whose names[opt], where given, names opt's
 // button in place of opt.
 func segmentedNamed(c *ui.Context, key, label, cur string, opts []string, names map[string]string, onPick func(string)) {
-	ui.Row(c.Key(key)).Padding(3).Gap(2).Radius(9).AlignItems(ui.Center).
-		Background(onOff(pal.dark, ui.RGBA(0, 0, 0, 0.28), ui.RGBA(17, 20, 30, 0.06))).
+	ui.Row(c.Key(key)).Padding(2).Gap(2).Radius(6).AlignItems(ui.Center).
+		Background(pal.hover).
 		Border(1, pal.hairline).Label(tl(label)).Children(func() {
 		for _, opt := range opts {
 			on := opt == cur
@@ -2349,7 +2391,7 @@ func segmentedNamed(c *ui.Context, key, label, cur string, opts []string, names 
 				AccessSelected(on).Label(tl(cmp.Or(names[opt], opt)))
 			switch {
 			case on:
-				b.Background(onOff(pal.dark, ui.Hex("#2c2e38"), ui.Hex("#ffffff")))
+				b.Background(pal.raised).Border(1, pal.hairline).Shadow(0, 1, 3, -1, pal.cardShadow)
 			case b.Hovered() || b.FocusVisible():
 				b.Background(pal.hover)
 			}
@@ -2475,7 +2517,7 @@ func (a *app) settingsModeCard(s *settingsUI, m appMode, title string, isCurrent
 		return
 	}
 	s.groupIdx++
-	ui.Column(s.c).Radius(12).Background(pal.hover).Border(1, pal.hairline).Clip().Children(func() {
+	ui.Column(s.c).Radius(fluentRadiusCard).Background(pal.raised).Border(1, pal.cardBorder).Clip().Children(func() {
 		s.rows = 0
 		body()
 	})
@@ -2483,6 +2525,12 @@ func (a *app) settingsModeCard(s *settingsUI, m appMode, title string, isCurrent
 
 // settingsModeGroupBody is one mode's card: each group is a single mode now.
 func (a *app) settingsModeGroupBody(s *settingsUI, gid modeGroupID) {
+	if gid == modeGroupDouyin || gid == modeGroupTikTok {
+		// The merged entry's settings hold both platforms' sections.
+		a.settingsModeSection(s, modeDouyin, a.mode == modeDouyin, false)
+		a.settingsModeSection(s, modeTikTok, a.mode == modeTikTok, false)
+		return
+	}
 	for _, m := range a.groupModes(gid) {
 		a.settingsModeSection(s, m, m == a.mode, false)
 	}
@@ -2494,7 +2542,7 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 	case modeHome:
 		a.settingsModeCard(s, modeHome, "主页", isCurrent, collapsible, func() {
 			a.defaultStartModeRow(s)
-			s.row("来源筛选", "聚合主页推荐、搜索与继续观看包含的平台，至少保留一个；主页上的筛选 chips 也记在这里", nil)
+			s.row("来源筛选", "聚合主页推荐、搜索与继续观看包含的平台，至少保留一个", nil)
 			a.homeSourcesRows(s)
 		})
 	case modeDouyin:
@@ -3227,7 +3275,7 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 		if !s.searching() && len(a.dmBlock) > 0 {
 			ui.Row(c.Key("dmBlock-list")).Wrap().Gap(6).Padding(0, 16, 12, 16).Children(func() {
 				for i, w := range a.dmBlock {
-					b := ui.ButtonBase(c.Key("dmBlock:"+w)).Row().Height(24).PaddingX(10).Gap(5).Radius(12).AlignItems(ui.Center).
+					b := ui.ButtonBase(c.Key("dmBlock:"+w)).Row().Height(24).PaddingX(10).Gap(5).Radius(fluentRadiusCard).AlignItems(ui.Center).
 						FocusRing(false).Label(tl("移除屏蔽词 "+w)).Border(1, pal.hairline)
 					b.Background(onOff(b.Hovered() || b.FocusVisible(), pal.press, pal.pillBg))
 					b.Children(func() {
@@ -3319,6 +3367,24 @@ func (a *app) settingsLookBody(s *settingsUI) {
 					a.orbit.theme = ""
 				}
 				a.applyThemeSource()
+			})
+		})
+		s.row("侧边栏", "常驻显示（可折叠为图标栏），或自动隐藏（鼠标靠近左边缘展开、远离隐藏）", func() {
+			cur := "常驻"
+			if a.navAutoHide() {
+				cur = "自动隐藏"
+			}
+			s.seg("navMode", "侧边栏模式选择", cur, []string{"常驻", "自动隐藏"}, func(v string) {
+				a.settingsSave.navMode = onOff(v == "自动隐藏", "auto", "pinned")
+				a.navAutoOpen = false
+			})
+		})
+		s.row("抖音 · TikTok 入口", "合并入口打开的内容：只看抖音、只看 TikTok，或二者聚合", func() {
+			labels := []string{"抖音", "TikTok", "二者聚合"}
+			values := []string{"douyin", "tiktok", "both"}
+			cur := labels[slices.Index(values, a.shortSource())]
+			s.seg("shortSource", "抖音 TikTok 入口选择", cur, labels, func(v string) {
+				a.settingsSave.shortSource = values[slices.Index(labels, v)]
 			})
 		})
 		s.row("界面语言 · Language", "界面菜单与提示文字语言", func() {
@@ -3442,8 +3508,13 @@ func (a *app) settingsLookBody(s *settingsUI) {
 				ui.Switch(c.Key("blurKeepLive"), &a.blurKeepLive).Label(tl("直播时不自动暂停开关"))
 			})
 		}
-		s.row("关闭窗口时缩到托盘", "关窗后应用留在托盘，默认暂停播放。点击托盘图标恢复窗口，右键可退出。小窗开着时，关窗总会缩到托盘，小窗接着播", func() {
-			ui.Switch(c.Key("closeToTray"), &a.closeToTray).Label(tl("关闭窗口时缩到托盘"))
+		s.row("关闭窗口时", "完全退出，或保留系统托盘继续运行（双击托盘图标恢复窗口，右键可退出）。每次询问则在关窗时弹窗选择。小窗开着时，关窗总会缩到托盘", func() {
+			labels := []string{"每次询问", "完全退出", "保留托盘"}
+			values := []string{"", "quit", "tray"}
+			cur := labels[slices.Index(values, a.closeBehavior)]
+			s.seg("closeBehavior", "关闭窗口时选择", cur, labels, func(v string) {
+				a.setCloseBehavior(values[slices.Index(labels, v)])
+			})
 		})
 		s.row("最小化窗口时缩到托盘", "最小化时可按设置暂停或打开小窗。缩到托盘后，任务栏图标会隐藏，第三方 Dock 也可能不再显示窗口", func() {
 			ui.Switch(c.Key("minimizeToTray"), &a.minimizeToTray).Label(tl("最小化窗口时缩到托盘"))
@@ -3678,7 +3749,7 @@ func (a *app) settingsKeysBody(s *settingsUI) {
 	ui.Row(c.Key("keys-scope-bar")).Wrap().Gap(6).Margin(0, 0, 12, 0).AlignItems(ui.Center).Children(func() {
 		for _, sc := range settingsKeyScopes {
 			on := sc.id == activeScope
-			b := ui.ButtonBase(c.Key("keys-scope-" + sc.id)).Height(26).PaddingX(10).Radius(13).Center().FocusRing(false).
+			b := ui.ButtonBase(c.Key("keys-scope-" + sc.id)).Height(26).PaddingX(10).Radius(fluentRadiusCard).Center().FocusRing(false).
 				AccessSelected(on).Label(tl(sc.label))
 			switch {
 			case on:

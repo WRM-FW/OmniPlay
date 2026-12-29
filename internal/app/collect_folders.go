@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 type collectFolderChoice struct {
@@ -75,7 +75,7 @@ func (a *app) collectFolderPicker(c *ui.Context, anchor ui.Element, s *slot, act
 	hasSelection := false
 	panel := ui.PopoverBase(c.Key("collect-folders"), anchor, &m.open, func(panel ui.Element) {
 		panel.AttachTo(anchor, ui.AnchorCenter, ui.AnchorRight).Margin(0, 34, 0, 0).
-			Width(276).Padding(12).Gap(8).Radius(12).Background(vid.popover).
+			Width(276).Padding(12).Gap(8).Radius(fluentRadiusCard).Background(vid.popover).
 			Border(1, vid.hairline).Shadow(0, 8, 24, -4, ui.RGBA(0, 0, 0, 0.35)).
 			Role(ui.RoleDialog).Label(tl("收藏夹"))
 		if m.newOpen {

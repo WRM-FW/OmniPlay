@@ -75,7 +75,7 @@ func (m *biliMineState) adjustFolderCount(folderID int64, delta int) {
 }
 
 func biliFavPillButton(c *ui.Context, key, label string, primary, disabled bool) ui.Element {
-	btn := ui.ButtonBase(c.Key(key)).Row().Height(30).PaddingX(12).Radius(15).
+	btn := ui.ButtonBase(c.Key(key)).Row().Height(30).PaddingX(12).Radius(fluentRadiusControl).
 		AlignItems(ui.Center).FocusRing(false).Disabled(disabled).Label(tl(label))
 	tc := pal.text
 	switch {
@@ -146,7 +146,7 @@ func (a *app) biliFavFolderActionBar(c *ui.Context, m *biliMineState, folderID i
 		if m.favBatch.moveMenuOpen && canMove {
 			openFlag := true
 			ui.PopoverBase(c.Key(fmt.Sprintf("bili-fav-move-pop:%d", folderID)), moveBtn, &openFlag, func(panel ui.Element) {
-				panel.Width(228).MarginTop(4).Padding(6).Gap(2).Radius(10).
+				panel.Width(228).MarginTop(4).Padding(6).Gap(2).Radius(fluentRadiusCard).
 					Background(pal.popover).Border(1, pal.popoverBd).Shadow(0, 10, 28, -6, pal.cardShadow)
 				for _, f := range m.folders {
 					if f.ID == folderID {

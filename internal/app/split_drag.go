@@ -161,7 +161,7 @@ func (a *app) dropHint(c *ui.Context, m appMode, t palette, over bool) {
 		fill, edge = 0.95, 0.95
 	}
 	ui.Box(c.Key("mode-drop-hint")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Padding(12).PassThrough().Children(func() {
-		ui.Column(c).Fill().Center().Gap(10).Padding(20).Radius(16).Background(t.bg.Alpha(fill)).Border(2, ink.Alpha(edge)).Children(func() {
+		ui.Column(c).Fill().Center().Gap(10).Padding(20).Radius(fluentRadiusCard).Background(t.bg.Alpha(fill)).Border(2, ink.Alpha(edge)).Children(func() {
 			ui.Image(c, a.modeLogo(m)).Size(44, 44).Opacity(onOff[float32](takes, 1, 0.5))
 			ui.Text(c, tl(head)).FontSize(15).FontWeight(boldWeight(700)).TextColor(t.strong).TextAlign(ui.Center)
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {

@@ -1,9 +1,9 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"errors"
 	"fmt"
-	"douyin/internal/dy"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -78,7 +78,7 @@ func (a *app) liveGiftDialog(c *ui.Context, chat *liveRoomView, author string) {
 	p := &chat.gifts
 	ui.DialogBase(c.Key("live-gifts"), &p.open, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.45))
-		panel.Width(380).Padding(18, 20).Gap(12).Radius(14).Background(pal.raised).Label(tl("直播送礼"))
+		panel.Width(380).Padding(18, 20).Gap(12).Radius(fluentRadiusCard).Background(pal.raised).Label(tl("直播送礼"))
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, tl("送礼给 "+author)).FontSize(16).FontWeight(boldWeight(700)).Grow(1).SingleLine()
 			if iconButton(c.Key("close"), iconClose, 16, pal.muted, "关闭送礼").Clicked() {

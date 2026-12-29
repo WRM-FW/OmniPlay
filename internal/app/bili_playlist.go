@@ -1,15 +1,15 @@
 package app
 
 import (
-	"math/rand/v2"
 	"context"
+	"douyin/internal/bili"
 	"fmt"
+	"github.com/egoist/mygo/ui"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 type biliPlaylistSource uint8
@@ -456,7 +456,7 @@ func (a *app) biliLoadPlaylistMore(pl *biliPlaylist) {
 // bar at the top of MyBili Watch Later and favorite folder views (#397).
 func (a *app) biliPlaylistActionBarWithExtra(c *ui.Context, key string, inset float32, total int, onPlay func(order biliPlayOrder), extra func()) {
 	ui.Row(c.Key("bili-pl-bar:"+key)).Padding(8, inset+barGutter, 4, inset).Gap(8).AlignItems(ui.Center).Children(func() {
-		playAll := ui.ButtonBase(c.Key("bili-pl-all:" + key)).Row().Height(32).PaddingX(14).Gap(6).Radius(16).
+		playAll := ui.ButtonBase(c.Key("bili-pl-all:" + key)).Row().Height(32).PaddingX(14).Gap(6).Radius(fluentRadiusCard).
 			AlignItems(ui.Center).FocusRing(false).Label(tl("播放全部"))
 		playAll.Background(onOff(playAll.Hovered(), pal.accent.Alpha(0.9), pal.accent))
 		playAll.Children(func() {
@@ -467,7 +467,7 @@ func (a *app) biliPlaylistActionBarWithExtra(c *ui.Context, key string, inset fl
 			onPlay(biliPlayOrderSeq)
 		}
 
-		rev := ui.ButtonBase(c.Key("bili-pl-rev:" + key)).Row().Height(30).PaddingX(12).Gap(5).Radius(15).
+		rev := ui.ButtonBase(c.Key("bili-pl-rev:" + key)).Row().Height(30).PaddingX(12).Gap(5).Radius(fluentRadiusControl).
 			AlignItems(ui.Center).FocusRing(false).Label(tl("倒序播放"))
 		rev.Background(onOff(rev.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder)
 		rev.Children(func() {
@@ -477,7 +477,7 @@ func (a *app) biliPlaylistActionBarWithExtra(c *ui.Context, key string, inset fl
 			onPlay(biliPlayOrderReverse)
 		}
 
-		shuf := ui.ButtonBase(c.Key("bili-pl-shuf:" + key)).Row().Height(30).PaddingX(12).Gap(5).Radius(15).
+		shuf := ui.ButtonBase(c.Key("bili-pl-shuf:" + key)).Row().Height(30).PaddingX(12).Gap(5).Radius(fluentRadiusControl).
 			AlignItems(ui.Center).FocusRing(false).Label(tl("随机播放"))
 		shuf.Background(onOff(shuf.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder)
 		shuf.Children(func() {
@@ -528,7 +528,7 @@ func (a *app) biliPlaylistDrawerBody(c *ui.Context, b *biliApp, bp *biliPlayer) 
 	ui.Column(c.Key("bili-pl-drawer-head")).Padding(10, 14, 8, 14).Gap(8).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, tl(pl.headerTitle())).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
-			ui.Row(c).Height(20).PaddingX(7).Radius(10).AlignItems(ui.Center).Background(pal.pillBg).Children(func() {
+			ui.Row(c).Height(20).PaddingX(7).Radius(fluentRadiusCard).AlignItems(ui.Center).Background(pal.pillBg).Children(func() {
 				ui.Text(c, tl(pl.progressText())).FontSize(11).FontWeight(boldWeight(600)).TextColor(pal.muted).FontFeatures(digitFeatures(c)).SingleLine()
 			})
 		})

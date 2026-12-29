@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
-	"fmt"
-	"strings"
-	"unicode/utf8"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/bili"
 	"douyin/internal/dy"
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"strings"
+	"unicode/utf8"
 )
 
 type biliPostState struct {
@@ -82,7 +82,7 @@ func (a *app) biliDynamicPostView(c *ui.Context, b *biliApp, page *biliPage) {
 			}
 		}
 		if len(state.body.Blocks) > 0 {
-			ui.Column(c.Key("post-article")).Grow(1).Basis(0).MinWidth(0).MinHeight(0).Radius(10).Background(pal.raised).Children(func() {
+			ui.Column(c.Key("post-article")).Grow(1).Basis(0).MinWidth(0).MinHeight(0).Radius(fluentRadiusCard).Background(pal.raised).Children(func() {
 				ui.List(c.Key("article"), &state.article, 1+len(state.body.Blocks), func(row int) {
 					ui.Column(c.Key(row)).Padding(7, pad).AlignItems(ui.Stretch).Gap(12).Children(func() {
 						if row == 0 {
@@ -102,7 +102,7 @@ func (a *app) biliDynamicPostView(c *ui.Context, b *biliApp, page *biliPage) {
 			})
 		} else {
 			ui.Scroll(c.Key("post-body")).Grow(1).Basis(0).MinWidth(0).TrackScroll(&state.scroll).AlignItems(ui.Stretch).
-				Padding(pad).Gap(14).Radius(10).Background(pal.raised).Children(func() {
+				Padding(pad).Gap(14).Radius(fluentRadiusCard).Background(pal.raised).Children(func() {
 				header()
 				caption := biliFirstNonEmpty(p.ForwardText, p.Text)
 				var segs []bili.CommentSegment
@@ -124,7 +124,7 @@ func (a *app) biliDynamicPostView(c *ui.Context, b *biliApp, page *biliPage) {
 				}
 			})
 		}
-		ui.Column(c.Key("post-comments")).Width(right).MinHeight(0).Radius(10).Background(pal.raised).Children(func() {
+		ui.Column(c.Key("post-comments")).Width(right).MinHeight(0).Radius(fluentRadiusCard).Background(pal.raised).Children(func() {
 			ui.Row(c).Height(42).PaddingX(16).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, tl("评论")).FontSize(16).FontWeight(boldWeight(600)).TextColor(pal.strong)
 				ui.Spacer(c)

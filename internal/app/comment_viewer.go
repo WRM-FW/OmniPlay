@@ -3,9 +3,13 @@ package app
 import (
 	"bytes"
 	"crypto/sha256"
+	"douyin/internal/dy"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/png"
 	"net/url"
@@ -14,10 +18,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/transfer"
-	"github.com/egoist/mygo/ui"
 )
 
 // picViewer shows a comment's pictures in the app, in any mode: img is the
@@ -255,7 +255,7 @@ func (a *app) picViewerDialogFor(c *ui.Context, v *picViewer, parent *mygo.Windo
 		if dialogLabel == "" {
 			dialogLabel = "查看评论图片"
 		}
-		panel.Gap(10).Padding(12, 16, 16, 16).Radius(14).Background(ui.RGBA(18, 20, 28, 0.94)).Label(tl(dialogLabel))
+		panel.Gap(10).Padding(12, 16, 16, 16).Radius(fluentRadiusCard).Background(ui.RGBA(18, 20, 28, 0.94)).Label(tl(dialogLabel))
 
 		ui.Row(c.Key("bar")).Gap(8).AlignItems(ui.Center).Children(func() {
 			title := "图片预览"
@@ -306,7 +306,7 @@ func (a *app) picViewerDialogFor(c *ui.Context, v *picViewer, parent *mygo.Windo
 
 		ui.Row(c.Key("stage-row")).Gap(10).AlignItems(ui.Center).Children(func() {
 			if len(v.pics) > 1 {
-				nav := ui.ButtonBase(c.Key("prev-pic")).Size(34, 34).Radius(17).Center().FocusRing(false).Label(tl("上一张"))
+				nav := ui.ButtonBase(c.Key("prev-pic")).Size(34, 34).Radius(fluentRadiusControl).Center().FocusRing(false).Label(tl("上一张"))
 				nav.Background(onOff(nav.Hovered(), ui.RGBA(255, 255, 255, 0.22), ui.RGBA(255, 255, 255, 0.1)))
 				nav.Children(func() { ui.Icon(c, iconBack).Size(16, 16).TextColor(white) })
 				if nav.Clicked() {
@@ -404,7 +404,7 @@ func (a *app) picViewerDialogFor(c *ui.Context, v *picViewer, parent *mygo.Windo
 				}
 				if preview && v.img.gaveUp(key) { // the page's copy stays, and says it is not the whole one
 					ui.Row(c).Absolute().Bottom(12).Left(0).Right(0).Justify(ui.Center).PassThrough().Children(func() {
-						ui.Text(c, tl("图片加载失败，点击重试")).FontSize(12.5).TextColor(white).Padding(5, 11).Radius(14).Background(ui.RGBA(0, 0, 0, 0.58))
+						ui.Text(c, tl("图片加载失败，点击重试")).FontSize(12.5).TextColor(white).Padding(5, 11).Radius(fluentRadiusCard).Background(ui.RGBA(0, 0, 0, 0.58))
 					})
 				}
 			})
@@ -414,7 +414,7 @@ func (a *app) picViewerDialogFor(c *ui.Context, v *picViewer, parent *mygo.Windo
 			}
 
 			if len(v.pics) > 1 {
-				nav := ui.ButtonBase(c.Key("next-pic")).Size(34, 34).Radius(17).Center().FocusRing(false).Label(tl("下一张"))
+				nav := ui.ButtonBase(c.Key("next-pic")).Size(34, 34).Radius(fluentRadiusControl).Center().FocusRing(false).Label(tl("下一张"))
 				nav.Background(onOff(nav.Hovered(), ui.RGBA(255, 255, 255, 0.22), ui.RGBA(255, 255, 255, 0.1)))
 				nav.Children(func() { ui.Icon(c, iconNext).Size(16, 16).TextColor(white) })
 				if nav.Clicked() {

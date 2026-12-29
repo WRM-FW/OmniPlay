@@ -1,10 +1,10 @@
 package app
 
 import (
-	"fmt"
-	"time"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/dy"
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"time"
 )
 
 func (a *app) searchHeader(c *ui.Context, p *page) {
@@ -132,7 +132,7 @@ func (a *app) searchPicture(c *ui.Context, p *page, i int, viewport ui.Element) 
 	v := s.v
 	active := s == a.searchInline
 	ready := active && videoPictureReady(s.vp)
-	stage := ui.Box(c.Key("picture")).AspectRatio(16.0 / 9).Radius(12).Clip().Background(vid.bg)
+	stage := ui.Box(c.Key("picture")).AspectRatio(16.0 / 9).Radius(fluentRadiusCard).Clip().Background(vid.bg)
 	if ready && nativePlayer(s.vp) {
 		stage.Background(ui.Transparent)
 	}

@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
+	"douyin/internal/hub"
+	"douyin/internal/yt"
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/hub"
-	"douyin/internal/yt"
 )
 
 // 收藏 on a YouTube watch page (#1740): which of the account's playlists hold
@@ -135,7 +135,7 @@ func (a *app) ytSaveDialog(c *ui.Context) {
 	s := &yp.save
 	ui.DialogBase(c.Key("yt-save"), &s.open, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.5))
-		panel.Width(340).MaxHeight(460).Padding(18, 20).Gap(12).Radius(16).
+		panel.Width(340).MaxHeight(460).Padding(18, 20).Gap(12).Radius(fluentRadiusCard).
 			AlignItems(ui.Stretch).Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 18, 44, -10, pal.cardShadow).Label(tl("收藏到播放列表"))
 		ui.Row(c).AlignItems(ui.Center).Children(func() {

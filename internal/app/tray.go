@@ -1026,9 +1026,9 @@ func (s trayMenuState) items(a *app) []*mygo.MenuItem {
 	if s.muted {
 		muteLabel = "取消静音"
 	}
-	openLabel := tl("打开 OmniPlay")
+	openLabel := tl("显示主窗口")
 	if s.tipBase != "" && s.tipBase != "OmniPlay" {
-		openLabel = tl("打开") + " " + s.tipBase
+		openLabel = tl("显示主窗口")
 	}
 	items = append(items,
 		&mygo.MenuItem{

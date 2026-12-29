@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 // biliSummaryState holds lazy-loaded AI video summary / chapter-subtitle digest
@@ -257,7 +257,7 @@ func (a *app) biliSummaryDrawerBody(c *ui.Context, _ *biliApp, bp *biliPlayer) {
 				badgeText = "字幕与章节脉络"
 			}
 		}
-		ui.Row(c.Key("bili-sum-badge")).Height(24).PaddingX(8).Gap(5).Radius(12).AlignItems(ui.Center).
+		ui.Row(c.Key("bili-sum-badge")).Height(24).PaddingX(8).Gap(5).Radius(fluentRadiusCard).AlignItems(ui.Center).
 			Background(onOff(isAI, pal.accent.Alpha(0.14), pal.pillBg)).
 			Border(1, onOff(isAI, pal.accent.Alpha(0.36), pal.pillBorder)).Children(func() {
 			if isAI {
@@ -340,7 +340,7 @@ func (a *app) biliSummaryDrawerBody(c *ui.Context, _ *biliApp, bp *biliPlayer) {
 	ui.Scroll(c.Key(fmt.Sprintf("bili-sum-scroll:%s:%d", bvid, cid))).Grow(1).MinHeight(0).FillWidth().
 		AlignItems(ui.Stretch).Padding(12, 14, 18, 14).Gap(12).TrackScroll(&s.scroll).Children(func() {
 		if strings.TrimSpace(data.Summary) != "" {
-			ui.Column(c.Key("bili-sum-overview")).Padding(12, 14).Gap(6).Radius(10).
+			ui.Column(c.Key("bili-sum-overview")).Padding(12, 14).Gap(6).Radius(fluentRadiusCard).
 				Background(pal.pillBg).Border(1, pal.cardBorder).AlignItems(ui.Stretch).Children(func() {
 				ui.Text(c, tl("内容摘要")).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(pal.faint).SingleLine()
 				ui.Text(c, tl(data.Summary)).FontSize(13).LineHeight(1.52).TextColor(pal.text).Selectable()
@@ -377,7 +377,7 @@ func (a *app) biliSummarySectionCard(c *ui.Context, bp *biliPlayer, s *biliSumma
 	cardBg := onOff(secActive, pal.accent.Alpha(0.06), pal.raised)
 	cardBd := onOff(secActive, pal.accent.Alpha(0.32), pal.cardBorder)
 
-	ui.Column(c.Key(fmt.Sprintf("bsum-sec:%s:%d", prefix, idx))).Radius(10).Clip().
+	ui.Column(c.Key(fmt.Sprintf("bsum-sec:%s:%d", prefix, idx))).Radius(fluentRadiusCard).Clip().
 		Background(cardBg).Border(1, cardBd).AlignItems(ui.Stretch).Children(func() {
 		// Section header row: clickable timestamp pill + title + optional collapse toggle
 		ui.Row(c.Key(fmt.Sprintf("bsum-sh:%s:%d", prefix, idx))).Padding(9, 10).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -443,7 +443,7 @@ func (a *app) biliSummarySectionCard(c *ui.Context, bp *biliPlayer, s *biliSumma
 
 func (a *app) biliSummaryTimePill(c *ui.Context, bp *biliPlayer, key string, at time.Duration, active bool) {
 	clock := biliClock(at)
-	btn := ui.ButtonBase(c.Key(key)).Height(22).PaddingX(7).Radius(11).Shrink(0).Center().
+	btn := ui.ButtonBase(c.Key(key)).Height(22).PaddingX(7).Radius(fluentRadiusCard).Shrink(0).Center().
 		FocusRing(false).Label(tl(clock)).Tooltip(tl("跳转至 " + clock))
 	switch {
 	case active:
@@ -464,7 +464,7 @@ func (a *app) biliSummaryTimePill(c *ui.Context, bp *biliPlayer, key string, at 
 
 func (a *app) biliSummaryTimeChipVisual(c *ui.Context, at time.Duration, active bool) {
 	clock := biliClock(at)
-	ui.Row(c).Height(20).PaddingX(6).Radius(10).MarginTop(1).Shrink(0).AlignItems(ui.Center).
+	ui.Row(c).Height(20).PaddingX(6).Radius(fluentRadiusCard).MarginTop(1).Shrink(0).AlignItems(ui.Center).
 		Background(onOff(active, pal.accent, pal.accent.Alpha(0.12))).Children(func() {
 		ui.Text(c, tl(clock)).FontSize(10.5).FontWeight(boldWeight(600)).
 			TextColor(onOff(active, white, pal.accent)).SingleLine()

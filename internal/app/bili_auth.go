@@ -3,9 +3,14 @@ package app
 import (
 	"bytes"
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/securestore"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	qrcode "github.com/skip2/go-qrcode"
 	"io"
 	"log"
 	"net"
@@ -17,11 +22,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	qrcode "github.com/skip2/go-qrcode"
-	"douyin/internal/bili"
-	"douyin/internal/securestore"
 )
 
 const (
@@ -1240,7 +1240,7 @@ func (a *app) biliLoginDialog(c *ui.Context) {
 
 	dlg := ui.DialogBase(c.Key("bili-login"), &b.loginOpen, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.56))
-		panel.Width(panelW).Padding(20, 22).Gap(14).Radius(18).
+		panel.Width(panelW).Padding(20, 22).Gap(14).Radius(fluentRadiusControl).
 			AlignItems(ui.Stretch).Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 20, 48, -12, pal.cardShadow).Label(tl("登录 bilibili"))
 		if isWeb {
@@ -1272,7 +1272,7 @@ func (a *app) biliLoginDialog(c *ui.Context) {
 			authTabItem{biliAuthTabWeb, "web", "网页登录"},
 			authTabItem{biliAuthTabCookie, "cookie", "Cookie 登录"},
 		)
-		ui.Row(c.Key("bili-auth-tabs")).Padding(3).Gap(3).Radius(10).
+		ui.Row(c.Key("bili-auth-tabs")).Padding(3).Gap(3).Radius(fluentRadiusCard).
 			Background(onOff(pal.dark, ui.RGBA(0, 0, 0, 0.28), ui.RGBA(17, 20, 30, 0.06))).
 			Border(1, pal.hairline).Children(func() {
 			for _, tb := range tabs {
@@ -1324,7 +1324,7 @@ func (a *app) biliLoginQRBody(c *ui.Context, b *biliApp, appAuth bool) {
 			FontSize(12).TextColor(pal.muted).TextAlign(ui.Center)
 
 		// Crisp QR code box with pure white quiet zone for instant mobile scanning.
-		ui.Box(c.Key("bili-qr-frame")).Size(216, 216).Padding(12).Radius(14).
+		ui.Box(c.Key("bili-qr-frame")).Size(216, 216).Padding(12).Radius(fluentRadiusCard).
 			Background(white).Border(1, pal.hairline).Center().Children(func() {
 			switch {
 			case b.qrLoading:
@@ -1390,7 +1390,7 @@ func (a *app) biliShouldShowAppAuthPrompt(b *biliApp) bool {
 }
 
 func (a *app) biliAppAuthPromptBanner(c *ui.Context, b *biliApp) {
-	ui.Row(c.Key("bili-app-auth-prompt")).Padding(7, 12).Gap(10).Radius(10).AlignItems(ui.Center).
+	ui.Row(c.Key("bili-app-auth-prompt")).Padding(7, 12).Gap(10).Radius(fluentRadiusCard).AlignItems(ui.Center).
 		Background(pal.accent.Alpha(0.08)).Border(1, pal.accent.Alpha(0.24)).Children(func() {
 		ui.Text(c, tl("当前 App 推荐未完成客户端授权，可能仅展示游客推荐")).
 			FontSize(12.5).TextColor(pal.text).Grow(1).Shrink(1).MinWidth(0).MaxLines(2)
@@ -1428,7 +1428,7 @@ func (a *app) biliLoginWebBody(c *ui.Context, st *biliLoginState) {
 		if st.webView != nil {
 			ui.WebView(c.Key("bili-web-login-view"), st.webView).FillWidth().Grow(1)
 		} else {
-			ui.Column(c.Key("bili-web-fallback")).FillWidth().Grow(1).Center().Gap(12).Padding(24).Radius(12).Background(pal.hover).Children(func() {
+			ui.Column(c.Key("bili-web-fallback")).FillWidth().Grow(1).Center().Gap(12).Padding(24).Radius(fluentRadiusCard).Background(pal.hover).Children(func() {
 				ui.Text(c, tl(biliFirstNonEmpty(st.webStatus, "正在准备 B 站网页登录…"))).
 					FontSize(13).TextColor(pal.muted).TextAlign(ui.Center).MaxLines(3)
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -1450,7 +1450,7 @@ func (a *app) biliLoginCookieBody(c *ui.Context, st *biliLoginState) {
 			FontSize(12).LineHeight(1.45).TextColor(pal.muted)
 
 		focused := c.Focused(st.cookieBox)
-		ui.Row(c.Key("bili-cookie-wrap")).Height(38).PaddingX(12).Radius(10).AlignItems(ui.Center).
+		ui.Row(c.Key("bili-cookie-wrap")).Height(38).PaddingX(12).Radius(fluentRadiusCard).AlignItems(ui.Center).
 			Background(onOff(focused, pal.searchFocus, pal.searchTint)).
 			Border(1, onOff(focused, pal.focusBorder, pal.searchBorder)).Children(func() {
 			in := ui.TextInputBase(c.Key("bili-cookie-input"), &st.cookieInput).Bind(&st.cookieBox).Grow(1).
@@ -1493,7 +1493,7 @@ func (a *app) biliAccountDialog(c *ui.Context) {
 	vipProv, hasVIPProv := b.vipProvider()
 	ui.DialogBase(c.Key("bili-acc"), &b.accountOpen, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.45))
-		panel.Width(384).Padding(20, 22).Gap(12).Radius(16).
+		panel.Width(384).Padding(20, 22).Gap(12).Radius(fluentRadiusCard).
 			AlignItems(ui.Stretch).Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 18, 44, -10, pal.cardShadow).Label(tl("B 站账号"))
 		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
@@ -1560,7 +1560,7 @@ func (a *app) biliAccountDialog(c *ui.Context) {
 					if rowKey == "" {
 						rowKey = dispName
 					}
-					ui.Row(c.Key("bili-acc-row:"+rowKey)).Padding(6, 8).Gap(8).Radius(10).AlignItems(ui.Center).
+					ui.Row(c.Key("bili-acc-row:"+rowKey)).Padding(6, 8).Gap(8).Radius(fluentRadiusCard).AlignItems(ui.Center).
 						Background(onOff(item.Active, pal.hover, ui.Transparent)).Children(func() {
 						a.biliAvatar(c, b, item.Avatar, dispName, 28)
 						ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {

@@ -3,16 +3,16 @@ package app
 import (
 	"bytes"
 	"context"
+	"douyin/internal/bili"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 const (
@@ -208,7 +208,7 @@ func (a *app) biliDraftPictures(c *ui.Context, bp biliCommentPanel) {
 						if bp.comments.sending {
 							return
 						}
-						x := ui.ButtonBase(c.Key("remove")).Absolute().Top(3).Right(3).Size(20, 20).Radius(10).Center().
+						x := ui.ButtonBase(c.Key("remove")).Absolute().Top(3).Right(3).Size(20, 20).Radius(fluentRadiusCard).Center().
 							FocusRing(false).Background(ui.RGBA(0, 0, 0, 0.6)).Label(tl(fmt.Sprintf("移除第 %d 张图片", i+1)))
 						x.Children(func() { ui.Icon(c, iconClose).Size(10, 10).TextColor(white) })
 						if x.Clicked() {

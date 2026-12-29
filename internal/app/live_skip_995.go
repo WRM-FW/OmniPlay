@@ -2,8 +2,8 @@ package app
 
 import (
 	"fmt"
-	"time"
 	"github.com/egoist/mygo/ui"
+	"time"
 )
 
 // liveSkipWait is how long 连播 waits over a live room met in a short-video
@@ -74,7 +74,7 @@ func (a *app) liveSkipHint(c *ui.Context, left time.Duration) {
 	secs := (left + time.Second - 1) / time.Second
 	c.After(left - (secs-1)*time.Second)
 	ui.Column(c.Key("live-skip")).Absolute().Top(56).Left(0).Right(0).AlignItems(ui.Center).PassThrough().Children(func() {
-		ui.Row(c).Height(34).PaddingX(14).Gap(10).Radius(17).AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.62)).Children(func() {
+		ui.Row(c).Height(34).PaddingX(14).Gap(10).Radius(fluentRadiusControl).AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.62)).Children(func() {
 			ui.Text(c, tl(fmt.Sprintf("%d 秒后跳过直播间…", secs))).FontSize(13).FontWeight(boldWeight(600)).TextColor(white)
 			if chip(c.Key("live-skip-enter"), "进入直播间", false).Clicked() {
 				a.keepLiveRoom()

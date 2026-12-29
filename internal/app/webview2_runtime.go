@@ -2,11 +2,11 @@ package app
 
 import (
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"log"
 	"strings"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 const (
@@ -132,7 +132,7 @@ func (a *app) webview2RuntimeDialog(c *ui.Context) {
 	width, _ := c.Size()
 	ui.DialogBase(c.Key("webview2-runtime-dialog"), &st.open, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.55))
-		panel.Width(min(480, width-32)).Padding(20, 22, 20, 22).Gap(12).Radius(14).Background(pal.popover).
+		panel.Width(min(480, width-32)).Padding(20, 22, 20, 22).Gap(12).Radius(fluentRadiusCard).Background(pal.popover).
 			Border(1, pal.popoverBd).Shadow(0, 10, 30, -6, pal.cardShadow).Label(tl("缺少 Microsoft Edge WebView2 运行时"))
 
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -149,7 +149,7 @@ func (a *app) webview2RuntimeDialog(c *ui.Context) {
 		ui.Text(c, tl("当前 Windows 系统未安装微软 Edge WebView2 运行时（常见于精简版 / LTSC 系统），因此无法在软件内打开网页扫码或网页登录窗口；安装后无需重装软件即可直接登录。")).
 			FontSize(13).TextColor(pal.text)
 
-		ui.Column(c).Padding(10, 12).Gap(4).Radius(10).Background(pal.hover).Border(1, pal.hairline).Children(func() {
+		ui.Column(c).Padding(10, 12).Gap(4).Radius(fluentRadiusCard).Background(pal.hover).Border(1, pal.hairline).Children(func() {
 			ui.Text(c, tl("微软官方下载链接（Evergreen 引导安装程序）")).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(pal.muted)
 			ui.Text(c, rawStr(webview2DownloadURL)).FontSize(12.5).TextColor(pal.strong).MaxLines(3)
 		})
@@ -172,7 +172,7 @@ func (a *app) webview2RuntimeDialog(c *ui.Context) {
 			}
 		})
 
-		ui.Column(c).Padding(10, 12).Gap(8).Radius(10).Background(pal.raised).Border(1, pal.hairline).Children(func() {
+		ui.Column(c).Padding(10, 12).Gap(8).Radius(fluentRadiusCard).Background(pal.raised).Border(1, pal.hairline).Children(func() {
 			ui.Text(c, tl("如果另一台电脑已登录 OmniPlay，也可直接导入加密登录会话，无需安装 WebView2。")).
 				FontSize(12).TextColor(pal.muted)
 			ui.Row(c).Children(func() {

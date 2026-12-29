@@ -352,7 +352,7 @@ func (a *app) browserWrapContent(c *ui.Context, inner func()) {
 
 		if showSideExpand && !a.browser.sidePeek {
 			expandBtn := ui.ButtonBase(c.Key("browser-side-expand")).Absolute().
-				Top(browserSideExpandTop()).Left(16).Size(32, 32).Radius(10).Center().ZIndex(84).
+				Top(browserSideExpandTop()).Left(16).Size(32, 32).Radius(fluentRadiusCard).Center().ZIndex(84).
 				FocusRing(false).Label(tl("展开侧边标签栏")).Tooltip(tl("展开侧边标签栏")).
 				Border(1, pal.hairline).Shadow(0, 4, 14, -4, pal.cardShadow)
 			expandBtn.Background(onOff(expandBtn.Hovered(), pal.pillHoverBg, pal.popover))
@@ -533,7 +533,7 @@ func (a *app) browserGroupRenameOverlay(c *ui.Context) {
 	panel := ui.Column(c.Key("browser-group-rename-panel")).Absolute().
 		Top(browserTopBarH(c)+24).Left(left).Width(popW).ZIndex(96).
 		Padding(14, 14).Gap(12).
-		Background(pal.popover).Radius(12).Border(1, pal.hairline).
+		Background(pal.popover).Radius(fluentRadiusCard).Border(1, pal.hairline).
 		Shadow(0, 14, 34, -8, pal.cardShadow)
 
 	if panel.OverlayShortcut(0, ui.KeyEscape) {
@@ -568,7 +568,7 @@ func (a *app) browserGroupRenameOverlay(c *ui.Context) {
 				p := preset
 				dotColor := ui.Hex(p.hex)
 				selected := strings.EqualFold(strings.TrimSpace(g.colorHex), p.hex)
-				sw := ui.ButtonBase(c.Key("browser-group-color-"+p.hex)).Size(26, 26).Radius(13).Center().
+				sw := ui.ButtonBase(c.Key("browser-group-color-"+p.hex)).Size(26, 26).Radius(fluentRadiusCard).Center().
 					FocusRing(false).Label(tl(p.label)).Tooltip(tl(p.label))
 				if selected {
 					sw.Border(2, dotColor)
@@ -1444,7 +1444,7 @@ func (a *app) browserTopTabBar(c *ui.Context, floating bool) {
 						a.browserTabMuteBadge(c, fmt.Sprintf("btab-mute-%d", t.id), t, cs)
 					} else if playing || t.muted {
 						muteLabel := onOff(t.muted, "取消静音标签页", "静音标签页")
-						mb := ui.ButtonBase(c.Key(fmt.Sprintf("btab-mute-%d", t.id))).Size(22, 22).Center().Radius(11).
+						mb := ui.ButtonBase(c.Key(fmt.Sprintf("btab-mute-%d", t.id))).Size(22, 22).Center().Radius(fluentRadiusCard).
 							Shrink(0).FocusRing(false).Label(tl(muteLabel)).Tooltip(rawStr(a.browserTabMuteTooltip(t)))
 						if mb.Hovered() {
 							mb.Background(cs.btnHover)
@@ -1463,7 +1463,7 @@ func (a *app) browserTopTabBar(c *ui.Context, floating bool) {
 					if !showClose {
 						return
 					}
-					cb := ui.ButtonBase(c.Key(fmt.Sprintf("btab-close-%d", t.id))).Size(22, 22).Center().Radius(11).
+					cb := ui.ButtonBase(c.Key(fmt.Sprintf("btab-close-%d", t.id))).Size(22, 22).Center().Radius(fluentRadiusCard).
 						Shrink(0).FocusRing(false).Label(tl("关闭标签页")).Tooltip(tl("关闭标签页"))
 					if cb.Hovered() {
 						cb.Background(cs.btnHover)
@@ -1479,7 +1479,7 @@ func (a *app) browserTopTabBar(c *ui.Context, floating bool) {
 			}
 
 			// Immediate Chrome '+' circular button hugging the rightmost tab
-			plus := ui.ButtonBase(c.Key("browser-new-tab")).Size(28, 28).Radius(14).Center().
+			plus := ui.ButtonBase(c.Key("browser-new-tab")).Size(28, 28).Radius(fluentRadiusCard).Center().
 				Margin(0, 2, 0, 6).Shrink(0).FocusRing(false).
 				Label(tl("新建标签页")).Tooltip(tl("新建标签页，右键快速打开频道"))
 			if plus.Hovered() || a.browser.quick.open {
@@ -1600,7 +1600,7 @@ func (a *app) browserSideTabBar(c *ui.Context, floating bool) {
 					}
 
 					wrap.Children(func() {
-						tile := ui.ButtonBase(c.Key(fmt.Sprintf("bstab-pin-%d", t.id))).Fill().Radius(10).Center().
+						tile := ui.ButtonBase(c.Key(fmt.Sprintf("bstab-pin-%d", t.id))).Fill().Radius(fluentRadiusCard).Center().
 							FocusRing(false).Label(rawStr(title)).Tooltip(rawStr(tooltip))
 						hovered := wrap.Hovered() || tile.Hovered()
 						if hovered {
@@ -1691,7 +1691,7 @@ func (a *app) browserSideTabBar(c *ui.Context, floating bool) {
 		})
 
 		newBtn := ui.ButtonBase(c.Key("browser-side-new")).Row().FillWidth().Height(34).
-			Padding(0, 10).Gap(7).Radius(10).AlignItems(ui.Center).
+			Padding(0, 10).Gap(7).Radius(fluentRadiusCard).AlignItems(ui.Center).
 			FocusRing(false).Label(tl("新建标签页")).Tooltip(tl("新建标签页，右键快速打开频道"))
 		newBtn.Background(onOff(newBtn.Hovered() || a.browser.quick.open, pal.pillHoverBg, pal.bg)).Border(1, pal.hairline)
 		newBtn.Children(func() {
@@ -1815,7 +1815,7 @@ func (a *app) browserSideTabBar(c *ui.Context, floating bool) {
 
 						if playing || t.muted {
 							muteLabel := onOff(t.muted, "取消静音标签页", "静音标签页")
-							mb := ui.ButtonBase(c.Key(fmt.Sprintf("bstab-mute-%d", t.id))).Size(22, 22).Center().Radius(11).
+							mb := ui.ButtonBase(c.Key(fmt.Sprintf("bstab-mute-%d", t.id))).Size(22, 22).Center().Radius(fluentRadiusCard).
 								Shrink(0).FocusRing(false).Label(tl(muteLabel)).Tooltip(rawStr(a.browserTabMuteTooltip(t)))
 							if mb.Hovered() {
 								mb.Background(pal.press)
@@ -1831,7 +1831,7 @@ func (a *app) browserSideTabBar(c *ui.Context, floating bool) {
 							}
 						}
 
-						cb := ui.ButtonBase(c.Key(fmt.Sprintf("bstab-close-%d", t.id))).Size(22, 22).Center().Radius(11).
+						cb := ui.ButtonBase(c.Key(fmt.Sprintf("bstab-close-%d", t.id))).Size(22, 22).Center().Radius(fluentRadiusCard).
 							Shrink(0).FocusRing(false).Label(tl("关闭标签页")).Tooltip(tl("关闭标签页"))
 						if cb.Hovered() {
 							cb.Background(pal.press)

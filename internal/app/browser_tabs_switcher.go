@@ -150,7 +150,7 @@ func (a *app) browserSwitcherRow(c *ui.Context, keyPrefix string, t *browserTab,
 
 		if playing || t.muted {
 			muteLabel := onOff(t.muted, "取消静音标签页", "静音标签页")
-			mb := ui.ButtonBase(c.Key(fmt.Sprintf("%s-mute-%d", keyPrefix, t.id))).Size(22, 22).Center().Radius(11).
+			mb := ui.ButtonBase(c.Key(fmt.Sprintf("%s-mute-%d", keyPrefix, t.id))).Size(22, 22).Center().Radius(fluentRadiusCard).
 				Shrink(0).FocusRing(false).Label(tl(muteLabel)).Tooltip(tl(muteLabel))
 			if mb.Hovered() {
 				mb.Background(pal.press)
@@ -166,7 +166,7 @@ func (a *app) browserSwitcherRow(c *ui.Context, keyPrefix string, t *browserTab,
 			}
 		}
 
-		cb := ui.ButtonBase(c.Key(fmt.Sprintf("%s-close-%d", keyPrefix, t.id))).Size(22, 22).Center().Radius(11).
+		cb := ui.ButtonBase(c.Key(fmt.Sprintf("%s-close-%d", keyPrefix, t.id))).Size(22, 22).Center().Radius(fluentRadiusCard).
 			Shrink(0).Disabled(t.pinned).FocusRing(false).Label(tl("关闭标签页")).Tooltip(tl("关闭标签页"))
 		if cb.Hovered() && !t.pinned {
 			cb.Background(pal.press)
@@ -204,7 +204,7 @@ func (a *app) browserTabSwitcherOverlay(c *ui.Context) {
 
 	panel := ui.Column(c.Key("browser-switcher-panel")).Absolute().
 		Top(browserTopBarH(c)+6).Left(left).Width(popW).MaxHeight(460).ZIndex(95).
-		Background(pal.popover).Radius(12).Border(1, pal.hairline).
+		Background(pal.popover).Radius(fluentRadiusCard).Border(1, pal.hairline).
 		Shadow(0, 14, 34, -8, pal.cardShadow).Clip()
 
 	if panel.OverlayShortcut(0, ui.KeyEscape) {
@@ -421,7 +421,7 @@ func (a *app) browserTabHoverPreviewOverlay(c *ui.Context) {
 	card := ui.Column(c.Key("browser-hover-preview")).Absolute().
 		Top(top).Left(left).Width(cardW).ZIndex(90).
 		HitTest(func(float32, float32, ui.Rect) bool { return false }).
-		Background(pal.popover).Radius(12).Border(1, pal.hairline).
+		Background(pal.popover).Radius(fluentRadiusCard).Border(1, pal.hairline).
 		Shadow(0, 10, 28, -8, pal.cardShadow).Clip()
 
 	card.Children(func() {

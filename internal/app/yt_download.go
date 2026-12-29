@@ -2,9 +2,14 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
+	"douyin/internal/media"
+	"douyin/internal/yt"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"log"
 	"net/http"
 	"os"
@@ -12,11 +17,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/media"
-	"douyin/internal/yt"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 type ytDownloadJob struct {
@@ -359,7 +359,7 @@ func (a *app) ytDownloadDialogs(c *ui.Context) {
 		}
 		ui.DialogBase(c.Key("yt-download-options"), &y.downloadOptionsOpen, func(back, panel ui.Element) {
 			back.Background(ui.RGBA(0, 0, 0, 0.5))
-			panel.Width(min(400, w-32)).Radius(16).Padding(20).Background(pal.popover).Gap(12).Label(tl("下载选项"))
+			panel.Width(min(400, w-32)).Radius(fluentRadiusCard).Padding(20).Background(pal.popover).Gap(12).Label(tl("下载选项"))
 			ui.Text(c, tl("下载选项")).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			ui.Text(c, tl(ytFirstNonEmpty(o.player.detail.Title, o.player.video.Title))).TextColor(pal.text).MaxLines(2)
 			trSelect(c.Key("yt-download-quality"), &o.quality, labels).Label(tl("画质"))
@@ -383,7 +383,7 @@ func (a *app) ytDownloadDialogs(c *ui.Context) {
 	}
 	ui.DialogBase(c.Key("yt-downloads"), &y.downloadsOpen, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.5))
-		panel.Width(min(660, w-32)).Height(min(540, h-32)).Radius(16).Padding(20).Gap(10).Background(pal.popover).Label(tl("下载列表"))
+		panel.Width(min(660, w-32)).Height(min(540, h-32)).Radius(fluentRadiusCard).Padding(20).Gap(10).Background(pal.popover).Label(tl("下载列表"))
 		ui.Row(c.Key("yt-downloads-head")).AlignItems(ui.Center).Gap(8).Children(func() {
 			ui.Text(c, tl("下载列表")).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 			if slices.ContainsFunc(y.downloads, func(j *ytDownloadJob) bool { return j.cancel == nil }) &&

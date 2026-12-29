@@ -218,7 +218,7 @@ func (a *app) updatePill(c *ui.Context) {
 		text = "更新失败"
 	}
 
-	b := ui.ButtonBase(c.Key("update-pill")).Height(32).Padding(0, 11, 0, 9).Gap(6).Radius(16).
+	b := ui.ButtonBase(c.Key("update-pill")).Height(32).Padding(0, 11, 0, 9).Gap(6).Radius(fluentRadiusCard).
 		AlignItems(ui.Center).FocusRing(false).Label(tl("有新版本 v" + u.found.Version))
 	bg := onOff(b.Hovered() || u.dialogOpen, pal.pillHoverBg, pal.pillBg)
 	bd := pal.accent.Alpha(onOff(b.Hovered() || u.dialogOpen, float32(0.75), float32(0.45)))
@@ -246,7 +246,7 @@ func (a *app) updateDialog(c *ui.Context) {
 	r := u.found
 	ui.DialogBase(c.Key("update-dialog"), &u.dialogOpen, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.45))
-		panel.Width(400).Padding(18, 20, 20, 20).Gap(12).Radius(14).Background(pal.popover).
+		panel.Width(400).Padding(18, 20, 20, 20).Gap(12).Radius(fluentRadiusCard).Background(pal.popover).
 			Border(1, pal.popoverBd).Shadow(0, 10, 30, -6, pal.cardShadow).Label(tl("发现新版本"))
 
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -271,7 +271,7 @@ func (a *app) updateDialog(c *ui.Context) {
 
 		lines := parseReleaseNotes(r.Notes)
 		if len(lines) > 0 {
-			ui.Column(c).Gap(6).Padding(10, 12).Radius(10).Background(pal.hover).Children(func() {
+			ui.Column(c).Gap(6).Padding(10, 12).Radius(fluentRadiusCard).Background(pal.hover).Children(func() {
 				ui.Text(c, tl("更新内容")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.muted)
 				ui.Scroll(c.Key("update-notes")).MaxHeight(180).Gap(6).Children(func() {
 					for i, line := range lines {

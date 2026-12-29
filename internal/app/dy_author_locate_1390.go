@@ -1,8 +1,8 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 )
 
 func init() {
@@ -152,7 +152,7 @@ func (a *app) worksAboveBar(c *ui.Context, p *page) {
 // cameFromMark is over the cover of the video an author's page was opened
 // from, as 播放中 is in TA的作品.
 func cameFromMark(c *ui.Context) {
-	ui.Column(c.Key("came-from")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(10).PassThrough().
+	ui.Column(c.Key("came-from")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(fluentRadiusCard).PassThrough().
 		Background(workPlayingShade).Border(2, pal.accent).Center().Children(func() {
 		ui.Text(c, tl("刚刚看过")).FontSize(13).FontWeight(boldWeight(600)).TextColor(white).SingleLine()
 	})

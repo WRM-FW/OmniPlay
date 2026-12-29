@@ -2,14 +2,14 @@ package app
 
 import (
 	"cmp"
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"maps"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // How many videos in a row 推荐's filters may leave out before it stops
@@ -516,7 +516,7 @@ func dyChips[T any](c *ui.Context, key string, items []T, label func(T) string, 
 	ui.Row(c.Key(key+"-list")).Wrap().Gap(6).Padding(0, 16, 12, 16).Children(func() {
 		for i, it := range items {
 			name := label(it)
-			b := ui.ButtonBase(c.Key(fmt.Sprintf("%s:%d:%s", key, i, name))).Row().Height(24).PaddingX(10).Gap(5).Radius(12).AlignItems(ui.Center).
+			b := ui.ButtonBase(c.Key(fmt.Sprintf("%s:%d:%s", key, i, name))).Row().Height(24).PaddingX(10).Gap(5).Radius(fluentRadiusCard).AlignItems(ui.Center).
 				FocusRing(false).Label(tl("移除 "+name)).Border(1, pal.hairline)
 			b.Background(onOff(b.Hovered() || b.FocusVisible(), pal.press, pal.pillBg))
 			b.Children(func() {

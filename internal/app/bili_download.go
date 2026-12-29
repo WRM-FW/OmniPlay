@@ -3,8 +3,11 @@ package app
 import (
 	"cmp"
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/media"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"io"
 	"log"
 	"net/http"
@@ -15,9 +18,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
-	"douyin/internal/media"
 )
 
 const platformBili = "哔哩哔哩"
@@ -614,7 +614,7 @@ func (a *app) biliWatchDownloadButton(c *ui.Context, bp *biliPlayer, compact boo
 	}
 	var btn ui.Element
 	if compact {
-		b := ui.ButtonBase(c.Key("bili-act-download")).Height(28).PaddingX(8).Gap(4).Radius(14).
+		b := ui.ButtonBase(c.Key("bili-act-download")).Height(28).PaddingX(8).Gap(4).Radius(fluentRadiusCard).
 			AlignItems(ui.Center).FocusRing(false).Label(tl(label)).Tooltip(tl(label))
 		b.Background(onOff(b.Hovered(), pal.hover, pal.pillBg))
 		b.Children(func() {
@@ -644,7 +644,7 @@ func (a *app) biliDrawerDownloadPills(c *ui.Context, bp *biliPlayer, src biliDow
 		return
 	}
 	keySuffix := fmt.Sprint(src)
-	pickBtn := ui.ButtonBase(c.Key("bili-drawer-dl-pick:" + keySuffix)).Height(22).PaddingX(8).Gap(4).Radius(11).
+	pickBtn := ui.ButtonBase(c.Key("bili-drawer-dl-pick:" + keySuffix)).Height(22).PaddingX(8).Gap(4).Radius(fluentRadiusCard).
 		AlignItems(ui.Center).FocusRing(false).Label(tl("分 P 下载"))
 	pickBtn.Background(onOff(pickBtn.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder).Children(func() {
 		ui.Text(c, tl("分 P 下载")).FontSize(11).FontWeight(500).TextColor(onOff(pickBtn.Hovered(), pal.accent, pal.muted)).SingleLine()
@@ -658,7 +658,7 @@ func (a *app) biliDrawerDownloadPills(c *ui.Context, bp *biliPlayer, src biliDow
 	if running {
 		allLabel = fmt.Sprintf("下载中 %d/%d · 取消", done, total)
 	}
-	allBtn := ui.ButtonBase(c.Key("bili-drawer-dl-all:" + keySuffix)).Height(22).PaddingX(8).Gap(4).Radius(11).
+	allBtn := ui.ButtonBase(c.Key("bili-drawer-dl-all:" + keySuffix)).Height(22).PaddingX(8).Gap(4).Radius(fluentRadiusCard).
 		AlignItems(ui.Center).FocusRing(false).Label(tl(allLabel))
 	if running {
 		allBtn.Background(pal.accent.Alpha(0.14)).Border(1, pal.accent.Alpha(0.45))
@@ -734,7 +734,7 @@ func (a *app) biliDownloadPickerDialogFor(c *ui.Context, b *biliApp, bp *biliPla
 	}
 	ui.DialogBase(c.Key("bili-dl-picker"), openPtr, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.5))
-		panel.Width(min(580, w-32)).Height(panelH).Padding(20, 22).Gap(10).Radius(16).
+		panel.Width(min(580, w-32)).Height(panelH).Padding(20, 22).Gap(10).Radius(fluentRadiusCard).
 			AlignItems(ui.Stretch).Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 18, 44, -10, pal.cardShadow).Label(tl(heading))
 

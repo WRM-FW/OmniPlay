@@ -562,6 +562,7 @@ func (a *app) hubOpenItem(it hub.Item) {
 		return
 	}
 	a.hubUI.open = false
+	a.shortAgg = false
 	switch it.Source {
 	case hub.TikTok:
 		a.switchMainMode(modeTikTok)
@@ -710,7 +711,7 @@ func (a *app) hubOverlay(c *ui.Context) {
 		if topPad > 0 {
 			back.Padding(topPad, 0, 16, 0)
 		}
-		panel.Width(panelW).Height(panelH).Radius(16).Clip().Background(pal.popover).
+		panel.Width(panelW).Height(panelH).Radius(fluentRadiusCard).Clip().Background(pal.popover).
 			Border(1, pal.popoverBd).Shadow(0, 24, 64, -12, pal.cardShadow).Label(tl(title))
 		dlgTheme := *c.Theme()
 		dlgTheme.Background = pal.popover
@@ -857,7 +858,7 @@ func (a *app) hubFilters(c *ui.Context) {
 	allN, unfinishedN := counts[""], u.counts.unfinished[u.filter]
 	ui.Row(c.Key("hub-filters")).Height(40).Padding(0, 16, 4, 20).Gap(6).AlignItems(ui.Center).Children(func() {
 		chip := func(key, label string, on bool, n int, act func()) {
-			b := ui.ButtonBase(c.Key("hub-filter:" + key)).Height(28).PaddingX(12).Radius(14).Center().
+			b := ui.ButtonBase(c.Key("hub-filter:" + key)).Height(28).PaddingX(12).Radius(fluentRadiusCard).Center().
 				FocusRing(false).Label(tl(label))
 			bg, tc := ui.Transparent, pal.muted
 			switch {
@@ -1120,7 +1121,7 @@ func (a *app) hubSearchBody(c *ui.Context, panelW float32, cols int) {
 
 // hubTextButton is a small accent-colored text button, as a section's 查看全部.
 func hubTextButton(c *ui.Context, key, text, label string) bool {
-	b := ui.ButtonBase(c.Key(key)).Height(26).PaddingX(10).Radius(13).FocusRing(false).Label(tl(label))
+	b := ui.ButtonBase(c.Key(key)).Height(26).PaddingX(10).Radius(fluentRadiusCard).FocusRing(false).Label(tl(label))
 	if b.Hovered() {
 		b.Background(pal.hover)
 	}
@@ -1173,7 +1174,7 @@ func (a *app) hubRow(c *ui.Context, key string, it hub.Item, when string, onForg
 	wrap := ui.Box(c.Key("wrap:" + key))
 	hovered := wrap.Hovered()
 	wrap.Children(func() {
-		b := ui.ButtonBase(c.Key(key)).Row().Padding(8, 10).Gap(14).Radius(12).
+		b := ui.ButtonBase(c.Key(key)).Row().Padding(8, 10).Gap(14).Radius(fluentRadiusCard).
 			AlignItems(ui.Center).Justify(ui.Start).FocusRing(false).Label(tl(title))
 		openInTab := func(bg bool) {
 			if a.hubSourceMissing(it) {
@@ -1228,7 +1229,7 @@ func (a *app) hubRow(c *ui.Context, key string, it hub.Item, when string, onForg
 				starRight = 28
 			}
 			star := ui.Box(c.Key("hub-bookmark-item:" + it.Key())).Absolute().Top(6).Right(starRight).
-				Width(20).Height(20).Radius(10).Center().Cursor(ui.CursorPointer).
+				Width(20).Height(20).Radius(fluentRadiusCard).Center().Cursor(ui.CursorPointer).
 				Label(tl(onOff(saved, "取消本地收藏 "+title, "本地收藏 "+title))).
 				Opacity(onOff(saved || hovered, float32(1), 0))
 			if star.Hovered() {
@@ -1246,7 +1247,7 @@ func (a *app) hubRow(c *ui.Context, key string, it hub.Item, when string, onForg
 			})
 			filed := saved && a.hub.InFolder(it)
 			folder := ui.Box(c.Key("hub-bookmark-folder:" + it.Key())).Absolute().Top(6).Right(starRight + 22).
-				Width(20).Height(20).Radius(10).Center().Cursor(ui.CursorPointer).
+				Width(20).Height(20).Radius(fluentRadiusCard).Center().Cursor(ui.CursorPointer).
 				Label(tl("选择本地收藏夹 " + title)).
 				Opacity(onOff(filed || hovered, float32(1), 0))
 			if folder.Hovered() {
@@ -1269,7 +1270,7 @@ func (a *app) hubRow(c *ui.Context, key string, it hub.Item, when string, onForg
 				forget = "移出收藏夹 " + title
 			}
 			x := ui.Box(c.Key("hub-forget-item:" + it.Key())).Absolute().Top(6).Right(6).
-				Width(20).Height(20).Radius(10).Center().Cursor(ui.CursorPointer).
+				Width(20).Height(20).Radius(fluentRadiusCard).Center().Cursor(ui.CursorPointer).
 				Label(tl(forget)).Opacity(onOff(hovered, float32(1), 0))
 			if x.Hovered() {
 				x.Background(pal.tabHoverBg)

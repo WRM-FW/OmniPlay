@@ -2,17 +2,17 @@ package app
 
 import (
 	"context"
+	"douyin/internal/aisub"
+	"douyin/internal/bili"
+	"douyin/internal/media"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"io"
 	"math"
 	"slices"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/aisub"
-	"douyin/internal/bili"
-	"douyin/internal/media"
 )
 
 const biliLiveMaxMessages = 300
@@ -1120,7 +1120,7 @@ func (a *app) biliLiveStage(c *ui.Context, b *biliApp, lp *biliLivePlayer, attac
 			})
 		} else if lp.loading {
 			ui.Column(c.Key("bili-live-loading")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().PassThrough().Children(func() {
-				ui.Row(c).Padding(10, 16).Radius(10).Background(ui.RGBA(0, 0, 0, 0.62)).PassThrough().Children(func() {
+				ui.Row(c).Padding(10, 16).Radius(fluentRadiusCard).Background(ui.RGBA(0, 0, 0, 0.62)).PassThrough().Children(func() {
 					ui.Text(c, tl("正在连接 B 站直播流…")).FontSize(13).TextColor(white).PassThrough()
 				})
 			})
@@ -1143,7 +1143,7 @@ func (a *app) biliLiveStage(c *ui.Context, b *biliApp, lp *biliLivePlayer, attac
 				topHUD.DragWindow()
 			}
 			topHUD.Children(func() {
-				ui.Row(c).Height(22).PaddingX(7).Gap(5).Radius(11).AlignItems(ui.Center).Background(pal.accent).Children(func() {
+				ui.Row(c).Height(22).PaddingX(7).Gap(5).Radius(fluentRadiusCard).AlignItems(ui.Center).Background(pal.accent).Children(func() {
 					ui.Box(c).Size(6, 6).Radius(3).Background(white)
 					ui.Text(c, tl("直播中")).FontSize(11).FontWeight(boldWeight(700)).TextColor(white).SingleLine()
 				})

@@ -2,10 +2,10 @@ package app
 
 import (
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // Shared helpers that used to live in the removed Hongguo / TVBox / live-hall
@@ -76,15 +76,17 @@ func humanSize(n int64) string {
 
 // filterChip is a pill toggle in a filter row.
 func filterChip(c *ui.Context, key, label string, on bool) bool {
-	b := ui.ButtonBase(c.Key(key)).Height(26).PaddingX(10).Radius(7).Center().FocusRing(false).Label(tl(label))
+	b := ui.ButtonBase(c.Key(key)).Height(30).PaddingX(12).Radius(fluentRadiusControl).Center().FocusRing(false).Label(tl(label))
 	switch {
 	case on:
-		b.Background(pal.accent.Alpha(0.14))
+		b.Background(pal.accent).Border(1, pal.accent)
 	case b.Hovered():
-		b.Background(pal.hover)
+		b.Background(pal.press).Border(1, pal.hairline)
+	default:
+		b.Background(pal.raised).Border(1, pal.hairline)
 	}
 	b.Children(func() {
-		ui.Text(c, tl(label)).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 400))).TextColor(onOff(on, pal.accent, pal.muted)).SingleLine()
+		ui.Text(c, tl(label)).FontSize(13).FontWeight(boldWeight(onOff(on, 600, 400))).TextColor(onOff(on, pal.accentText, pal.text)).SingleLine()
 	})
 	return b.Clicked()
 }

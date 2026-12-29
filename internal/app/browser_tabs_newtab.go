@@ -81,7 +81,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 			ui.Column(c.Key("browser-omnibox-section")).Width(omniW).Gap(10).AlignItems(ui.Center).Children(func() {
 				focused := c.Focused(t.omniboxBox)
 				omniBar := ui.Row(c.Key("browser-omnibox-bar")).FillWidth().Height(44).
-					Padding(0, 6, 0, 14).Gap(8).Radius(14).AlignItems(ui.Center).
+					Padding(0, 6, 0, 14).Gap(8).Radius(fluentRadiusCard).AlignItems(ui.Center).
 					Background(onOff(focused, pal.searchFocus, pal.searchTint)).
 					Border(1, onOff(focused, pal.focusBorder, pal.searchBorder)).
 					Shadow(0, 6, 20, -8, pal.searchShadow)
@@ -105,7 +105,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 							in.Focus()
 						}
 					}
-					goBtn := ui.ButtonBase(c.Key("browser-omnibox-go")).Size(32, 32).Radius(10).Center().
+					goBtn := ui.ButtonBase(c.Key("browser-omnibox-go")).Size(32, 32).Radius(fluentRadiusCard).Center().
 						FocusRing(false).Label(tl("前往或搜索")).Tooltip(tl("前往或搜索"))
 					goBtn.Background(onOff(goBtn.Hovered(), pal.accent.Alpha(0.88), pal.accent))
 					goBtn.Children(func() {
@@ -120,7 +120,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 				if strings.TrimSpace(t.omnibox) != "" {
 					suggTabs, suggHist, suggSearches := a.browserOmniboxSuggestions(t.omnibox)
 					if len(suggTabs) > 0 || len(suggHist) > 0 || len(suggSearches) > 0 {
-						ui.Column(c.Key("browser-omnibox-suggest")).FillWidth().Padding(8, 8).Gap(4).Radius(12).
+						ui.Column(c.Key("browser-omnibox-suggest")).FillWidth().Padding(8, 8).Gap(4).Radius(fluentRadiusCard).
 							Background(pal.raised).Border(1, pal.cardBorder).
 							Shadow(0, 8, 24, -8, pal.searchShadow).Children(func() {
 							if len(suggTabs) > 0 {
@@ -318,7 +318,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 						sub := tl(about.sub)
 
 						card := ui.ButtonBase(c.Key("nt-"+mode.String())).Row().Width(cardW).Height(64).
-							Padding(10, 12).Gap(10).Radius(12).AlignItems(ui.Center).
+							Padding(10, 12).Gap(10).Radius(fluentRadiusCard).AlignItems(ui.Center).
 							FocusRing(false).Label(rawStr(title))
 						hovered := card.Hovered()
 						card.Background(onOff(hovered, pal.pillHoverBg, pal.raised)).
@@ -410,7 +410,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 								}
 
 								rc := ui.ButtonBase(c.Key(fmt.Sprintf("nt-rec-%d", idx))).Column().
-									Width(rCardW).Height(62).Padding(10, 12).Gap(5).Radius(11).
+									Width(rCardW).Height(62).Padding(10, 12).Gap(5).Radius(fluentRadiusCard).
 									FocusRing(false).Label(rawStr(itemTitle))
 								hovered := rc.Hovered()
 								rc.Background(onOff(hovered, pal.pillHoverBg, pal.raised)).

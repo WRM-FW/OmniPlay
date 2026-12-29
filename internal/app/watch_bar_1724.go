@@ -86,7 +86,6 @@ func (a *app) ytWatched(v yt.Video) float32 {
 	return float32(v.WatchedPercent) / 100
 }
 
-
 var watchBarPresets = append(slices.Clone(browserGroupColorPresets),
 	browserGroupColorPreset{label: "红色", hex: "#ef4444"},
 	browserGroupColorPreset{label: "黄色", hex: "#facc15"},
@@ -109,7 +108,7 @@ func (a *app) watchBarRow(s *settingsUI) {
 		ui.Column(c.Key("watchBarColor")).Gap(6).AlignItems(ui.End).Shrink(0).Children(func() {
 			ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
 				for _, p := range watchBarPresets {
-					sw := ui.ButtonBase(c.Key("watch-bar-"+p.hex)).Size(24, 24).Radius(12).Center().FocusRing(false).
+					sw := ui.ButtonBase(c.Key("watch-bar-"+p.hex)).Size(24, 24).Radius(fluentRadiusCard).Center().FocusRing(false).
 						AccessSelected(a.watchBarHex == p.hex).Label(tl("进度条颜色：" + p.label)).Tooltip(tl(p.label))
 					if a.watchBarHex == p.hex {
 						sw.Border(2, ui.Hex(p.hex))

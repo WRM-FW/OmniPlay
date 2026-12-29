@@ -2,15 +2,15 @@ package app
 
 import (
 	"context"
-	"log"
-	"slices"
-	"strings"
-	"time"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/aisub"
 	"douyin/internal/dy"
 	"douyin/internal/media"
 	"douyin/internal/tiktok"
+	"github.com/egoist/mygo/ui"
+	"log"
+	"slices"
+	"strings"
+	"time"
 )
 
 // subSizes are 字幕大小's choices, each scaling the size the stage gives
@@ -403,7 +403,7 @@ func (a *app) subtitleOverlay(c *ui.Context, s *slot, at time.Duration, bottomIn
 	ui.Row(c.Key("subtitle-layer")).Absolute().Left(84).Right(84).Bottom(bottomInset).
 		Justify(ui.Center).AlignItems(ui.End).PassThrough().ZIndex(6).Children(func() {
 		size := a.subtitleFont(stageH)
-		ui.Box(c.Key("subtitle-pill")).MaxWidth(size*42).Padding(size*0.38, size*0.85).Radius(10).
+		ui.Box(c.Key("subtitle-pill")).MaxWidth(size*42).Padding(size*0.38, size*0.85).Radius(fluentRadiusCard).
 			Background(ui.RGBA(0, 0, 0, 0.62)).PassThrough().Children(func() {
 			ui.Text(c, tl(text)).FontSize(size).FontWeight(boldWeight(600)).TextColor(white).MaxLines(3).PassThrough()
 		})

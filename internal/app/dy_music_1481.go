@@ -3,18 +3,18 @@ package app
 import (
 	"cmp"
 	"context"
+	"douyin/internal/atomicfile"
+	"douyin/internal/dy"
+	"douyin/internal/media"
 	"encoding/json"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"log"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/atomicfile"
-	"douyin/internal/dy"
-	"douyin/internal/media"
 )
 
 // 音乐收藏 (#1481): the sound of a Douyin video, named at its bottom right to
@@ -392,7 +392,7 @@ func (a *app) musicChip(c *ui.Context, s *slot, hovered *bool) {
 	pl := a.dyMusic.now
 	playing := pl != nil && pl.slot == s
 	text := musicLine(m)
-	ui.Row(c.Key("music")).Height(22).Margin(-2, 0).Padding(0, 2, 0, 8).Gap(1).Radius(11).AlignItems(ui.Center).
+	ui.Row(c.Key("music")).Height(22).Margin(-2, 0).Padding(0, 2, 0, 8).Gap(1).Radius(fluentRadiusCard).AlignItems(ui.Center).
 		Shrink(1).MinWidth(onOff[float32](playing, 86, 64)).MaxWidth(320).Background(ui.RGBA(255, 255, 255, 0.14)).Children(func() {
 		b := ui.ButtonBase(c.Key("music-play")).Height(22).Gap(5).AlignItems(ui.Center).Shrink(1).MinWidth(0).FocusRing(false).
 			Label(tl(onOff(playing, "停止听配乐", "听配乐"))).Tooltip(rawStr(text))
@@ -531,10 +531,10 @@ func (a *app) dyMusicPage(c *ui.Context, p *page) {
 func (a *app) dyMusicRow(c *ui.Context, p *page, m dy.Music) {
 	pl := a.dyMusic.now
 	current := pl != nil && pl.page == p && pl.music.ID == m.ID
-	ui.Row(c.Key("music:"+m.ID)).Height(60).Margin(0, barGutter, 2, 24).Radius(10).Gap(8).PaddingEnd(8).AlignItems(ui.Center).
+	ui.Row(c.Key("music:"+m.ID)).Height(60).Margin(0, barGutter, 2, 24).Radius(fluentRadiusCard).Gap(8).PaddingEnd(8).AlignItems(ui.Center).
 		Background(onOff(current, pal.accent.Alpha(0.10), ui.Transparent)).Children(func() {
 		title := firstNonEmptyStr(m.Title, "视频原声")
-		b := ui.ButtonBase(c.Key("play")).Grow(1).Shrink(1).MinWidth(0).Height(60).Padding(0, 10).Gap(12).Radius(10).
+		b := ui.ButtonBase(c.Key("play")).Grow(1).Shrink(1).MinWidth(0).Height(60).Padding(0, 10).Gap(12).Radius(fluentRadiusCard).
 			AlignItems(ui.Center).Justify(ui.Start).FocusRing(false).Label(rawStr(title))
 		if b.Hovered() {
 			b.Background(pal.hover)
@@ -592,7 +592,7 @@ func (a *app) dyMusicBar(c *ui.Context, pl *dyMusicPlayer) {
 			c.After(500 * time.Millisecond)
 		}
 	}
-	ui.Row(c.Key("dy-music-bar")).Height(68).Margin(0, barGutter, 12, 24).PaddingX(14).Gap(12).Radius(12).AlignItems(ui.Center).
+	ui.Row(c.Key("dy-music-bar")).Height(68).Margin(0, barGutter, 12, 24).PaddingX(14).Gap(12).Radius(fluentRadiusCard).AlignItems(ui.Center).
 		Background(pal.pillBg).Border(1, pal.pillBorder).Children(func() {
 		a.musicCover(c, pl.music, 44, false, false)
 		ui.Column(c).Gap(3).Width(190).Shrink(1).MinWidth(0).Children(func() {
@@ -608,7 +608,7 @@ func (a *app) dyMusicBar(c *ui.Context, pl *dyMusicPlayer) {
 		if iconButton(c.Key("next"), iconNext, 16, pal.text, "下一首").Clicked() && !a.stepDyMusic(1) {
 			a.toast = "已经是最后一首"
 		}
-		mode := ui.ButtonBase(c.Key("loop")).Height(30).PaddingX(8).Gap(5).Radius(15).AlignItems(ui.Center).Shrink(0).FocusRing(false).Label(tl("单曲循环"))
+		mode := ui.ButtonBase(c.Key("loop")).Height(30).PaddingX(8).Gap(5).Radius(fluentRadiusControl).AlignItems(ui.Center).Shrink(0).FocusRing(false).Label(tl("单曲循环"))
 		if mode.Hovered() {
 			mode.Background(pal.hover)
 		}

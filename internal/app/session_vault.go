@@ -352,7 +352,7 @@ func (a *app) sessionVaultDialog(c *ui.Context) {
 	title := onOff(st.isImport, "导入加密登录会话", "导出加密登录会话")
 	ui.DialogBase(c.Key("session-vault-dialog"), &st.open, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.5))
-		panel.Width(min(440, width-32)).Padding(18, 20, 20, 20).Gap(10).Radius(14).Background(pal.popover).
+		panel.Width(min(440, width-32)).Padding(18, 20, 20, 20).Gap(10).Radius(fluentRadiusCard).Background(pal.popover).
 			Border(1, pal.popoverBd).Shadow(0, 10, 30, -6, pal.cardShadow).Label(tl(title))
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, tl(title)).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
@@ -361,7 +361,7 @@ func (a *app) sessionVaultDialog(c *ui.Context) {
 			}
 		})
 		notice := func(msg string) {
-			ui.Box(c).Padding(10, 12).Radius(10).Background(pal.hover).Border(1, pal.hairline).Children(func() { ui.Text(c, tl(msg)).FontSize(12).TextColor(pal.accent) })
+			ui.Box(c).Padding(10, 12).Radius(fluentRadiusCard).Background(pal.hover).Border(1, pal.hairline).Children(func() { ui.Text(c, tl(msg)).FontSize(12).TextColor(pal.accent) })
 		}
 		passInput := func(key string, box *ui.Handle, val *string, placeholder, label string) {
 			ui.Text(c, tl(label)).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.text)

@@ -6,17 +6,15 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// OmniPlay's scheme-B logo (superellipse, stacked frames, play triangle) in
-// its two appearances: logo_light.png is the white-ground/black-frame cut
-// for light surfaces, logo_dark.png the black-ground/white-frame cut for
-// dark ones. logo.png is the dark cut, also the exe/tray static icon.
+// OmniPlay's scheme-B logo (superellipse, stacked frames, play triangle),
+// light cut only (white ground, black frame) — the exe/tray static icon and
+// the in-app logo in both appearances. Platform logos are the official
+// app icons.
 var (
 	//go:embed logo.png
 	logoPNG []byte
 	//go:embed logo_light.png
 	logoLightPNG []byte
-	//go:embed logo_dark.png
-	logoDarkPNG []byte
 	//go:embed douyin_logo.png
 	douyinLogoPNG []byte
 	//go:embed bili_logo.png
@@ -41,8 +39,7 @@ func mustDecodeBitmap(data []byte) *ui.Bitmap {
 
 var (
 	logoLight   = mustDecodeBitmap(logoLightPNG)
-	logoDark    = mustDecodeBitmap(logoDarkPNG)
-	logo        = logoDark
+	logo        = logoLight
 	douyinLogo  = mustDecodeBitmap(douyinLogoPNG)
 	biliLogo    = mustDecodeBitmap(biliLogoPNG)
 	youtubeLogo = mustDecodeBitmap(youtubeLogoPNG)
@@ -52,11 +49,5 @@ var (
 	platDouyinLogo = mustDecodeBitmap(platDouyinPNG)
 )
 
-// omniLogo is the scheme-B logo for the current appearance: the light cut
-// on light surfaces, the dark cut on dark ones.
-func omniLogo(dark bool) *ui.Bitmap {
-	if dark {
-		return logoDark
-	}
-	return logoLight
-}
+// omniLogo is the scheme-B light-cut logo, used on every surface.
+func omniLogo(dark bool) *ui.Bitmap { return logoLight }

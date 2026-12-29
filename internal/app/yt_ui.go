@@ -2,11 +2,11 @@ package app
 
 import (
 	"cmp"
-	"fmt"
-	"strings"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/hub"
 	"douyin/internal/yt"
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"strings"
 )
 
 // ytView renders MyYouTube with the app's floating glass left Dock, clean top
@@ -96,12 +96,15 @@ func (a *app) ytTopBar(c *ui.Context, y *ytApp) {
 		left, fieldW := a.searchField(c)
 		focused := c.Focused(y.searchBox)
 		field := ui.Row(c.Key("yt-search-field")).Absolute().Top(10).Left(left).Width(fieldW).Height(36).
-			Radius(10).Padding(0, 4, 0, 14).Gap(6).AlignItems(ui.Center).
-			Background(onOff(focused, pal.searchFocus, pal.searchTint)).
-			Border(1, onOff(focused, pal.focusBorder, pal.searchBorder)).
-			Shadow(0, 6, 18, -8, pal.searchShadow)
+			Radius(fluentRadiusCard).Padding(0, 4, 0, 14).Gap(6).AlignItems(ui.Center).
+			Background(pal.raised).
+			Border(1, pal.searchBorder).
+			Shadow(0, 1, 2, -1, pal.cardShadow)
 		y.searchFieldEl = field
 		field.Children(func() {
+			if focused {
+				fluentAccentUnderline(c)
+			}
 			in := ui.TextInputBase(c.Key("yt-search"), &a.query).Bind(&y.searchBox).Grow(1).MinWidth(0).
 				Placeholder(tl("搜索 YouTube 视频、频道或粘贴链接/ID")).FontSize(13.5).Label(tl("搜索 YouTube"))
 			if searchEntered(c, in, a.query) {
@@ -117,15 +120,15 @@ func (a *app) ytTopBar(c *ui.Context, y *ytApp) {
 				}
 			}
 			ui.Box(c).Width(1).Height(16).Background(pal.hairline)
-			goBtn := ui.ButtonBase(c.Key("yt-go")).Height(30).PaddingX(12).Gap(5).Radius(7).
+			goBtn := ui.ButtonBase(c.Key("yt-go")).Height(30).PaddingX(12).Gap(5).Radius(fluentRadiusControl).
 				AlignItems(ui.Center).FocusRing(false).Label(tl("搜索按钮"))
 			if goBtn.Hovered() {
 				goBtn.Background(pal.hover)
 			}
 			goBtn.Children(func() {
-				ui.Icon(c, iconSearch).Size(14, 14).TextColor(onOff(goBtn.Hovered(), pal.accent, pal.text))
+				ui.Icon(c, iconSearch).Size(14, 14).TextColor(pal.text)
 				if fieldW >= searchIconW {
-					ui.Text(c, tl("搜索")).FontSize(13).FontWeight(boldWeight(600)).TextColor(onOff(goBtn.Hovered(), pal.accent, pal.text)).SingleLine()
+					ui.Text(c, tl("搜索")).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine()
 				}
 			})
 			if goBtn.Clicked() {
@@ -154,7 +157,7 @@ func (a *app) ytSearchList(c *ui.Context) {
 		return
 	}
 	left, width, top := a.searchDropdownPosition(c, y.searchFieldEl)
-	ui.Column(c.Key("yt-sug-list")).Absolute().Top(top).Left(left).Width(width).Padding(8, 6).Radius(10).
+	ui.Column(c.Key("yt-sug-list")).Absolute().Top(top).Left(left).Width(width).Padding(8, 6).Radius(fluentRadiusCard).
 		Background(pal.popover).Border(1, pal.popoverBd).Shadow(0, 10, 30, -6, pal.cardShadow).ZIndex(60).Children(func() {
 		if q == "" {
 			a.hubRecentRows(c, history, func(w string) {
@@ -188,7 +191,7 @@ func (a *app) ytErrorBanner(c *ui.Context, key, msg string, onRetry func()) {
 	if msg == "" {
 		return
 	}
-	ui.Row(c.Key("yt-err:"+key)).Padding(14, 16).Gap(12).Radius(10).AlignItems(ui.Center).
+	ui.Row(c.Key("yt-err:"+key)).Padding(14, 16).Gap(12).Radius(fluentRadiusCard).AlignItems(ui.Center).
 		Background(pal.raised).Border(1, pal.accent.Alpha(0.32)).Children(func() {
 		ui.Text(c, tl(msg)).FontSize(13).TextColor(pal.text).MaxLines(3).Grow(1).Shrink(1).MinWidth(0)
 		if ui.Button(c.Key("yt-proxy-cfg:"+key), tl("代理设置")).Clicked() {
@@ -202,7 +205,7 @@ func (a *app) ytErrorBanner(c *ui.Context, key, msg string, onRetry func()) {
 
 func (a *app) ytNeedLoginCard(c *ui.Context, y *ytApp, title, desc string) {
 	ui.Column(c.Key("yt-need-login")).Grow(1).Center().Padding(32).Children(func() {
-		ui.Column(c).Width(420).Padding(24, 28).Gap(12).Radius(16).AlignItems(ui.Center).
+		ui.Column(c).Width(420).Padding(24, 28).Gap(12).Radius(fluentRadiusCard).AlignItems(ui.Center).
 			Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 			if youtubeLogo != nil {
 				ui.Image(c, youtubeLogo).Size(36, 36).Radius(8)
@@ -210,7 +213,7 @@ func (a *app) ytNeedLoginCard(c *ui.Context, y *ytApp, title, desc string) {
 			ui.Text(c, tl(title)).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			ui.Text(c, tl(desc)).FontSize(13).TextColor(pal.muted).TextAlign(ui.Center)
 			ui.Row(c).Gap(10).Margin(6, 0, 0, 0).Children(func() {
-				btn := ui.ButtonBase(c.Key("yt-need-login-btn")).Height(34).PaddingX(18).Radius(17).Center().FocusRing(false).Label(tl("登录 YouTube"))
+				btn := ui.ButtonBase(c.Key("yt-need-login-btn")).Height(34).PaddingX(18).Radius(fluentRadiusControl).Center().FocusRing(false).Label(tl("登录 YouTube"))
 				btn.Background(onOff(btn.Hovered(), pal.accent.Alpha(0.88), pal.accent)).Children(func() {
 					ui.Text(c, tl("登录 YouTube")).FontSize(13).FontWeight(boldWeight(600)).TextColor(white)
 				})
@@ -425,7 +428,7 @@ func (a *app) ytChannelView(c *ui.Context, y *ytApp, p *ytPage) {
 	ui.Column(c.Key("yt-ch-head")).Padding(8, inset+barGutter, 10, inset).Gap(12).Children(func() {
 		if st.info.Banner != "" && y.img != nil {
 			if bmp := y.img.getSized(st.info.Banner, 1200); bmp != nil {
-				ui.Box(c).FillWidth().Height(110).Radius(12).Clip().Background(pal.well).Children(func() {
+				ui.Box(c).FillWidth().Height(110).Radius(fluentRadiusCard).Clip().Background(pal.well).Children(func() {
 					ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Cover)
 				})
 			}
@@ -449,7 +452,7 @@ func (a *app) ytChannelView(c *ui.Context, y *ytApp, p *ytPage) {
 				}
 			})
 			subLbl := onOff(st.info.Subscribed, "已订阅", "订阅")
-			subBtn := ui.ButtonBase(c.Key("yt-ch-sub")).Height(34).PaddingX(16).Radius(17).Center().FocusRing(false).Label(tl(subLbl))
+			subBtn := ui.ButtonBase(c.Key("yt-ch-sub")).Height(34).PaddingX(16).Radius(fluentRadiusControl).Center().FocusRing(false).Label(tl(subLbl))
 			if st.info.Subscribed {
 				subBtn.Background(pal.pillBg).Border(1, pal.pillBorder)
 			} else {

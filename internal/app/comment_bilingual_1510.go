@@ -52,7 +52,7 @@ func (a *app) commentTransBar(c *ui.Context, key string, busy bool, padX float32
 	ui.Row(c.Key(key)).Padding(6, padX, 6, padX).Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, tl(onOff(busy, "正在翻译评论…", "外语评论翻译"))).FontSize(12).TextColor(pal.muted).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 		chip := func(id, label string, lit bool) ui.Element {
-			b := ui.ButtonBase(c.Key(key + id)).Height(24).PaddingX(10).Radius(12).Center().Shrink(0).
+			b := ui.ButtonBase(c.Key(key + id)).Height(24).PaddingX(10).Radius(fluentRadiusCard).Center().Shrink(0).
 				FocusRing(false).Cursor(ui.CursorPointer).Label(tl(label))
 			b.Background(onOff(lit, pal.accent.Alpha(0.16), onOff(b.Hovered(), pal.hover, pal.pillBg))).Children(func() {
 				ui.Text(c, tl(label)).FontSize(11.5).FontWeight(boldWeight(onOff(lit, 600, 500))).
@@ -205,13 +205,6 @@ func ytTranslateCues(svc yt.Service, custom aisub.Config, useCustom bool, cues [
 }
 
 // ---------- X ----------
-
-
-
-
-
-
-
 
 func init() {
 	enText = mergeEnText(enText, map[string]string{

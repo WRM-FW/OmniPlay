@@ -87,7 +87,7 @@ func (a *app) bookmarkPickerDialog(c *ui.Context, win *biliPlayer) {
 	}
 	ui.DialogBase(c.Key("bookmark-picker"), &p.open, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.5))
-		panel.Width(340).MaxHeight(460).Padding(18, 20).Gap(12).Radius(16).
+		panel.Width(340).MaxHeight(460).Padding(18, 20).Gap(12).Radius(fluentRadiusCard).
 			AlignItems(ui.Stretch).Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 18, 44, -10, pal.cardShadow).Label(tl("选择本地收藏夹"))
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
@@ -231,7 +231,7 @@ const (
 )
 
 func bookmarkChip(c *ui.Context, key string, icon *ui.SVG, text, label string, on bool, n int) bool {
-	b := ui.ButtonBase(c.Key(key)).Row().Height(28).PaddingX(12).Gap(5).Radius(14).Shrink(0).
+	b := ui.ButtonBase(c.Key(key)).Row().Height(28).PaddingX(12).Gap(5).Radius(fluentRadiusCard).Shrink(0).
 		AlignItems(ui.Center).FocusRing(false).Label(rawStr(label)).AccessSelected(on)
 	bg, tc := ui.Transparent, pal.muted
 	switch {
@@ -360,7 +360,6 @@ func (a *app) hubSourceMissing(it hub.Item) bool {
 	a.toast = "这条记录来自已移除的模式，OmniPlay 打不开"
 	return true
 }
-
 
 // dyContentKind is v's hub.Item.ContentKind, "" while v is not loaded.
 func dyContentKind(v dy.Video) string {

@@ -3,8 +3,12 @@ package app
 import (
 	"cmp"
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/hub"
+	"douyin/internal/media"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"io"
 	"log"
 	"net/url"
@@ -14,10 +18,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
-	"douyin/internal/hub"
-	"douyin/internal/media"
 )
 
 const (
@@ -2139,10 +2139,10 @@ func (a *app) biliOpenPanel(bp *biliPlayer, open bool) {
 // Immersive watch layouts in one click.
 func (a *app) biliWatchLayoutToggle(c *ui.Context) {
 	immersive := a.biliImmersiveWatch()
-	ui.Row(c.Key("bili-watch-layout-toggle")).Height(28).Padding(2, 3).Gap(2).Radius(14).AlignItems(ui.Center).
+	ui.Row(c.Key("bili-watch-layout-toggle")).Height(28).Padding(2, 3).Gap(2).Radius(fluentRadiusCard).AlignItems(ui.Center).
 		Background(pal.pillBg).Border(1, pal.pillBorder).Shrink(0).Children(func() {
 		opt := func(key, text, label, tip string, active bool, val string) {
-			btn := ui.ButtonBase(c.Key(key)).Height(22).PaddingX(9).Radius(11).
+			btn := ui.ButtonBase(c.Key(key)).Height(22).PaddingX(9).Radius(fluentRadiusCard).
 				Center().FocusRing(false).Label(tl(label)).Tooltip(tl(tip))
 			switch {
 			case active:
@@ -2314,7 +2314,7 @@ func (a *app) biliWatchHeader(c *ui.Context, bp *biliPlayer) {
 			biliPayBadge(c, bp.detail.PayBadge)
 		})
 		if note := biliPaywallNotice(bp.detail); note != "" {
-			ui.Text(c, tl(note)).FontSize(12.5).FontWeight(500).TextColor(ui.Hex("#fb7299")).MaxLines(2)
+			ui.Text(c, tl(note)).FontSize(12.5).FontWeight(500).TextColor(pal.badge).MaxLines(2)
 		}
 		ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
 			if bp.pgc != nil {
@@ -2731,12 +2731,12 @@ func (a *app) biliStageTopOverlay(c *ui.Context, bp *biliPlayer, alpha float32, 
 		}
 		ui.Text(c, tl(biliFirstNonEmpty(bp.video.Title, bp.video.BVID))).FontSize(15).FontWeight(boldWeight(700)).TextColor(white).SingleLine().Shrink(1).MinWidth(0)
 		if ep, ok := bp.currentPGCEpisode(); ok {
-			ui.Row(c).Height(24).PaddingX(9).Radius(12).AlignItems(ui.Center).Background(ui.RGBA(255, 255, 255, 0.16)).Children(func() {
+			ui.Row(c).Height(24).PaddingX(9).Radius(fluentRadiusCard).AlignItems(ui.Center).Background(ui.RGBA(255, 255, 255, 0.16)).Children(func() {
 				ui.Text(c, tl(pgcEpisodeLabel(ep))).FontSize(12).FontWeight(boldWeight(600)).TextColor(white).SingleLine().MaxWidth(240)
 			})
 		} else if pg, ok := bp.currentPart(); ok && len(bp.detail.Pages) > 1 {
 			label := fmt.Sprintf("P%d %s", pg.Index, pg.Part)
-			ui.Row(c).Height(24).PaddingX(9).Radius(12).AlignItems(ui.Center).Background(ui.RGBA(255, 255, 255, 0.16)).Children(func() {
+			ui.Row(c).Height(24).PaddingX(9).Radius(fluentRadiusCard).AlignItems(ui.Center).Background(ui.RGBA(255, 255, 255, 0.16)).Children(func() {
 				ui.Text(c, tl(label)).FontSize(12).FontWeight(boldWeight(600)).TextColor(white).SingleLine().MaxWidth(220)
 			})
 		}
@@ -2801,7 +2801,7 @@ func (a *app) biliStageStatusOverlay(c *ui.Context, bp *biliPlayer) {
 	}
 	if bp.loading || (bp.detailLoading && bp.pl.vp == nil) {
 		ui.Column(c.Key("bili-player-loading")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().PassThrough().Children(func() {
-			ui.Row(c).Padding(10, 16).Radius(10).Background(ui.RGBA(0, 0, 0, 0.62)).PassThrough().Children(func() {
+			ui.Row(c).Padding(10, 16).Radius(fluentRadiusCard).Background(ui.RGBA(0, 0, 0, 0.62)).PassThrough().Children(func() {
 				ui.Text(c, tl(onOff(bp.fastRates && bp.pb.DASH != nil, "正在准备 2 倍以上倍速…", "正在解析 B 站播放流…"))).FontSize(13).TextColor(white).PassThrough()
 			})
 		})
@@ -3570,7 +3570,7 @@ func (a *app) biliDrawer(c *ui.Context, b *biliApp, bp *biliPlayer, sideW float3
 		}
 		ui.Box(c.Key("bili-drawer-caption")).Absolute().Top(0).Right(0).Width(sideW + 28).Height(drawerTop).DragWindow()
 	}
-	drawer := a.panelWidth(ui.Column(c.Key("bili-drawer")).MinHeight(0).Radius(12).Clip(), sideW)
+	drawer := a.panelWidth(ui.Column(c.Key("bili-drawer")).MinHeight(0).Radius(fluentRadiusCard).Clip(), sideW)
 	if drawerTop > 0 {
 		drawer.MarginTop(drawerTop)
 	}

@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
-	"strings"
-	"time"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/aisub"
 	"douyin/internal/media"
+	"github.com/egoist/mygo/ui"
+	"strings"
+	"time"
 )
 
 type aiSubOption struct {
@@ -257,7 +257,7 @@ func (a *app) aiSubRows(c *ui.Context, row func(string, string, func())) {
 		ui.Row(c.Key(key)).Wrap().Gap(6).Justify(ui.End).MaxWidth(260).Children(func() {
 			for _, p := range presets {
 				active := strings.EqualFold(strings.TrimRight(strings.TrimSpace(*baseURL), "/"), p.BaseURL)
-				b := ui.ButtonBase(c.Key(key+"-"+p.Name)).Height(26).PaddingX(10).Radius(13).Center().FocusRing(false).
+				b := ui.ButtonBase(c.Key(key+"-"+p.Name)).Height(26).PaddingX(10).Radius(fluentRadiusCard).Center().FocusRing(false).
 					Label(tl("填入 "+p.Name+" 模板")).Border(1, onOff(active, pal.accent, pal.hairline))
 				b.Background(onOff(active, pal.accent.Alpha(0.14), onOff(b.Hovered() || b.FocusVisible(), pal.press, pal.pillBg)))
 				b.Children(func() {
@@ -582,7 +582,7 @@ func (a *app) drawAISubCue(c *ui.Context, keyPrefix string, cue aisub.Cue, detai
 			})
 		}
 		size := a.subtitleFont(stageH)
-		ui.Column(c.Key(keyPrefix+"-ai-sub-pill")).MaxWidth(size*44).Padding(size*0.38, size*0.85).Gap(3).Radius(10).
+		ui.Column(c.Key(keyPrefix+"-ai-sub-pill")).MaxWidth(size*44).Padding(size*0.38, size*0.85).Gap(3).Radius(fluentRadiusCard).
 			AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.72)).PassThrough().Children(func() {
 			ui.Text(c, tl(primary)).FontSize(size).FontWeight(boldWeight(600)).TextColor(white).TextAlign(ui.Center).MaxLines(3).PassThrough()
 			if secondary != "" {

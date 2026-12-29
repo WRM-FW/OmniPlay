@@ -297,7 +297,6 @@ func (a *app) ytClose() {
 	a.yt = nil
 }
 
-
 // modeAutoPlaysOnEnter reports whether entering m immediately starts playing
 // feed video without the user picking a card first.
 func modeAutoPlaysOnEnter(m appMode) bool {
@@ -542,12 +541,16 @@ func (a *app) groupPrimary(g modeGroup) appMode {
 	return g.modes[0]
 }
 
-// triggerModeGroupKey handles Ctrl+1..Ctrl+5: 主页 / 哔哩哔哩 / YouTube / 抖音 / TikTok.
+// triggerModeGroupKey handles Ctrl+1..Ctrl+4: 主页 / 哔哩哔哩 / YouTube /
+// 抖音·TikTok (the merged entry, opened as the user picked it).
 func (a *app) triggerModeGroupKey(idx int) {
-	if idx < 0 || idx >= len(builtinModes) {
-		return
+	switch idx {
+	case 0, 1, 2:
+		a.shortAgg = false
+		a.switchMode(builtinModes[idx])
+	case 3, 4: // Ctrl+5 was TikTok's; it lands on the merged entry too
+		a.openShortEntry()
 	}
-	a.switchMode(builtinModes[idx])
 }
 
 func (l modeLayout) ordered() []appMode {
@@ -635,7 +638,7 @@ func (l *modeLayout) moveGroup(key string, d int) {
 }
 
 func (l *modeLayout) regroup(m appMode, group *string) {}
-func (l *modeLayout) renameGroup(from, to string)       {}
+func (l *modeLayout) renameGroup(from, to string)      {}
 
 func (l *modeLayout) hide(m appMode, hidden bool) {
 	if m == modeHome {
@@ -786,7 +789,9 @@ func brandBarLeft() float32 { return 20 }
 // along a player's top edge keeps, clear of the window's own buttons.
 func (a *app) windowButtonsInset(c *ui.Context, pad float32) (left, right float32) {
 	if !a.theater {
-		return pad, pad
+		// Title-bar rows always keep clear of the caption buttons; only
+		// the theater stage additionally insets for its own chrome.
+		return pad, captionInsetRight(c) + pad
 	}
 	bar := c.TitleBar()
 	rightInset := bar.Right

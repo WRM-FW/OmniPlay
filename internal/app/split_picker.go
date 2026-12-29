@@ -291,7 +291,7 @@ func (a *app) sidePickerHome(c *ui.Context, m appMode, w float32) {
 	st := splitPickLayout(w, a.hubPortrait(modeHubSource(m)))
 	if _, mainPlaying := a.playback(a.mode); mainPlaying && sideable(a.mode) {
 		mainTitle := a.modeTitle(a.mode)
-		b := ui.ButtonBase(c.Key("split-pin-main")).Row().Margin(4, st.pad+barGutter, 4, st.pad).Padding(10, 14).Gap(10).Radius(10).AlignItems(ui.Center).
+		b := ui.ButtonBase(c.Key("split-pin-main")).Row().Margin(4, st.pad+barGutter, 4, st.pad).Padding(10, 14).Gap(10).Radius(fluentRadiusCard).AlignItems(ui.Center).
 			FocusRing(false).Background(pal.raised).Border(1, pal.hairline).Label(tl("把主栏的 " + mainTitle + " 放到副栏"))
 		if b.Hovered() {
 			b.Background(pal.hover)
@@ -361,7 +361,7 @@ func (a *app) sideModeSwitcher(c *ui.Context) {
 	sideModes := a.visibleSideModes()
 	menuW := float32(296)
 	ui.PopoverBase(c.Key("split-side-mode-menu"), b, &open, func(panel ui.Element) {
-		panel.AttachTo(b, ui.AnchorBottomLeft, ui.AnchorTopLeft).Margin(6, 0, 0, 0).Padding(6).Gap(4).Width(menuW).Radius(12).
+		panel.AttachTo(b, ui.AnchorBottomLeft, ui.AnchorTopLeft).Margin(6, 0, 0, 0).Padding(6).Gap(4).Width(menuW).Radius(fluentRadiusCard).
 			Background(pal.popover).Border(1, pal.popoverBd).Shadow(0, 14, 34, -6, pal.cardShadow).Role(ui.RoleMenu).FocusGroup(ui.Vertical).
 			Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.97, Y: -4}, Exit: &ui.Motion{Scale: 0.98}})
 		panel.Children(func() {
@@ -618,7 +618,7 @@ func (a *app) sidePickerTile(c *ui.Context, section string, it hub.Item, st spli
 func (a *app) sidePickerCard(c *ui.Context, section string, it hub.Item) {
 	const thumbW, thumbH = float32(104), float32(104 * 9 / 16)
 	title := hubItemTitle(it)
-	b := ui.ButtonBase(c.Key("split-pick:"+section+":"+it.Key())).Row().Margin(0, 6).Padding(6, 8).Gap(10).Radius(10).
+	b := ui.ButtonBase(c.Key("split-pick:"+section+":"+it.Key())).Row().Margin(0, 6).Padding(6, 8).Gap(10).Radius(fluentRadiusCard).
 		AlignItems(ui.Center).Justify(ui.Start).FocusRing(false).Label(tl(title))
 	if b.Hovered() {
 		b.Background(pal.hover)

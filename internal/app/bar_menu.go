@@ -1,9 +1,9 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // barMenus is what the menus rising from the players' bars in a window share
@@ -131,7 +131,7 @@ func (a *app) barMenuRect(c *ui.Context, key string, anchor ui.Element, open *bo
 	return a.barPopover(c, key, open, func() ui.Element {
 		return ui.PopoverBase(c.Key(key), anchor, open, func(panel ui.Element) {
 			panel.AttachTo(anchor, ui.AnchorTop, ui.AnchorBottom).Margin(0, 0, 8, 0).Padding(5).Gap(1).Width(width).
-				Radius(10).Background(ui.Hex("#2b2b2e")).Border(0.5, ui.RGBA(255, 255, 255, 0.14)).Shadow(0, 8, 24, -4, ui.RGBA(0, 0, 0, 0.4)).
+				Radius(fluentRadiusCard).Background(pal.popover).Border(1, pal.popoverBd).Shadow(0, 8, 24, -4, pal.cardShadow).
 				Role(ui.RoleMenu).FocusGroup(ui.Vertical).
 				Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.96, Y: 4}, Exit: &ui.Motion{Scale: 0.98}})
 			if rect != nil && panel.Bounds().W > 0 {

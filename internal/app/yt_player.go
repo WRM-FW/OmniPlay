@@ -2,8 +2,13 @@ package app
 
 import (
 	"context"
+	"douyin/internal/aisub"
+	"douyin/internal/bili"
+	"douyin/internal/media"
+	"douyin/internal/yt"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"io"
 	"log"
 	"math"
@@ -14,11 +19,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/aisub"
-	"douyin/internal/bili"
-	"douyin/internal/media"
-	"douyin/internal/yt"
 )
 
 const (
@@ -2135,7 +2135,7 @@ func (a *app) ytWatchFoot(c *ui.Context, yp *ytPlayer, winH float32) {
 }
 
 func (a *app) ytActionPill(c *ui.Context, key, label string, active bool) bool {
-	btn := ui.ButtonBase(c.Key(key)).Height(32).PaddingX(12).Radius(16).Center().FocusRing(false).Label(tl(label))
+	btn := ui.ButtonBase(c.Key(key)).Height(32).PaddingX(12).Radius(fluentRadiusCard).Center().FocusRing(false).Label(tl(label))
 	if active {
 		btn.Background(pal.accent.Alpha(0.16)).Border(1, pal.accent.Alpha(0.45))
 	} else {
@@ -2150,7 +2150,7 @@ func (a *app) ytActionPill(c *ui.Context, key, label string, active bool) bool {
 // ytDrawer is the side panel as B 站's (biliDrawer): the channel, then the
 // chapters, comments and related videos under tabs, apart by hairlines.
 func (a *app) ytDrawer(c *ui.Context, y *ytApp, yp *ytPlayer, width float32) {
-	a.panelWidth(ui.Column(c.Key("yt-drawer")), width).MinHeight(0).Radius(12).Clip().
+	a.panelWidth(ui.Column(c.Key("yt-drawer")), width).MinHeight(0).Radius(fluentRadiusCard).Clip().
 		Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 		ui.Row(c.Key("yt-drawer-head")).Padding(12, 12, 12, 16).Gap(10).AlignItems(ui.Center).Children(func() {
 			name := ytFirstNonEmpty(yp.detail.Author, yp.video.Author, "YouTube 频道")

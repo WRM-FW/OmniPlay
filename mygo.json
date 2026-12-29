@@ -7,7 +7,7 @@
     "*.svg",
     "icon.png",
     "icon-light.png",
-    "icon-dark.png",
+    "icon-light.ico",
     "icon.ico"
   ]
 }

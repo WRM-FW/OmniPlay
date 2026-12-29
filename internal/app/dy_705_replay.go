@@ -93,7 +93,7 @@ func (a *app) replayList(c *ui.Context, p *page) {
 			if i == 0 || replayDate(p.list[i-1].v) != replayDate(v) {
 				ui.Text(c, tl(replayDate(v))).FontSize(15).FontWeight(boldWeight(700)).TextColor(pal.strong).Margin(10, 0, 8, 0)
 			}
-			b := ui.ButtonBase(c.Key("play")).Row().Label(rawStr(v.Desc)).AlignItems(ui.Center).Justify(ui.Start).Gap(14).Padding(8).Radius(12)
+			b := ui.ButtonBase(c.Key("play")).Row().Label(rawStr(v.Desc)).AlignItems(ui.Center).Justify(ui.Start).Gap(14).Padding(8).Radius(fluentRadiusCard)
 			if b.Hovered() {
 				b.Background(pal.hover)
 			}

@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
-	"fmt"
-	"strings"
-	"time"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/bili"
 	"douyin/internal/hub"
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"strings"
+	"time"
 )
 
 const (
@@ -330,7 +330,7 @@ func (a *app) biliLoadDynamicUps(d *biliDynamicState) {
 func (a *app) biliLoginRequiredCard(c *ui.Context, key, title, subtitle string) {
 	ui.Column(c.Key("bili-need-login:" + key)).Grow(1).Center().Padding(32).Gap(12).Children(func() {
 		if biliLogo != nil {
-			ui.Image(c, biliLogo).Size(44, 44).Radius(12).Fit(ui.Cover)
+			ui.Image(c, biliLogo).Size(44, 44).Radius(fluentRadiusCard).Fit(ui.Cover)
 		}
 		ui.Text(c, tl(title)).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong)
 		ui.Text(c, tl(subtitle)).FontSize(13).TextColor(pal.muted).TextAlign(ui.Center)
@@ -422,7 +422,7 @@ func (a *app) biliDynamicUps(c *ui.Context, b *biliApp, d *biliDynamicState, ins
 		Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 		ui.Scroll(c.Key("bili-dyn-ups-scroll")).Grow(1).MinHeight(0).FillWidth().Padding(6).Gap(2).Children(func() {
 			item(0, "全部动态", false, func() {
-				ui.Box(c).Size(28, 28).Shrink(0).Radius(14).Center().Background(pal.accent.Alpha(0.14)).Children(func() {
+				ui.Box(c).Size(28, 28).Shrink(0).Radius(fluentRadiusCard).Center().Background(pal.accent.Alpha(0.14)).Children(func() {
 					ui.Icon(c, iconFollow).Size(15, 15).TextColor(pal.accent)
 				})
 			})
@@ -1293,7 +1293,7 @@ func (a *app) biliSpaceView(c *ui.Context, b *biliApp, p *biliPage) {
 
 	// Authentic space.bilibili.com UP profile header card + underline sort tabs
 	ui.Column(c.Key(fmt.Sprintf("bili-space-head:%d", sp.mid))).Padding(12, inset+barGutter, 0, inset).Gap(10).Children(func() {
-		ui.Row(c).Padding(16, 20).Gap(16).Radius(10).AlignItems(ui.Center).
+		ui.Row(c).Padding(16, 20).Gap(16).Radius(fluentRadiusCard).AlignItems(ui.Center).
 			Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 			a.biliAvatar(c, b, prof.Avatar, prof.Name, 64)
 			ui.Column(c).Gap(5).Grow(1).Shrink(1).MinWidth(0).Children(func() {

@@ -220,7 +220,7 @@ func (r peResources) iconICO() ([]byte, error) {
 }
 
 // windowIcon is what the windows show: the user's icon, or nil for the
-// executable's (resources/icon.ico, the scheme-B dark cut; logoPNG is the
+// executable's (resources/icon.ico, the scheme-B light cut; logoPNG is the
 // same cut embedded). After 恢复默认 that is still the user's until a restart, so
 // the app's own is given then.
 func (a *app) windowIcon() []byte {

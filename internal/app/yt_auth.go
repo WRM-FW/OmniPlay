@@ -218,7 +218,7 @@ func (a *app) ytLoginDialog(c *ui.Context) {
 	open := y.loginOpen
 	ui.DialogBase(c.Key("yt-login-dlg"), &open, func(back, card ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.56))
-		card.Width(388).Padding(22, 24).Gap(14).Radius(18).
+		card.Width(388).Padding(22, 24).Gap(14).Radius(fluentRadiusControl).
 			AlignItems(ui.Center).Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 20, 48, -12, pal.cardShadow).Label(tl("登录 YouTube"))
 		dlgTheme := *c.Theme()
@@ -242,7 +242,7 @@ func (a *app) ytLoginDialog(c *ui.Context) {
 			// Primary one-click browser login button (opens pre-filled youtube.com/activate)
 			ready := !y.authLoading && y.authErr == "" && y.authActivateURL != "" &&
 				y.authStatus != yt.DeviceAuthExpired && y.authStatus != yt.DeviceAuthDenied
-			openBtn := ui.ButtonBase(c.Key("yt-auth-open-browser")).FillWidth().Height(40).Radius(20).
+			openBtn := ui.ButtonBase(c.Key("yt-auth-open-browser")).FillWidth().Height(40).Radius(fluentRadiusCard).
 				Center().Gap(8).FocusRing(false).Disabled(!ready).Label(tl("一键前往浏览器登录"))
 			if !ready {
 				openBtn.Background(pal.pillBg)
@@ -287,7 +287,7 @@ func (a *app) ytLoginDialog(c *ui.Context) {
 			}
 
 			// Crisp QR code with pure white quiet zone (scans straight to pre-filled activation URL)
-			ui.Box(c.Key("yt-qr-frame")).Size(196, 196).Padding(12).Radius(14).
+			ui.Box(c.Key("yt-qr-frame")).Size(196, 196).Padding(12).Radius(fluentRadiusCard).
 				Background(white).Border(1, pal.hairline).Center().Children(func() {
 				switch {
 				case y.authLoading:
@@ -318,7 +318,7 @@ func (a *app) ytLoginDialog(c *ui.Context) {
 
 			// Clean verification code badge with one-click copy (auto-filled by link, shown for reassurance)
 			if y.authUserCode != "" && y.authErr == "" {
-				ui.Row(c.Key("yt-code-pill")).Padding(6, 12).Gap(10).Radius(10).AlignItems(ui.Center).
+				ui.Row(c.Key("yt-code-pill")).Padding(6, 12).Gap(10).Radius(fluentRadiusCard).AlignItems(ui.Center).
 					Background(pal.hover).Border(1, pal.hairline).Children(func() {
 					ui.Text(c, tl("授权码")).FontSize(11.5).TextColor(pal.faint)
 					ui.Text(c, tl(strings.TrimSpace(y.authUserCode))).FontSize(14).FontWeight(boldWeight(700)).TextColor(pal.strong)
@@ -370,7 +370,7 @@ func (a *app) ytAccountDialog(c *ui.Context) {
 	acc := y.account
 	ui.DialogBase(c.Key("yt-acc-dlg"), &y.accountOpen, func(back, card ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.45))
-		card.Width(320).Padding(20, 22).Gap(14).Radius(16).
+		card.Width(320).Padding(20, 22).Gap(14).Radius(fluentRadiusCard).
 			AlignItems(ui.Stretch).Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 18, 44, -10, pal.cardShadow).Label(tl("YouTube 账号"))
 		dlgTheme := *c.Theme()
@@ -519,7 +519,7 @@ func (a *app) ytVerifyDialog(c *ui.Context) {
 	ui.DialogBase(c.Key("yt-verify-dlg"), &open, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.55))
 		w, h := c.Size()
-		panel.Width(min(560, w-48)).Height(min(720, h-48)).Radius(16).Clip().
+		panel.Width(min(560, w-48)).Height(min(720, h-48)).Radius(fluentRadiusCard).Clip().
 			Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 10, 30, -6, pal.cardShadow).Label(tl("登录 YouTube 完成验证"))
 		ui.Row(c).Height(52).PaddingX(18).Gap(12).AlignItems(ui.Center).Children(func() {

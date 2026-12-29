@@ -3,9 +3,12 @@ package app
 import (
 	"cmp"
 	"context"
+	"douyin/internal/dy"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"io"
 	"log"
 	"net/http"
@@ -15,9 +18,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 // A save to Downloads of a 抖音 or TikTok post is a job of 下载列表 (#272):
@@ -71,10 +71,10 @@ type dyDownloads struct {
 
 	pickingDir bool // 更改目录's folder picker is open (#366)
 
-	saveCover          bool            // persisted: 下载时保存封面 (#473)
-	saveDanmakuSub     bool            // persisted: 下载时保存字幕与弹幕 (#473)
-	danmakuFormat      string          // persisted: 弹幕保存格式 "", "both", "ass", "xml" (#473)
-	convertingASS      bool            // batch XML -> ASS conversion running in background (#473)
+	saveCover      bool   // persisted: 下载时保存封面 (#473)
+	saveDanmakuSub bool   // persisted: 下载时保存字幕与弹幕 (#473)
+	danmakuFormat  string // persisted: 弹幕保存格式 "", "both", "ass", "xml" (#473)
+	convertingASS  bool   // batch XML -> ASS conversion running in background (#473)
 }
 
 // dls are the downloads, which every window has together. Only whether
@@ -553,7 +553,7 @@ func downloadAllPill(c *ui.Context, label string, done, n int, running bool) boo
 	if running {
 		label = fmt.Sprintf("下载中 %d/%d · 取消", done, n)
 	}
-	b := ui.ButtonBase(c).Height(26).PaddingX(10).Gap(4).Radius(13).
+	b := ui.ButtonBase(c).Height(26).PaddingX(10).Gap(4).Radius(fluentRadiusCard).
 		AlignItems(ui.Center).FocusRing(false).Label(tl(label))
 	if running {
 		b.Background(pal.accent.Alpha(0.14)).Border(1, pal.accent.Alpha(0.45))
@@ -676,7 +676,7 @@ func (a *app) downloadsDialog(c *ui.Context) {
 	w, h := c.Size()
 	ui.DialogBase(c.Key("dy-downloads"), &a.dl.open, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.5))
-		panel.Width(min(660, w-32)).Height(min(540, h-32)).Radius(16).Padding(20).Gap(10).Background(pal.popover).Label(tl("下载列表"))
+		panel.Width(min(660, w-32)).Height(min(540, h-32)).Radius(fluentRadiusCard).Padding(20).Gap(10).Background(pal.popover).Label(tl("下载列表"))
 		ui.Row(c.Key("dy-downloads-head")).AlignItems(ui.Center).Gap(8).Children(func() {
 			ui.Text(c, tl("下载列表")).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 			active := func(j *dyDownloadJob) bool { return j.cancel != nil || j.queued }

@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"douyin/internal/bili"
+	"douyin/internal/media"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/png"
@@ -18,9 +21,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
-	"douyin/internal/media"
 )
 
 type stubBiliService struct {
@@ -947,13 +947,13 @@ func TestBiliModeSwitchLazyInitAndPersistence(t *testing.T) {
 		t.Fatalf("expected lazy bili init in Douyin mode, got initCalls=%d", initCalls)
 	}
 
-	// Cmd+3 enters MyBili mode (video community group primary).
-	tt.Key(ui.Cmd, ui.Key3)
+	// Cmd+2 enters Bilibili (Ctrl+1..4: 主页/哔哩哔哩/YouTube/抖音·TikTok).
+	tt.Key(ui.Cmd, ui.Key2)
 	tt.Frame()
-	if a.mode != modeBili || a.windowTitle() != "MyBili" || a.brandLogo() != biliLogo {
+	if a.mode != modeBili || a.windowTitle() != "哔哩哔哩" || a.brandLogo() != biliLogo {
 		t.Fatalf("mode=%v title=%q logo=%v", a.mode, a.windowTitle(), a.brandLogo())
 	}
-	if p := paletteFor(false, modeBili); p.accent != biliAccent {
+	if p := paletteFor(false, modeBili); p.badge != biliAccent || p.accent == biliAccent {
 		t.Fatalf("modeBili accent = %v, want %v", p.accent, biliAccent)
 	}
 	if initCalls != 1 {

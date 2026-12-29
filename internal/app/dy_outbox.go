@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"strings"
 	"sync"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // dyOutbox sends what the user asked Douyin to deliver (a share to a friend,
@@ -187,7 +187,7 @@ func (a *app) dmOutgoingBubbles(c *ui.Context, d *dms, chat string) {
 			continue
 		}
 		ui.Row(c.Key(fmt.Sprint("outgoing:", i))).Justify(ui.End).Children(func() {
-			ui.Column(c).MaxWidth(250).Padding(8, 12).Radius(12).Background(pal.accent.Alpha(0.6)).Gap(3).Children(func() {
+			ui.Column(c).MaxWidth(250).Padding(8, 12).Radius(fluentRadiusCard).Background(pal.accent.Alpha(0.6)).Gap(3).Children(func() {
 				a.chatText(c, strings.TrimSpace(o.text), 13.5, white).Selectable()
 				ui.Text(c, tl("发送中…")).FontSize(10).TextColor(ui.RGBA(255, 255, 255, 0.7))
 			})

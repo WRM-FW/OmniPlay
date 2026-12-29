@@ -3,8 +3,13 @@ package app
 import (
 	"bytes"
 	"context"
+	"douyin/internal/dy"
+	"douyin/internal/media"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"golang.org/x/image/draw"
 	"image"
 	"image/jpeg"
 	"os"
@@ -13,11 +18,6 @@ import (
 	"slices"
 	"time"
 	"unicode/utf8"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"golang.org/x/image/draw"
-	"douyin/internal/dy"
-	"douyin/internal/media"
 )
 
 type dmItem struct {
@@ -65,7 +65,7 @@ func (a *app) loadDMStickers(page *dmStickerPage, tab dy.StickerTab) {
 
 func (a *app) dmEmojiPicker(c *ui.Context, d *dms, id string, wrap, smile, input ui.Element) {
 	ui.PopoverBase(c.Key("dm-emoji-panel"), smile, &d.emojiOpen, func(panel ui.Element) {
-		panel.AttachTo(wrap, ui.AnchorTop, ui.AnchorBottom).Margin(8, 0, 8, 0).Width(336).Height(248).Padding(10).Radius(12).Gap(6).
+		panel.AttachTo(wrap, ui.AnchorTop, ui.AnchorBottom).Margin(8, 0, 8, 0).Width(336).Height(248).Padding(10).Radius(fluentRadiusCard).Gap(6).
 			Background(pal.raised).Border(1, pal.hover).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.16)).Label(tl("抖音表情"))
 		ui.Row(c).Gap(4).Children(func() {
 			for i, label := range []string{"表情", "互动表情", "收藏", "GIF"} {

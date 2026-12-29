@@ -1,9 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="resources/icon-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="resources/icon-light.png">
-    <img src="resources/icon-dark.png" width="160" alt="OmniPlay">
-  </picture>
+  <img src="resources/icon-light.png" width="160" alt="OmniPlay">
 </p>
 
 <h1 align="center">OmniPlay</h1>
@@ -44,10 +40,10 @@ Windows 11（64 位）。Mica 材质需要 Windows 11 22H2 或更高版本，低
 
 ```powershell
 $env:GOOS = "windows"; $env:GOARCH = "amd64"
-go build -o OmniPlay.exe .
+go build -ldflags "-H=windowsgui" -o OmniPlay.exe .
 ```
 
-产物为当前目录下的 `OmniPlay.exe`。带嵌入图标的打包构建（读取 `mygo.json` 与 `resources/` 下的方案 B 图标）：
+产物为当前目录下的 `OmniPlay.exe`（GUI 子系统，运行时无命令行窗口）。带嵌入图标的打包构建（读取 `mygo.json` 与 `resources/` 下的方案 B 浅色图标）：
 
 ```powershell
 ./scripts/build-windows.ps1 -Arch amd64

@@ -59,8 +59,8 @@ func TestAppIconPresets(t *testing.T) {
 	if a.taskMgrIcon == nil || appIcons[a.taskMgrIcon.preset].name != "哔哩哔哩" {
 		t.Fatalf("after a restart the icon is %+v", a.taskMgrIcon)
 	}
-	clickScrolled(t, tt, "OmniPlay 深色图标")
+	clickScrolled(t, tt, "OmniPlay图标")
 	if _, err := os.Stat(taskMgrIconFile(file)); a.taskMgrIcon != nil || !os.IsNotExist(err) {
-		t.Fatalf("OmniPlay 深色 left the icon: %v", err)
+		t.Fatalf("OmniPlay left the icon: %v", err)
 	}
 }

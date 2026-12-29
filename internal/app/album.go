@@ -2,15 +2,15 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
+	"douyin/internal/media"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"log"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
-	"douyin/internal/media"
 )
 
 // A 图文 post (dy.Video.Album) plays as a slideshow: each picture shows for
@@ -719,7 +719,7 @@ func (a *app) livePhotoBadge(c *ui.Context, s *slot) {
 		top += theaterDragH
 	}
 	done := a.clip != nil && a.clip.s == s && a.clip.done
-	b := ui.ButtonBase(c.Key("live-photo")).Absolute().Top(top).Left(14).Height(24).PaddingX(9).Gap(4).Radius(12).Row().AlignItems(ui.Center).
+	b := ui.ButtonBase(c.Key("live-photo")).Absolute().Top(top).Left(14).Height(24).PaddingX(9).Gap(4).Radius(fluentRadiusCard).Row().AlignItems(ui.Center).
 		FocusRing(false).Label(tl("再播一遍实况"))
 	b.Background(ui.RGBA(0, 0, 0, onOff[float32](b.Hovered(), 0.65, 0.45)))
 	b.Children(func() {
@@ -745,7 +745,7 @@ func (a *app) albumNav(c *ui.Context, s *slot, h, alpha float32, active bool) bo
 		label string
 		d     int
 	}{{"photo-prev", iconBack, "上一张", -1}, {"photo-next", iconNext, "下一张", 1}} {
-		b := ui.ButtonBase(c.Key(it.key)).Absolute().Top(max(0, h/2-20)).Size(40, 40).Radius(20).Center().FocusRing(false).Label(tl(it.label)).Opacity(alpha)
+		b := ui.ButtonBase(c.Key(it.key)).Absolute().Top(max(0, h/2-20)).Size(40, 40).Radius(fluentRadiusCard).Center().FocusRing(false).Label(tl(it.label)).Opacity(alpha)
 		if !active {
 			b.PassThrough()
 		}

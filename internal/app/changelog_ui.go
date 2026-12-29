@@ -502,7 +502,7 @@ func (a *app) changelogSettingsView(c *ui.Context) {
 }
 
 func (a *app) changelogReleaseCard(c *ui.Context, rel changelogRelease, isCurrent bool) {
-	ui.Column(c.Key("cl-card:"+rel.Version)).Radius(12).Background(pal.hover).Border(1, pal.hairline).
+	ui.Column(c.Key("cl-card:"+rel.Version)).Radius(fluentRadiusCard).Background(pal.hover).Border(1, pal.hairline).
 		Padding(14, 16, 14, 16).Gap(10).Children(func() {
 		// Card header: version badge + optional date + current tag
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {

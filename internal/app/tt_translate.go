@@ -2,10 +2,10 @@ package app
 
 import (
 	"container/list"
-	"strings"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/dy"
 	"douyin/internal/tiktok"
+	"github.com/egoist/mygo/ui"
+	"strings"
 )
 
 // Automatic translation for TikTok captions and comments (#1190).
@@ -377,7 +377,7 @@ func (a *app) ttCommentAutoTranslateBar(c *ui.Context, sh *sheet) {
 	chipLabel := onOff(a.ttAutoTranslate, "自动翻译：开", "自动翻译：关")
 	ui.Row(c.Key("tt-auto-trans-bar")).Padding(6, cmPadX, 6, cmPadX).Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, tl(status)).FontSize(12).TextColor(pal.muted).Grow(1).SingleLine()
-		btn := ui.ButtonBase(c.Key("tt-auto-trans-toggle")).Height(24).PaddingX(10).Radius(12).Center().
+		btn := ui.ButtonBase(c.Key("tt-auto-trans-toggle")).Height(24).PaddingX(10).Radius(fluentRadiusCard).Center().
 			FocusRing(false).Cursor(ui.CursorPointer).Label(tl(chipLabel))
 		bg := onOff(pal.dark, ui.RGBA(255, 255, 255, 0.06), ui.RGBA(17, 20, 30, 0.05))
 		if a.ttAutoTranslate {

@@ -2,9 +2,9 @@ package app
 
 import (
 	"context"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/bili"
 	"douyin/internal/media"
+	"github.com/egoist/mygo/ui"
 )
 
 // A playlist or UGC season can replace the entire player between entries.
@@ -52,7 +52,7 @@ func biliListeningStage(c *ui.Context, b *biliApp, cover, title, author string, 
 		Gradient(ui.RGB(29, 33, 46), ui.RGB(10, 12, 18), 165).PassThrough().Children(func() {
 		if art != nil {
 			h := min(float32(200), bounds.W*0.4, max(float32(54), bounds.H-190))
-			ui.Image(c, art).Size(h*16/9, h).Fit(ui.Cover).Radius(10)
+			ui.Image(c, art).Size(h*16/9, h).Fit(ui.Cover).Radius(fluentRadiusCard)
 		}
 		ui.Text(c, tl(title)).FontSize(16).FontWeight(boldWeight(600)).SingleLine().TextColor(white)
 		if author != "" {

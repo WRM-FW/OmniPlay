@@ -107,7 +107,7 @@ func (a *app) threeColPanel(c *ui.Context, sh *sheet, w float32) {
 	if f := sh.feed(t); len(f.items) == 0 && f.page == nil && !f.busy && !f.done && f.msg == "" {
 		a.moreFeed(sh, t)
 	}
-	panel := ui.Column(c.Key("three-col-left")).Width(w).Radius(12).Clip().Background(pal.raised)
+	panel := ui.Column(c.Key("three-col-left")).Width(w).Radius(fluentRadiusCard).Clip().Background(pal.raised)
 	resizing := false
 	panel.Children(func() {
 		ui.Row(c.Key("three-col-tabs")).Padding(10, 14, 6, 14).Gap(12).AlignItems(ui.Center).Children(func() {

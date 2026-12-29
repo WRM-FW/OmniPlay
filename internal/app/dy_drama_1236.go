@@ -1,9 +1,9 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
 	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // Creator profile short-drama tab, episode playback handoff, and enhanced
@@ -327,7 +327,7 @@ func (a *app) dyDramaEpisodeCard(c *ui.Context, p *page, idx int, s *slot) {
 		Label(rawStr(firstNonEmptyStr(v.Desc, fmt.Sprintf("第 %d 集", v.Mix.Episode)))).
 		Cursor(ui.CursorPointer).Grow(1).Basis(0).MinWidth(0)
 	b.Children(func() {
-		ui.Box(c).AspectRatio(portraitCovers.ratio()).Radius(10).Clip().Background(pal.well).Children(func() {
+		ui.Box(c).AspectRatio(portraitCovers.ratio()).Radius(fluentRadiusCard).Clip().Background(pal.well).Children(func() {
 			if bmp := a.img.getSized(a.cardCover(p, v), coverEdge); bmp != nil {
 				ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Cover).Opacity(coverOpacity).Transition(coverFadeFor(bmp))
 			}
@@ -382,7 +382,7 @@ func (a *app) dyDramaCard(c *ui.Context, d dy.Drama, collectedMode bool) {
 		if collectedMode && st.Finished {
 			coverOpacity = 0.72
 		}
-		ui.Box(c).AspectRatio(portraitCovers.ratio()).Radius(10).Clip().Background(pal.well).Children(func() {
+		ui.Box(c).AspectRatio(portraitCovers.ratio()).Radius(fluentRadiusCard).Clip().Background(pal.well).Children(func() {
 			if bmp := a.img.getSized(d.Cover, coverEdge); d.Cover != "" && bmp != nil {
 				ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Cover).Opacity(coverOpacity).Transition(coverFadeFor(bmp))
 			}

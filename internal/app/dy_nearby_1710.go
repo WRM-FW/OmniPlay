@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"strings"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // nearbyPage is 同城, of the city picked in its top bar.
@@ -103,7 +103,7 @@ func (a *app) cityPicker(c *ui.Context) {
 		a.openCityMenu()
 	}
 	ui.PopoverBase(c.Key("dy-city-menu"), b, &m.open, func(panel ui.Element) {
-		panel.Width(340).MarginTop(4).Padding(12).Gap(10).Radius(12).Background(pal.popover).
+		panel.Width(340).MarginTop(4).Padding(12).Gap(10).Radius(fluentRadiusCard).Background(pal.popover).
 			Border(1, pal.popoverBd).Shadow(0, 10, 28, -6, pal.cardShadow).Role(ui.RoleDialog).Label(tl("切换同城城市"))
 		pick := func(city dy.City) {
 			m.open = false

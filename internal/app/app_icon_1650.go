@@ -10,16 +10,14 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// appIcons are the icons 应用图标 offers (#1650): OmniPlay's scheme-B logo
-// in its dark cut (the exe's own, first and default) and light cut, then
-// the four platforms. The bytes are the PNG cuts logo.go embeds beside
-// logoLight/logoDark and the platform bitmaps.
+// appIcons are the icons 应用图标 offers (#1650): OmniPlay's scheme-B light
+// logo (the exe's own, first and default), then the platforms' official
+// icons.
 var appIcons = []struct {
 	name string
 	logo []byte
 }{
-	{"OmniPlay 深色", logoDarkPNG},
-	{"OmniPlay 浅色", logoLightPNG},
+	{"OmniPlay", logoLightPNG},
 	{"哔哩哔哩", biliLogoPNG},
 	{"YouTube", youtubeLogoPNG},
 	{"抖音", douyinLogoPNG},
@@ -89,7 +87,7 @@ func (a *app) appIconRow(s *settingsUI) {
 			for i, preset := range appIcons {
 				current := icon == nil && i == 0 || icon != nil && i > 0 && icon.preset == i
 				label := fmt.Sprintf(tl(onOff(current, "%s图标（当前）", "%s图标")), tl(preset.name))
-				b := ui.ButtonBase(s.c.Key(fmt.Sprintf("appIcon%d", i))).Column().Size(64, 62).Gap(4).Radius(10).
+				b := ui.ButtonBase(s.c.Key(fmt.Sprintf("appIcon%d", i))).Column().Size(64, 62).Gap(4).Radius(fluentRadiusCard).
 					AlignItems(ui.Center).Justify(ui.Center).Label(rawStr(label))
 				switch {
 				case current:

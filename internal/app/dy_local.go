@@ -5,10 +5,15 @@ import (
 	"cmp"
 	"crypto/rand"
 	"crypto/sha256"
+	"douyin/internal/dy"
+	"douyin/internal/media"
+	"douyin/internal/tiktok"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"hash/fnv"
 	"image"
 	"io/fs"
@@ -24,11 +29,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/media"
-	"douyin/internal/tiktok"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 // 本地 (#273) is the videos of folders on this computer, flicked through as
@@ -774,7 +774,7 @@ func (a *app) localCard(c *ui.Context, p *page, i int, s *slot) ui.Element {
 	b := ui.ButtonBase(c).Column().AlignItems(ui.Stretch).Justify(ui.Start).Gap(8).FocusRing(false).Label(tl(s.v.Desc))
 	b.Children(func() {
 		tint := localTint(filepath.Dir(path))
-		ui.Box(c).AspectRatio(portraitCovers.ratio()).Radius(10).Clip().Gradient(tint[0], tint[1], 160).Children(func() {
+		ui.Box(c).AspectRatio(portraitCovers.ratio()).Radius(fluentRadiusCard).Clip().Gradient(tint[0], tint[1], 160).Children(func() {
 			if bmp := a.localCover(s.v); bmp != nil {
 				ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Cover).Transition(coverFadeFor(bmp))
 			}
@@ -894,7 +894,7 @@ func (a *app) localCategoryMenu(c *ui.Context, anchor ui.Element, s *slot) {
 	}
 	ui.PopoverBase(c.Key("local-categories"), anchor, &l.catOpen, func(panel ui.Element) {
 		panel.AttachTo(anchor, ui.AnchorCenter, ui.AnchorRight).Margin(0, 34, 0, 0).
-			Width(260).Padding(12).Gap(6).Radius(12).Background(vid.popover).
+			Width(260).Padding(12).Gap(6).Radius(fluentRadiusCard).Background(vid.popover).
 			Border(1, vid.hairline).Shadow(0, 8, 24, -4, ui.RGBA(0, 0, 0, 0.35)).
 			Role(ui.RoleDialog).Label(tl("设置分类"))
 		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
@@ -949,7 +949,7 @@ func (a *app) localDialogs(c *ui.Context) {
 		title := onOff(runtime.GOOS == "darwin", "把这个视频移入废纸篓？", "把这个视频移入回收站？")
 		ui.DialogBase(c.Key("local-trash"), &open, func(back, panel ui.Element) {
 			back.Background(ui.RGBA(0, 0, 0, 0.5))
-			panel.Width(min(440, w-32)).Radius(16).Padding(20).Gap(10).Background(pal.popover).Label(tl(title))
+			panel.Width(min(440, w-32)).Radius(fluentRadiusCard).Padding(20).Gap(10).Background(pal.popover).Label(tl(title))
 			ui.Text(c, tl(title)).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			ui.Text(c, tl(filepath.Base(localVideoPath(s.v)))).FontSize(13.5).TextColor(pal.text).MaxLines(3)
 			ui.Text(c, tl(onOff(runtime.GOOS == "darwin", "可以在废纸篓里恢复。再按一次删除快捷键也会移入。", "可以在回收站里恢复。再按一次删除快捷键也会移入。"))).FontSize(12.5).TextColor(pal.muted)
@@ -984,7 +984,7 @@ func (a *app) localDialogs(c *ui.Context) {
 	}
 	ui.DialogBase(c.Key("local-manage"), &l.manageOpen, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.5))
-		panel.Width(min(480, w-32)).MaxHeight(h - 32).Radius(16).Padding(20).Gap(10).Background(pal.popover).Label(tl("管理分类"))
+		panel.Width(min(480, w-32)).MaxHeight(h - 32).Radius(fluentRadiusCard).Padding(20).Gap(10).Background(pal.popover).Label(tl("管理分类"))
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, tl("管理分类")).FontSize(17).FontWeight(boldWeight(700)).TextColor(pal.strong).Grow(1)
 			if iconButton(c.Key("local-manage-close"), iconClose, 16, pal.muted, "关闭").Clicked() {

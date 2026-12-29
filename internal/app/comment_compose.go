@@ -3,8 +3,14 @@ package app
 import (
 	"bytes"
 	"cmp"
+	"douyin/internal/dy"
+	"douyin/internal/tiktok"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"golang.org/x/image/draw"
+	_ "golang.org/x/image/webp"
 	"image"
 	_ "image/gif"
 	"image/jpeg"
@@ -17,12 +23,6 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
-	"douyin/internal/dy"
-	"douyin/internal/tiktok"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"golang.org/x/image/draw"
-	_ "golang.org/x/image/webp"
 )
 
 var tiktokUnicodeEmojis = []string{
@@ -523,7 +523,7 @@ func (a *app) commentComposer(c *ui.Context, sh *sheet) {
 		canSend := !d.sending && (text != "" || d.image != nil) && charCount <= commentMaxChars
 
 		var composeRow, emojiBtn ui.Element
-		composeRow = ui.Row(c.Key("compose-row")).Gap(4).Padding(5, 6, 5, 10).Radius(10).Background(pal.hover).AlignItems(ui.Center)
+		composeRow = ui.Row(c.Key("compose-row")).Gap(4).Padding(5, 6, 5, 10).Radius(fluentRadiusCard).Background(pal.hover).AlignItems(ui.Center)
 		composeRow.Children(func() {
 			in := ui.TextInputBufferBase(c.Key("comment-input"), &d.buf).Bind(&d.input).
 				Grow(1).Shrink(1).MinWidth(0).Height(28).
@@ -647,7 +647,7 @@ func (a *app) commentComposer(c *ui.Context, sh *sheet) {
 			}
 			pop := ui.PopoverBase(c.Key("comment-mention-popover"), composeRow, &d.mention.open, func(panel ui.Element) {
 				panel.AttachTo(wrap, ui.AnchorTop, ui.AnchorBottom).Margin(8, 0, 8, 0).
-					Width(336).Height(236).Padding(8).Radius(12).
+					Width(336).Height(236).Padding(8).Radius(fluentRadiusCard).
 					Background(pal.raised).Border(1, pal.hover).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.16)).Label(tl("选择好友"))
 				if len(friends) > 0 {
 					if panel.OverlayShortcut(0, ui.KeyDown) {
@@ -721,7 +721,7 @@ func (a *app) commentComposer(c *ui.Context, sh *sheet) {
 			ui.PopoverBase(c.Key("comment-emoji-popover"), emojiBtn, &d.emojiOpen, func(panel ui.Element) {
 				popLabel := onOff(a.isTikTok(), "常用表情", "抖音表情")
 				panel.AttachTo(wrap, ui.AnchorTop, ui.AnchorBottom).Margin(8, 0, 8, 0).
-					Width(336).Height(224).Padding(10).Radius(12).
+					Width(336).Height(224).Padding(10).Radius(fluentRadiusCard).
 					Background(pal.raised).Border(1, pal.hover).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.16)).Label(tl(popLabel))
 				if a.isTikTok() {
 					ui.Scroll(c.Key("emoji-grid-scroll")).Fill().Children(func() {

@@ -41,17 +41,21 @@ const (
 // pal is the window's colors, light or dark as the user chose (a.view sets
 // it as each frame starts); vid is what sits over a video, always dark.
 var pal, vid = darkPal, palette{
-	bg:       ui.Hex("#161823"),
-	raised:   ui.Hex("#21232e"),
-	popover:  ui.Hex("#252632"),
-	text:     ui.RGBA(255, 255, 255, 0.92),
-	muted:    ui.RGBA(255, 255, 255, 0.6),
-	faint:    ui.RGBA(255, 255, 255, 0.36),
-	strong:   white,
-	hairline: ui.RGBA(255, 255, 255, 0.08),
-	hover:    ui.RGBA(255, 255, 255, 0.06),
-	press:    ui.RGBA(255, 255, 255, 0.1),
-	accent:   ui.Hex("#fe2c55"),
+	bg:         ui.Hex("#161823"),
+	raised:     ui.Hex("#21232e"),
+	popover:    ui.Hex("#252632"),
+	text:       ui.RGBA(255, 255, 255, 0.92),
+	muted:      ui.RGBA(255, 255, 255, 0.6),
+	faint:      ui.RGBA(255, 255, 255, 0.36),
+	strong:     white,
+	hairline:   ui.RGBA(255, 255, 255, 0.08),
+	hover:      ui.RGBA(255, 255, 255, 0.06),
+	press:      ui.RGBA(255, 255, 255, 0.1),
+	accent:     ui.Hex("#4cc2ff"),
+	accentText: ui.Hex("#000000"),
+	badge:      ui.Hex("#4cc2ff"),
+	layerHover: ui.Hex("#323232"),
+	micaTint:   ui.RGBA(32, 32, 32, 0.72),
 }
 
 // systemUIFont is the Windows 11 UI font stack; appFont defaults to it.
@@ -435,12 +439,25 @@ func (a *app) navVisible() bool {
 func (a *app) view(c *ui.Context) {
 	defer a.holdSettings()()
 	a.beginMenus(&a.menus)
-	if want := a.paletteFor(a.effectiveIsDark(), a.mode); pal.dark != want.dark || pal.accent != want.accent {
+	if sys := c.Theme().Accent; sys != (ui.Color{}) {
+		sysAccent = sys // the Windows system accent drives every chosen/focused surface
+	}
+	if want := a.paletteFor(a.effectiveIsDark(), a.mode); pal.dark != want.dark || pal.accent != want.accent || pal.badge != want.badge {
 		pal = want
 	}
 	a.syncThemeSource()
 	t := onOff(pal.dark, baseDark, baseLight)
+	// The Fluent design system drives MyGo's own controls too (Switch,
+	// Select, Button, menus, toasts): card surface, hairline stroke,
+	// system accent with its hover/pressed shades.
 	t.Background, t.Text, t.TextMuted = ui.Color{}, pal.text, pal.muted
+	t.Surface, t.SurfaceHover, t.SurfacePressed = pal.raised, pal.layerHover, pal.press
+	t.Border = pal.hairline
+	t.Accent, t.AccentText = pal.accent, pal.accentText
+	t.AccentHover = pal.accent.Mix(pal.text, 0.12)
+	t.AccentPressed = pal.accent.Mix(pal.bg, 0.18)
+	t.InactiveAccent = pal.accent
+	t.Danger = pal.danger
 	if a.win != nil && a.winBg != pal.bgHex { // what shows as the window resizes, before a frame
 		a.winBg = pal.bgHex
 		a.win.SetBackgroundColor(pal.bgHex)
@@ -513,10 +530,7 @@ func (a *app) view(c *ui.Context) {
 		a.browserTickBackgroundTabs(a.clockNow())
 		a.browserApplyPendingActiveContext()
 	}
-	if sys := c.Theme().Accent; sys != (ui.Color{}) { // the Windows system accent, not the platform badge color
-		t.Accent = sys
-	}
-	t.Inverse, t.InverseText = onOff(pal.dark, white, ui.Hex("#11141e")), onOff(pal.dark, ui.Hex("#11141e"), white) // toasts': by default the text is the Background, clear here
+	t.Inverse, t.InverseText = pal.raised, pal.text // toasts': by default the text is the Background, clear here
 	t.Selection = t.Accent.Alpha(0.35)
 	t.Font = a.themeFont()
 	c.SetTheme(&t)
@@ -700,6 +714,10 @@ func (a *app) view(c *ui.Context) {
 			a.browserNewTabView(c)
 			return
 		}
+		if a.shortAgg {
+			a.shortAggView(c)
+			return
+		}
 		if a.mode == modeHome {
 			a.homeView(c)
 			return
@@ -880,16 +898,7 @@ func (a *app) view(c *ui.Context) {
 		// page is ever under it; the content box takes what is left and
 		// the stage (flex Grow) sizes to it. Browser-tabs chrome wraps
 		// inside the content box, nav still at the window's left.
-		if a.navVisible() {
-			ui.Row(c.Key("shell")).Fill().AlignItems(ui.Stretch).Children(func() {
-				a.navView(c)
-				ui.Box(c.Key("shell-content")).Grow(1).MinWidth(0).MinHeight(0).Clip().Children(func() {
-					a.browserWrapContent(c, stage)
-				})
-			})
-		} else {
-			a.browserWrapContent(c, stage)
-		}
+		a.navShell(c, func() { a.browserWrapContent(c, stage) })
 		a.autoScrollFrame(c, root)
 		a.gestureFrame(c, root)
 	})
@@ -953,6 +962,7 @@ func (a *app) view(c *ui.Context) {
 	a.hubOverlay(c) // 历史 / 全部来源搜索, over whichever mode shows
 	a.bookmarkPickerDialog(c, nil)
 	a.quitConfirmDialog(c)
+	a.closeChoiceDialog(c)
 	if !a.pipOn { // 小窗 shows it, over the video
 		a.indicator.elsewhere(c)
 	}
@@ -1166,7 +1176,7 @@ func (a *app) pageBody(c *ui.Context, p *page, beside bool) {
 // the frame before: the buttons are as many and as wide as the mode, the
 // login, the update and the OS make them, which no number kept here knows.
 const (
-	topGap      = 12  // the least between the field and either side
+	topGap      = 16  // the least between the field and either side
 	searchMinW  = 200 // the field's least, which a long title gives way to
 	searchMaxW  = 460
 	searchIconW = 250 // narrower, its 搜索 button an icon alone
@@ -1177,7 +1187,10 @@ const (
 // the room allows, against the buttons at the right.
 func (a *app) searchField(c *ui.Context) (left, width float32) {
 	w, _ := a.roomSize(c)
-	l, r := a.topLeftEnd, a.topRightX
+	// Measured bounds are window coordinates; the field is laid out in
+	// content coordinates, right of the NavigationView pane.
+	nav := a.navWidthFor(c)
+	l, r := a.topLeftEnd-nav, a.topRightX-nav
 	if l <= 0 { // not laid out yet: the brand's width
 		l = brandBarLeft() + 150
 	}
@@ -1234,7 +1247,7 @@ func (a *app) searchDropdownPosition(c *ui.Context, field ui.Element) (left, wid
 // brand switcher and refresh button to overflow under the search field.
 func (a *app) topLeftMax(c *ui.Context) float32 {
 	w, _ := a.roomSize(c)
-	r := a.topRightX
+	r := a.topRightX - a.navWidthFor(c)
 	if r <= 0 {
 		r = w - 330
 	}
@@ -2952,7 +2965,7 @@ func (a *app) drawSeekBuffering(c *ui.Context, s *slot, at time.Duration) {
 		return
 	}
 	ui.Column(c.Key("seek-buffering")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().PassThrough().Children(func() {
-		ui.Row(c).Height(34).PaddingX(16).Radius(17).AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.62)).Children(func() {
+		ui.Row(c).Height(34).PaddingX(16).Radius(fluentRadiusControl).AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.62)).Children(func() {
 			ui.Text(c, tl("正在缓冲…")).FontSize(13).FontWeight(boldWeight(600)).TextColor(white)
 		})
 	})
@@ -7665,10 +7678,12 @@ func iconButton(c *ui.Context, icon *ui.SVG, size float32, color ui.Color, label
 // iconButtonWith is iconButton, drawing its icon with draw, so a refresh
 // button can turn its icon instead of shrinking it.
 func iconButtonWith(c *ui.Context, icon *ui.SVG, size float32, color ui.Color, label string, draw func(*ui.Context, ui.Element, *ui.SVG, float32) ui.Element) ui.Element {
-	b := ui.ButtonBase(c).Size(size+16, size+16).Center().Radius(999).Label(tl(label)).TextColor(color).FocusRing(false)
+	b := ui.ButtonBase(c).Size(size+16, size+16).Center().Radius(fluentRadiusNav).Label(tl(label)).TextColor(color).FocusRing(false)
 	bg := ui.Transparent
-	if b.Hovered() {
-		bg = ui.RGBA(128, 128, 128, 0.2)
+	if b.Pressed() {
+		bg = pal.press
+	} else if b.Hovered() {
+		bg = pal.hover
 	}
 	b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
 	return b.Children(func() { draw(c, b, icon, size) })
@@ -7679,9 +7694,6 @@ func iconButtonWith(c *ui.Context, icon *ui.SVG, size float32, color ui.Color, l
 // (2026-11-19: 50 ms after) and, on the rail, would shrink the count with it.
 func pressedIcon(c *ui.Context, b ui.Element, icon *ui.SVG, size float32) ui.Element {
 	pose := ui.Pose{}
-	if b.Pressed() {
-		pose.Scale = 0.88
-	}
 	return ui.Icon(c, icon).Size(size, size).AnimatePose(pose, ui.Snappy)
 }
 

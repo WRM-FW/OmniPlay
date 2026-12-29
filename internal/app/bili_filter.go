@@ -2,16 +2,16 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"encoding/json"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"log"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 const (
@@ -657,11 +657,11 @@ func (a *app) biliRecSourceToggle(c *ui.Context, b *biliApp, scope string) {
 		{biliRecSourceApp, "App 推荐", "使用哔哩哔哩移动端个性化推荐接口"},
 		{biliRecSourceWeb, "网页推荐", "使用哔哩哔哩网页端推荐接口"},
 	}
-	ui.Row(c.Key("bili-rec-src:"+scope)).Height(32).Padding(3, 4).Gap(2).Radius(16).AlignItems(ui.Center).
+	ui.Row(c.Key("bili-rec-src:"+scope)).Height(32).Padding(3, 4).Gap(2).Radius(fluentRadiusCard).AlignItems(ui.Center).
 		Background(pal.pillBg).Border(1, pal.pillBorder).Shrink(0).Children(func() {
 		for _, opt := range opts {
 			active := cur == opt.key
-			btn := ui.ButtonBase(c.Key("brecsrc:" + scope + ":" + opt.key)).Height(26).PaddingX(10).Radius(13).
+			btn := ui.ButtonBase(c.Key("brecsrc:" + scope + ":" + opt.key)).Height(26).PaddingX(10).Radius(fluentRadiusCard).
 				Center().FocusRing(false).Label(tl(opt.label)).Tooltip(tl(opt.tip))
 			switch {
 			case active:
@@ -690,7 +690,7 @@ func (a *app) biliFilterManageButton(c *ui.Context, b *biliApp, scope string) {
 	if count > 0 {
 		label = fmt.Sprintf("屏蔽管理 (%d)", count)
 	}
-	btn := ui.ButtonBase(c.Key("bili-filter-btn:" + scope)).Row().Height(32).PaddingX(11).Gap(5).Radius(16).
+	btn := ui.ButtonBase(c.Key("bili-filter-btn:" + scope)).Row().Height(32).PaddingX(11).Gap(5).Radius(fluentRadiusCard).
 		AlignItems(ui.Center).FocusRing(false).Label(tl(label)).Tooltip(tl("管理已拉黑的 UP 主与减少推荐的内容")).Shrink(0)
 	if count > 0 {
 		btn.Background(onOff(btn.Hovered(), pal.accent.Alpha(0.18), pal.pillBg)).Border(1, pal.accent.Alpha(0.35))
@@ -716,7 +716,7 @@ func (a *app) biliSettingsSection(c *ui.Context) {
 	f := b.filter
 
 	ui.Column(c.Key("bili-settings-sec")).Gap(14).AlignItems(ui.Stretch).Children(func() {
-		ui.Row(c.Key("bili-set-rec-row")).Padding(10, 12).Radius(10).AlignItems(ui.Center).
+		ui.Row(c.Key("bili-set-rec-row")).Padding(10, 12).Radius(fluentRadiusCard).AlignItems(ui.Center).
 			Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 			ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
 				ui.Text(c, tl("首页推荐源")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.strong)
@@ -726,7 +726,7 @@ func (a *app) biliSettingsSection(c *ui.Context) {
 		})
 
 		// Blocked UP authors
-		ui.Column(c.Key("bili-set-blocked-ups")).Padding(12).Gap(8).Radius(10).
+		ui.Column(c.Key("bili-set-blocked-ups")).Padding(12).Gap(8).Radius(fluentRadiusCard).
 			Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 			ui.Row(c).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, tl(fmt.Sprintf("已拉黑 UP 主 (%d)", len(f.BlockedAuthors)))).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1)
@@ -763,7 +763,7 @@ func (a *app) biliSettingsSection(c *ui.Context) {
 		})
 
 		// Muted topics / partitions / tags
-		ui.Column(c.Key("bili-set-muted-topics")).Padding(12).Gap(8).Radius(10).
+		ui.Column(c.Key("bili-set-muted-topics")).Padding(12).Gap(8).Radius(fluentRadiusCard).
 			Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 			ui.Text(c, tl(fmt.Sprintf("减少推荐的内容 (%d)", len(f.MutedTopics)))).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(pal.strong)
 			if len(f.MutedTopics) == 0 {
@@ -772,7 +772,7 @@ func (a *app) biliSettingsSection(c *ui.Context) {
 				ui.Row(c.Key("bili-muted-wrap")).Wrap().Gap(8).Children(func() {
 					for _, tp := range f.MutedTopics {
 						topic := tp
-						chipBtn := ui.ButtonBase(c.Key("bmute-rm:"+topic)).Row().Height(28).Padding(0, 8, 0, 10).Gap(6).Radius(14).
+						chipBtn := ui.ButtonBase(c.Key("bmute-rm:"+topic)).Row().Height(28).Padding(0, 8, 0, 10).Gap(6).Radius(fluentRadiusCard).
 							AlignItems(ui.Center).FocusRing(false).Label(tl(fmt.Sprintf("移除屏蔽标签 %s", topic)))
 						chipBtn.Background(onOff(chipBtn.Hovered(), pal.hover, pal.pillBg)).Border(1, pal.pillBorder).Children(func() {
 							ui.Text(c, tl(topic)).FontSize(12).TextColor(pal.text).SingleLine()
@@ -787,7 +787,7 @@ func (a *app) biliSettingsSection(c *ui.Context) {
 		})
 
 		// Disliked videos history counter + reset
-		ui.Row(c.Key("bili-set-disliked-row")).Padding(10, 12).Radius(10).AlignItems(ui.Center).
+		ui.Row(c.Key("bili-set-disliked-row")).Padding(10, 12).Radius(fluentRadiusCard).AlignItems(ui.Center).
 			Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 			ui.Text(c, tl(fmt.Sprintf("已标记不感兴趣视频：%d 条", len(f.DislikedVideos)))).FontSize(12.5).TextColor(pal.muted).Grow(1)
 			clr := ui.Button(c.Key("bili-clear-disliked"), tl("清空记录")).Disabled(len(f.DislikedVideos) == 0)
@@ -806,7 +806,7 @@ func (a *app) biliFilterDialog(c *ui.Context) {
 	w, h := c.Size()
 	ui.DialogBase(c.Key("bili-filter-dlg"), &b.filterOpen, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.5))
-		panel.Width(min(540, w-32)).MaxHeight(min(580, h-32)).Padding(20, 22).Gap(12).Radius(16).
+		panel.Width(min(540, w-32)).MaxHeight(min(580, h-32)).Padding(20, 22).Gap(12).Radius(fluentRadiusCard).
 			AlignItems(ui.Stretch).Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 18, 44, -10, pal.cardShadow).Label(tl("推荐与屏蔽管理"))
 		ui.Row(c.Key("bili-filter-dlg-head")).AlignItems(ui.Center).Children(func() {

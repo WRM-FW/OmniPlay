@@ -1,8 +1,8 @@
 package app
 
 import (
-	"math"
 	"github.com/egoist/mygo/ui"
+	"math"
 )
 
 // Mouse gestures (#1130), as Edge has them: with 鼠标手势 on in 设置, the
@@ -256,7 +256,7 @@ func gestureHUD(c *ui.Context, g *mouseGesture) {
 		}).
 		Children(func() {
 			ui.Row(c.Key("mouse-gesture-hud")).Absolute().Left(at.X+18).Top(at.Y+18).Gap(8).Padding(8, 14).
-				AlignItems(ui.Center).Radius(18).Background(pal.popover).Border(1, pal.popoverBd).
+				AlignItems(ui.Center).Radius(fluentRadiusControl).Background(pal.popover).Border(1, pal.popoverBd).
 				Shadow(0, 4, 12, -2, pal.dockShadow).PassThrough().Children(func() {
 				ui.Text(c, tl(arrows)).FontSize(18).FontWeight(boldWeight(700)).TextColor(color).PassThrough()
 				ui.Text(c, tl(label)).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.strong).PassThrough()

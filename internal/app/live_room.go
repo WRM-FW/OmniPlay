@@ -2,14 +2,14 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
+	"douyin/internal/hub"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
-	"douyin/internal/hub"
 )
 
 type liveRoomView struct {
@@ -358,7 +358,7 @@ func (a *app) liveLotteryBadge(c *ui.Context, lottery dy.LiveLottery) {
 }
 
 func (a *app) liveMessagePanel(c *ui.Context, chat *liveRoomView) {
-	a.panelWidth(ui.Column(c.Key("live-messages:"+chat.room.WebRID)), 316).Radius(12).Clip().Background(pal.raised).Children(func() {
+	a.panelWidth(ui.Column(c.Key("live-messages:"+chat.room.WebRID)), 316).Radius(fluentRadiusCard).Clip().Background(pal.raised).Children(func() {
 		ui.Row(c).Padding(12, 14).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, tl("直播互动")).FontSize(14).FontWeight(boldWeight(700)).Grow(1)
 			if !chat.signedIn {
@@ -462,7 +462,7 @@ func (a *app) liveFullscreenCommentInput(c *ui.Context, width, barHeight float32
 	cardWidth := min(float32(520), max(float32(280), width-32))
 	ui.Column(c.Key("live-fullscreen-compose")).Absolute().Left(0).Right(0).Bottom(barHeight + 8).
 		AlignItems(ui.Center).ZIndex(20).Children(func() {
-		ui.Column(c.Key("live-fullscreen-compose-card")).Width(cardWidth).Radius(12).
+		ui.Column(c.Key("live-fullscreen-compose-card")).Width(cardWidth).Radius(fluentRadiusCard).
 			Padding(8, 10, 4, 10).Gap(2).Background(ui.RGBA(0, 0, 0, 0.78)).
 			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.35)).Children(func() {
 			ui.Row(c.Key("live-fullscreen-compose-head")).AlignItems(ui.Center).Children(func() {

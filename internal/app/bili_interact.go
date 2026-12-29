@@ -2,18 +2,18 @@ package app
 
 import (
 	"context"
+	"douyin/internal/aisub"
+	"douyin/internal/bili"
+	"douyin/internal/hub"
+	"douyin/internal/media"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/aisub"
-	"douyin/internal/bili"
-	"douyin/internal/hub"
-	"douyin/internal/media"
 )
 
 const biliProgressReportInterval = 15 * time.Second
@@ -635,7 +635,7 @@ func (a *app) biliFollowButton(c *ui.Context, bp *biliPlayer) {
 // followPill follows a video's maker, as 关注 on B 站 and 订阅 on YouTube:
 // filled in the accent until done, then quiet.
 func followPill(c *ui.Context, key, label string, done, busy bool) bool {
-	btn := ui.ButtonBase(c.Key(key)).Height(26).PaddingX(10).Radius(13).
+	btn := ui.ButtonBase(c.Key(key)).Height(26).PaddingX(10).Radius(fluentRadiusCard).
 		Center().FocusRing(false).Disabled(busy).Label(tl(label))
 	if done {
 		btn.Background(onOff(btn.Hovered(), pal.hover, pal.pillBg)).Border(1, pal.hairline)
@@ -730,27 +730,25 @@ func (a *app) biliVideoActions(c *ui.Context, bp *biliPlayer, compact bool) {
 	label := onOff(allDone, "已三连", "一键三连")
 	tripleH := onOff(compact, float32(28), 34)
 	triplePad := onOff(compact, float32(10), 16)
-	triple := ui.ButtonBase(c.Key("bili-act-triple")).Height(tripleH).PaddingX(triplePad).Gap(onOff(compact, float32(4), 6)).Radius(tripleH / 2).
+	triple := ui.ButtonBase(c.Key("bili-act-triple")).Height(tripleH).PaddingX(triplePad).Gap(onOff(compact, float32(4), 6)).Radius(fluentRadiusControl).
 		AlignItems(ui.Center).FocusRing(false).Disabled(bp.tripleBusy).Label(tl(label))
 	if allDone {
-		triple.Background(pal.accent.Alpha(0.14))
+		triple.Background(pal.press).Border(1, pal.hairline)
+	} else if triple.Hovered() {
+		triple.Background(pal.accent.Mix(pal.text, 0.12))
 	} else {
-		from, to := ui.Hex("#ff9ec0"), biliAccent
-		if triple.Hovered() {
-			from, to = ui.Hex("#ffb3cf"), ui.Hex("#ff85a9")
-		}
-		triple.Gradient(from, to, 90).Shadow(0, 6, 16, -6, biliAccent.Alpha(0.6))
+		triple.Background(pal.accent)
 	}
 	triple.Children(func() {
-		ui.Icon(c, onOff(allDone, iconCheck, iconSpark)).Size(onOff(compact, float32(13), 15), onOff(compact, float32(13), 15)).TextColor(onOff(allDone, pal.accent, white))
-		ui.Text(c, tl(label)).FontSize(onOff(compact, float32(12), 13)).FontWeight(boldWeight(700)).TextColor(onOff(allDone, pal.accent, white)).SingleLine()
+		ui.Icon(c, onOff(allDone, iconCheck, iconSpark)).Size(onOff(compact, float32(13), 15), onOff(compact, float32(13), 15)).TextColor(onOff(allDone, pal.text, pal.accentText))
+		ui.Text(c, tl(label)).FontSize(onOff(compact, float32(12), 13)).FontWeight(boldWeight(600)).TextColor(onOff(allDone, pal.text, pal.accentText)).SingleLine()
 	})
 	if triple.Clicked() && !allDone {
 		a.biliTripleVideo(bp)
 	}
 
 	if compact {
-		laterBtn := ui.ButtonBase(c.Key("bili-act-later")).Height(28).PaddingX(8).Gap(4).Radius(14).
+		laterBtn := ui.ButtonBase(c.Key("bili-act-later")).Height(28).PaddingX(8).Gap(4).Radius(fluentRadiusCard).
 			AlignItems(ui.Center).FocusRing(false).Label(tl("稍后再看")).Tooltip(tl("添加到稍后再看"))
 		if laterBtn.Hovered() {
 			laterBtn.Background(pal.hover)
@@ -780,7 +778,7 @@ func (a *app) biliShareButton(c *ui.Context, bp *biliPlayer, compact bool) {
 	tip := onOff(bvid != "", "复制视频链接，右键复制 BV 号", "复制视频链接")
 	var share ui.Element
 	if compact {
-		btn := ui.ButtonBase(c.Key("bili-act-share")).Height(28).PaddingX(8).Gap(4).Radius(14).
+		btn := ui.ButtonBase(c.Key("bili-act-share")).Height(28).PaddingX(8).Gap(4).Radius(fluentRadiusCard).
 			AlignItems(ui.Center).FocusRing(false).Label(tl("分享")).Tooltip(tl(tip))
 		btn.Background(onOff(btn.Hovered(), pal.hover, pal.pillBg))
 		btn.Children(func() {
@@ -854,7 +852,7 @@ func watchStatCompact(c *ui.Context, key string, icon *ui.SVG, word, count strin
 // watchQuiet is a quieter button under a video, as 稍后再看: a small icon
 // and its word.
 func watchQuiet(c *ui.Context, key string, icon *ui.SVG, label string) ui.Element {
-	btn := ui.ButtonBase(c.Key(key)).Height(34).PaddingX(10).Gap(5).Radius(17).
+	btn := ui.ButtonBase(c.Key(key)).Height(34).PaddingX(10).Gap(5).Radius(fluentRadiusControl).
 		AlignItems(ui.Center).FocusRing(false).Label(tl(label))
 	if btn.Hovered() {
 		btn.Background(pal.hover)
@@ -871,7 +869,7 @@ func watchQuiet(c *ui.Context, key string, icon *ui.SVG, label string) ui.Elemen
 // icon and its count, or the word while there is none, in the accent once
 // the viewer gave it.
 func watchStat(c *ui.Context, key string, icon *ui.SVG, word, count string, active, busy bool) ui.Element {
-	btn := ui.ButtonBase(c.Key(key)).Height(40).PaddingX(10).Gap(7).Radius(10).
+	btn := ui.ButtonBase(c.Key(key)).Height(40).PaddingX(10).Gap(7).Radius(fluentRadiusCard).
 		AlignItems(ui.Center).FocusRing(false).Disabled(busy).Label(tl(word + " " + count))
 	if btn.Hovered() {
 		btn.Background(pal.hover)
@@ -899,7 +897,7 @@ func (a *app) biliFavDialogFor(c *ui.Context, bp *biliPlayer) {
 	}
 	ui.DialogBase(c.Key("bili-fav"), &bp.favOpen, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.5))
-		panel.Width(340).MaxHeight(440).Padding(18, 20).Gap(12).Radius(16).
+		panel.Width(340).MaxHeight(440).Padding(18, 20).Gap(12).Radius(fluentRadiusCard).
 			AlignItems(ui.Stretch).Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 18, 44, -10, pal.cardShadow).Label(tl("添加到收藏夹"))
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
