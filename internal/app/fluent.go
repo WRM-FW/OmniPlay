@@ -39,10 +39,32 @@ func fluentAccent(dark bool) ui.Color {
 // Every title-bar row must keep its content clear of it at any width.
 func captionInsetRight(c *ui.Context) float32 {
 	bar := c.TitleBar()
-	if bar.Right <= 0 {
-		return 0
+	// Reserve the full caption zone (three 46px buttons) even when the
+	// frame reports it as zero or auto-hidden: a title-bar control must
+	// never slide under, or past, the minimize button.
+	return max(bar.Right, 138) + fluentCaptionSafe
+}
+
+// outlinedIconButton is the quiet title-bar icon button: 32px square,
+// 8px corners, hairline stroke, light gray fill on hover. draw renders
+// the glyph (spinningRefresh for refresh buttons).
+func outlinedIconButton(c *ui.Context, icon *ui.SVG, label string, draw func(*ui.Context, ui.Element, *ui.SVG, float32) ui.Element) ui.Element {
+	b := ui.ButtonBase(c).Size(32, 32).Center().Radius(fluentRadiusCard).
+		Border(1, pal.hairline).Label(tl(label)).TextColor(pal.muted).FocusRing(false)
+	bg := ui.Transparent
+	if b.Pressed() {
+		bg = pal.press
+	} else if b.Hovered() {
+		bg = pal.hover
 	}
-	return bar.Right + fluentCaptionSafe
+	b.Background(bg)
+	return b.Children(func() { draw(c, b, icon, 15) })
+}
+
+// outlinedRefreshButton is outlinedIconButton for refresh actions; the
+// glyph turns a full circle on click.
+func outlinedRefreshButton(c *ui.Context, label string) ui.Element {
+	return outlinedIconButton(c, iconRefresh, label, spinningRefresh)
 }
 
 // fluentChip is the Win11 filter chip: 4px corners, control fill with a

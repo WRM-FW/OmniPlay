@@ -215,7 +215,7 @@ func (a *app) homeView(c *ui.Context) {
 				}
 			})
 			ui.Box(c).Grow(1)
-			rb := iconButton(c.Key("home-refresh"), iconRefresh, 16, pal.muted, "刷新推荐")
+			rb := outlinedRefreshButton(c.Key("home-refresh"), "刷新推荐")
 			if rb.Clicked() {
 				a.homeRefresh()
 			}

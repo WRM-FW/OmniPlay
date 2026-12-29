@@ -9,8 +9,8 @@ import (
 )
 
 // TestFluentShot4 renders the ChatGPT-style sidebar: resident pane beside
-// the content card, auto-hide collapsed to the expand button, and the
-// auto-hide overlay card. Runs only with DY_FLUENT_SHOT4=dir.
+// the content card, and folded to the icon rail. Runs only with
+// DY_FLUENT_SHOT4=dir.
 func TestFluentShot4(t *testing.T) {
 	dir := os.Getenv("DY_FLUENT_SHOT4")
 	if dir == "" {
@@ -31,12 +31,7 @@ func TestFluentShot4(t *testing.T) {
 	settle(tt, pics)
 	shoot(t, tt, filepath.Join(dir, "01-resident.png"))
 
-	a.settingsSave.navMode = "auto"
-	a.navAutoOpen = false
+	a.settingsSave.navCollapsed = true
 	settle(tt, pics)
-	shoot(t, tt, filepath.Join(dir, "02-autohide-collapsed.png"))
-
-	a.navAutoOpen = true
-	tt.Frame() // one frame: settle would outlast the 350ms auto-hide
-	shoot(t, tt, filepath.Join(dir, "03-autohide-overlay.png"))
+	shoot(t, tt, filepath.Join(dir, "02-collapsed-rail.png"))
 }

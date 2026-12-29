@@ -445,7 +445,6 @@ type app struct {
 	searchBox      ui.Handle
 	homeSearchBox  ui.Handle
 	searchFieldEl  ui.Element // the field around searchBox this frame, which searchList drops from
-	portableSwitch portableSwitch
 	toast          string     // a message to show once
 	indicator      indicator  // the speed or volume a key set, in the stage's middle (#26)
 	me             dy.User    // the account logged in, once known
@@ -1054,11 +1053,8 @@ type app struct {
 	aggHome              aggHomeState
 	shortAgg             bool
 	shortList            ui.ListState // merged 抖音·TikTok aggregate feed is showing (short.go)
-	navAutoOpen          bool         // auto-hide sidebar currently expanded
-	navHoverSince        time.Time
-	navLeaveSince        time.Time   // the aggregate home (home.go)
-	ext                  extPlayback // 外部播放器 (ext_player.go)
-	cli                  cliState    // CLI dispatch state (cli.go)
+	ext                  extPlayback  // 外部播放器 (ext_player.go)
+	cli                  cliState     // CLI dispatch state (cli.go)
 
 	web       web  // the app's Douyin page, which logs in and writes (web.go)
 	signedIn  bool // WebKit holds a login

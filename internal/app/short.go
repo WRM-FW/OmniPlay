@@ -3,7 +3,6 @@ package app
 import (
 	"douyin/internal/hub"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -21,13 +20,6 @@ func normalizeShortSource(raw string) string {
 		return "both"
 	}
 	return "douyin"
-}
-
-func normalizeNavMode(raw string) string {
-	if strings.EqualFold(strings.TrimSpace(raw), "auto") {
-		return "auto"
-	}
-	return "pinned"
 }
 
 func (a *app) shortSource() string { return normalizeShortSource(a.settingsSave.shortSource) }
@@ -61,7 +53,7 @@ func (a *app) shortActive() bool {
 
 // shortAggView is 双平台: 抖音 and TikTok recommendations interleaved in
 // the uniform grid, each card badged with its source; clicking plays it in
-// its own platform. The segmented control switches the entry's source.
+// its own platform. The source is switched only in 设置 → 平台设置.
 func (a *app) shortAggView(c *ui.Context) {
 	a.homeEnsureLoaded()
 	w, _ := c.Size()
@@ -71,9 +63,6 @@ func (a *app) shortAggView(c *ui.Context) {
 			ui.Image(c, douyinLogo).Size(28, 28).Radius(7)
 			ui.Text(c, tl("抖音 · TikTok")).FontSize(24).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine()
 			ui.Box(c).Grow(1)
-			fluentSegmented(c, "short-source", []string{tl("抖音"), "TikTok", tl("双平台")}, 2, func(i int) {
-				a.pickShortSource([]string{"douyin", "tiktok", "both"}[i])
-			})
 		})
 		var items []hub.Item
 		for _, it := range a.aggHome.items {
@@ -87,41 +76,4 @@ func (a *app) shortAggView(c *ui.Context) {
 			rows[row](c)
 		}).Grow(1)
 	})
-}
-
-// navAutoTick drives the auto-hide sidebar's debounce: expand after the
-// pointer rests on the left edge strip, hide after it leaves the pane.
-// Returns whether the pane should be expanded this frame.
-func (a *app) navAutoTick(c *ui.Context, edgeHot, paneHot bool) bool {
-	now := time.Now()
-	if !a.navAutoOpen {
-		a.navLeaveSince = time.Time{}
-		if edgeHot {
-			if a.navHoverSince.IsZero() {
-				a.navHoverSince = now
-			}
-			c.Invalidate()
-			if now.Sub(a.navHoverSince) >= 150*time.Millisecond {
-				a.navAutoOpen = true
-				a.navHoverSince = time.Time{}
-			}
-		} else {
-			a.navHoverSince = time.Time{}
-		}
-		return a.navAutoOpen
-	}
-	a.navHoverSince = time.Time{}
-	if paneHot {
-		a.navLeaveSince = time.Time{}
-	} else {
-		if a.navLeaveSince.IsZero() {
-			a.navLeaveSince = now
-		}
-		c.Invalidate()
-		if now.Sub(a.navLeaveSince) >= 350*time.Millisecond {
-			a.navAutoOpen = false
-			a.navLeaveSince = time.Time{}
-		}
-	}
-	return a.navAutoOpen
 }

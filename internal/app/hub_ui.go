@@ -735,7 +735,7 @@ func (a *app) hubOverlay(c *ui.Context) {
 						ui.Text(c, tl("正在同步各站历史…")).FontSize(12).TextColor(pal.faint).SingleLine()
 					}
 					a.hubClearControl(c)
-					if refreshIconButton(c.Key("hub-reload"), 15, pal.muted, "刷新历史").Clicked() {
+					if outlinedRefreshButton(c.Key("hub-reload"), "刷新历史").Clicked() {
 						a.refreshHubHistory()
 					}
 				}

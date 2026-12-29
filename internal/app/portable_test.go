@@ -2,13 +2,14 @@ package app
 
 import (
 	"encoding/json"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestPortablePathsBootstrapAndRedirects(t *testing.T) {
@@ -134,44 +135,8 @@ func TestPortableMacAppBundleAnchorAndReadOnlyGuard(t *testing.T) {
 	if st := initPortablePaths(); st.active {
 		t.Fatalf("portable mode must not activate under /Applications: %+v", st)
 	}
-	if msg, err := setPortableModeFlag(true); err == nil || !strings.Contains(msg, "只读目录") {
-		t.Fatalf("expected read-only refusal, got msg=%q err=%v", msg, err)
-	}
-}
-
-func TestPortableModeFlagToggle(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	exeDir := t.TempDir()
-	if resolved, err := filepath.EvalSymlinks(exeDir); err == nil {
-		exeDir = resolved
-	}
-	fakeExe := filepath.Join(exeDir, "MyDouyin")
-	if err := os.WriteFile(fakeExe, []byte("bin"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	origExe := portableExecutablePath
-	origState := portableState.Load()
-	t.Cleanup(func() {
-		portableExecutablePath = origExe
-		portableState.Store(origState)
-	})
-	portableExecutablePath = func() (string, error) { return fakeExe, nil }
-	portableState.Store(nil)
-
-	msg, err := setPortableModeFlag(true)
-	if err != nil {
-		t.Fatalf("enable portable mode: %v (%s)", err, msg)
-	}
-	if !onDiskFile(filepath.Join(exeDir, portableFlagFileName)) {
-		t.Fatal("expected portable.flag created")
-	}
-	msg, err = setPortableModeFlag(false)
-	if err != nil {
-		t.Fatalf("disable portable mode: %v (%s)", err, msg)
-	}
-	if onDiskFile(filepath.Join(exeDir, portableFlagFileName)) {
-		t.Fatal("expected portable.flag removed")
+	if st := initPortablePaths(); st.fallback == "" || !strings.Contains(st.fallback, "只读目录") {
+		t.Fatalf("expected read-only fallback reason, got %+v", st)
 	}
 }
 
@@ -299,11 +264,6 @@ func TestDevProfileDetectionAndPortablePrecedence(t *testing.T) {
 	t.Setenv("WEBVIEW2_USER_DATA_FOLDER", "")
 	t.Setenv("MYGO_DEV", "")
 
-	baseConfig, err := os.UserConfigDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	exeDir := t.TempDir()
 	if resolved, err := filepath.EvalSymlinks(exeDir); err == nil {
 		exeDir = resolved
@@ -331,7 +291,7 @@ func TestDevProfileDetectionAndPortablePrecedence(t *testing.T) {
 	portableExecutablePath = func() (string, error) { return fakeExe, nil }
 	portableSetMygoPath = func(mygo.PathName, string) {}
 
-	// Packaged production release uses normal Douyin config directory.
+	// Packaged production release keeps data in data/ beside the exe.
 	devBuildIsDev = func() bool { return false }
 	devBuildVersion = func() string { return "0.3.4" }
 	portableState.Store(nil)
@@ -340,7 +300,7 @@ func TestDevProfileDetectionAndPortablePrecedence(t *testing.T) {
 		t.Fatal("packaged release 0.3.4 should not be detected as dev build")
 	}
 	initRuntimePaths()
-	if got, want := settingsFile(), filepath.Join(baseConfig, "Douyin", "settings.json"); got != want {
+	if got, want := settingsFile(), filepath.Join(exeDir, portableDataDirName, "config", "Douyin", "settings.json"); got != want {
 		t.Fatalf("release settingsFile() = %q, want %q", got, want)
 	}
 
@@ -459,12 +419,15 @@ func TestPortableEnableMigratesConfigSessionsUserDataAndFiltersElectron(t *testi
 	portableState.Store(nil)
 	devProfileState.Store(nil)
 
-	msg, err := setPortableModeFlag(true)
-	if err != nil {
-		t.Fatalf("setPortableModeFlag(true): %v (%s)", err, msg)
+	origIsDev, origVer := devBuildIsDev, devBuildVersion
+	t.Cleanup(func() { devBuildIsDev, devBuildVersion = origIsDev, origVer })
+	devBuildIsDev = func() bool { return false }
+	devBuildVersion = func() string { return "0.1.1" }
+	if st := initPortablePaths(); !st.active {
+		t.Fatalf("expected portable-by-default active, got %+v", st)
 	}
-	if !onDiskFile(filepath.Join(exeDir, portableFlagFileName)) {
-		t.Fatal("expected portable.flag created")
+	if onDiskFile(filepath.Join(exeDir, portableFlagFileName)) {
+		t.Fatal("portable.flag must not be needed or created")
 	}
 
 	dataDir := filepath.Join(exeDir, portableDataDirName)
@@ -515,24 +478,6 @@ func TestPortableEnableMigratesConfigSessionsUserDataAndFiltersElectron(t *testi
 		}
 	}
 
-	markerPath := filepath.Join(dataDir, portableMigrateFileName)
-	raw, err := os.ReadFile(markerPath)
-	if err != nil {
-		t.Fatalf("expected phase-2 manifest %s: %v", markerPath, err)
-	}
-	var m portableMigrateManifest
-	if err := json.Unmarshal(raw, &m); err != nil {
-		t.Fatalf("unmarshal manifest: %v", err)
-	}
-	if normalizeComparePath(m.ConfigDir) != normalizeComparePath(srcCfg) {
-		t.Fatalf("manifest.ConfigDir = %q, want %q", m.ConfigDir, srcCfg)
-	}
-	if normalizeComparePath(m.UserDataDir) != normalizeComparePath(srcUserData) {
-		t.Fatalf("manifest.UserDataDir = %q, want %q", m.UserDataDir, srcUserData)
-	}
-	if normalizeComparePath(m.WebViewDir) != normalizeComparePath(srcWV) {
-		t.Fatalf("manifest.WebViewDir = %q, want %q", m.WebViewDir, srcWV)
-	}
 }
 
 func TestPortablePhase2StartupMigrationWebViewAndIdempotency(t *testing.T) {
@@ -674,75 +619,6 @@ func TestPortablePhase2StartupMigrationWebViewAndIdempotency(t *testing.T) {
 	}
 }
 
-func TestPortableMigrationNonDestructivePreservesNewerPortableFiles(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("AppData", filepath.Join(home, "AppData"))
-	t.Setenv("LocalAppData", filepath.Join(home, "LocalAppData"))
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
-	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "cache"))
-	t.Setenv("WEBVIEW2_USER_DATA_FOLDER", "")
-
-	baseConfig, err := os.UserConfigDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	srcCfg := filepath.Join(baseConfig, "Douyin")
-	srcSettings := filepath.Join(srcCfg, "settings.json")
-	writeTestFile(t, srcSettings, `{"volume":0.11}`)
-	older := time.Now().Add(-10 * time.Minute)
-	if err := os.Chtimes(srcSettings, older, older); err != nil {
-		t.Fatal(err)
-	}
-	writeTestFile(t, filepath.Join(srcCfg, "fanqie", "session.json"), `{"uid":"42"}`)
-
-	exeDir := t.TempDir()
-	if resolved, err := filepath.EvalSymlinks(exeDir); err == nil {
-		exeDir = resolved
-	}
-	fakeExe := filepath.Join(exeDir, "MyDouyin")
-	writeTestFile(t, fakeExe, "bin")
-
-	dstCfg := filepath.Join(exeDir, portableDataDirName, "config", "Douyin")
-	dstSettings := filepath.Join(dstCfg, "settings.json")
-	writeTestFile(t, dstSettings, `{"volume":0.99}`)
-	newer := time.Now()
-	if err := os.Chtimes(dstSettings, newer, newer); err != nil {
-		t.Fatal(err)
-	}
-
-	origExe := portableExecutablePath
-	origGetPath := portableGetMygoPath
-	origPortable := portableState.Load()
-	origDev := devProfileState.Load()
-	t.Cleanup(func() {
-		portableExecutablePath = origExe
-		portableGetMygoPath = origGetPath
-		portableState.Store(origPortable)
-		devProfileState.Store(origDev)
-	})
-	portableExecutablePath = func() (string, error) { return fakeExe, nil }
-	portableGetMygoPath = func(mygo.PathName) (string, error) { return "", os.ErrNotExist }
-	portableState.Store(nil)
-	devProfileState.Store(nil)
-
-	if msg, err := setPortableModeFlag(true); err != nil {
-		t.Fatalf("setPortableModeFlag(true): %v (%s)", err, msg)
-	}
-
-	gotSettings, err := os.ReadFile(dstSettings)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(gotSettings) != `{"volume":0.99}` {
-		t.Fatalf("newer existing portable settings.json overwritten: got %s", gotSettings)
-	}
-	gotMissing, err := os.ReadFile(filepath.Join(dstCfg, "fanqie", "session.json"))
-	if err != nil || string(gotMissing) != `{"uid":"42"}` {
-		t.Fatalf("missing session file not migrated: %q, err=%v", gotMissing, err)
-	}
-}
-
 func TestPortableModeRowDisplaysDataDirAndOpensFolder(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -756,7 +632,7 @@ func TestPortableModeRowDisplaysDataDirAndOpensFolder(t *testing.T) {
 	if resolved, err := filepath.EvalSymlinks(exeDir); err == nil {
 		exeDir = resolved
 	}
-	fakeExe := filepath.Join(exeDir, "MyDouyin")
+	fakeExe := filepath.Join(exeDir, "OmniPlay.exe")
 	writeTestFile(t, fakeExe, "bin")
 
 	origExe := portableExecutablePath
@@ -764,12 +640,14 @@ func TestPortableModeRowDisplaysDataDirAndOpensFolder(t *testing.T) {
 	origOpen := portableOpenPath
 	origPortable := portableState.Load()
 	origDev := devProfileState.Load()
+	origIsDev, origVer := devBuildIsDev, devBuildVersion
 	t.Cleanup(func() {
 		portableExecutablePath = origExe
 		portableGetMygoPath = origGetPath
 		portableOpenPath = origOpen
 		portableState.Store(origPortable)
 		devProfileState.Store(origDev)
+		devBuildIsDev, devBuildVersion = origIsDev, origVer
 		setUILang("")
 	})
 
@@ -777,6 +655,8 @@ func TestPortableModeRowDisplaysDataDirAndOpensFolder(t *testing.T) {
 	portableGetMygoPath = func(mygo.PathName) (string, error) { return "", os.ErrNotExist }
 	portableState.Store(nil)
 	devProfileState.Store(nil)
+	devBuildIsDev = func() bool { return false }
+	devBuildVersion = func() string { return "0.1.1" }
 
 	var opened []string
 	portableOpenPath = func(path string) error {
@@ -784,12 +664,12 @@ func TestPortableModeRowDisplaysDataDirAndOpensFolder(t *testing.T) {
 		return nil
 	}
 
-	defSettings := settingsFile()
-	defDir := filepath.Dir(defSettings)
-	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 8)})
-	a.loadSettings(defSettings)
-	a.setVolume(0.73, false)
+	if st := initPortablePaths(); !st.active {
+		t.Fatalf("expected data/ beside exe active by default, got %+v", st)
+	}
+	wantData := filepath.Join(exeDir, portableDataDirName)
 
+	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 8)})
 	var lastSub string
 	tt := ui.NewTester(func(c *ui.Context) {
 		ui.Column(c).Fill().Padding(16).Children(func() {
@@ -810,22 +690,17 @@ func TestPortableModeRowDisplaysDataDirAndOpensFolder(t *testing.T) {
 
 	setUILang("")
 	tt.Frame()
-	wantDisplayDef := compactDisplayPath(defDir)
-	if !strings.Contains(lastSub, wantDisplayDef) {
-		t.Fatalf("portableModeRow subtitle = %q, want it to contain default data dir %q", lastSub, wantDisplayDef)
-	}
-	if !tt.HasText("打开数据目录") {
-		t.Fatalf("expected 打开数据目录 button, texts=%q", tt.Texts())
+	if !strings.Contains(lastSub, wantData) {
+		t.Fatalf("portableModeRow subtitle = %q, want it to contain data dir %q", lastSub, wantData)
 	}
 	if err := tt.Click("打开数据目录"); err != nil {
 		t.Fatalf("click 打开数据目录: %v", err)
 	}
 	tt.Frame()
-	if len(opened) != 1 || opened[0] != defDir {
-		t.Fatalf("opened dirs = %q, want [%q]", opened, defDir)
+	if len(opened) != 1 || opened[0] != wantData {
+		t.Fatalf("opened dirs = %q, want [%q]", opened, wantData)
 	}
 
-	// Verify English translation leaves no stray Chinese in portableModeRow.
 	setUILang(langEnglish)
 	tt.Frame()
 	if !tt.HasText("Open Data Folder") {
@@ -835,35 +710,6 @@ func TestPortableModeRowDisplaysDataDirAndOpensFolder(t *testing.T) {
 		t.Fatalf("portableModeRow in English still contains Chinese: %q", stray)
 	}
 	setUILang("")
-	tt.Frame()
-
-	// Enabling via the switch flushes pending settings (volume 0.73) and migrates them to portable/data.
-	if err := tt.Click("便携数据模式开关"); err != nil {
-		t.Fatalf("click portable switch: %v", err)
-	}
-	drainPostedUntil(t, a, 5*time.Second, func() bool { return !a.portableSwitch.busy }) // the copy runs off the UI thread (#995)
-	tt.Frame()
-
-	wantPortableData := filepath.Join(exeDir, portableDataDirName)
-	migratedSettings, err := os.ReadFile(filepath.Join(wantPortableData, "config", "Douyin", "settings.json"))
-	if err != nil {
-		t.Fatalf("expected flushed settings migrated to portable data dir: %v", err)
-	}
-	if !strings.Contains(string(migratedSettings), "0.73") {
-		t.Fatalf("expected flushed volume 0.73 in migrated settings.json, got %s", migratedSettings)
-	}
-	if !strings.Contains(lastSub, wantPortableData) {
-		t.Fatalf("after enabling, subtitle = %q, want %q", lastSub, wantPortableData)
-	}
-
-	// Clicking 打开数据目录 once enabled opens <portable>/data.
-	if err := tt.Click("打开数据目录"); err != nil {
-		t.Fatalf("click 打开数据目录 after enable: %v", err)
-	}
-	tt.Frame()
-	if len(opened) != 2 || opened[1] != wantPortableData {
-		t.Fatalf("opened dirs after enable = %q, want second entry %q", opened, wantPortableData)
-	}
 }
 
 func TestReleaseSanitizesInheritedDevProfileEnv(t *testing.T) {
@@ -915,29 +761,31 @@ func TestReleaseSanitizesInheritedDevProfileEnv(t *testing.T) {
 
 	initRuntimePaths()
 
-	if got := os.Getenv("AppData"); got != baseAppData {
-		t.Fatalf("AppData = %q, want %q", got, baseAppData)
+	// Release data lives in data/ beside the exe; the inherited dev
+	// redirections are replaced, not restored.
+	wantCfg := filepath.Join(exeDir, portableDataDirName, "config")
+	wantCache := filepath.Join(exeDir, portableDataDirName, "cache")
+	if runtime.GOOS == "windows" {
+		if got := os.Getenv("AppData"); got != wantCfg {
+			t.Fatalf("AppData = %q, want %q", got, wantCfg)
+		}
+		if got := os.Getenv("LocalAppData"); got != wantCache {
+			t.Fatalf("LocalAppData = %q, want %q", got, wantCache)
+		}
 	}
-	if got := os.Getenv("LocalAppData"); got != baseLocalAppData {
-		t.Fatalf("LocalAppData = %q, want %q", got, baseLocalAppData)
+	if got := os.Getenv("XDG_CONFIG_HOME"); got != wantCfg {
+		t.Fatalf("XDG_CONFIG_HOME = %q, want %q", got, wantCfg)
 	}
-	if got := os.Getenv("XDG_CONFIG_HOME"); got != baseXDGConfig {
-		t.Fatalf("XDG_CONFIG_HOME = %q, want %q", got, baseXDGConfig)
-	}
-	if got := os.Getenv("XDG_CACHE_HOME"); got != baseXDGCache {
-		t.Fatalf("XDG_CACHE_HOME = %q, want %q", got, baseXDGCache)
+	if got := os.Getenv("XDG_CACHE_HOME"); got != wantCache {
+		t.Fatalf("XDG_CACHE_HOME = %q, want %q", got, wantCache)
 	}
 	if got := os.Getenv("WEBVIEW2_USER_DATA_FOLDER"); got != "" {
 		t.Fatalf("WEBVIEW2_USER_DATA_FOLDER = %q, want empty", got)
 	}
-	if got := runtimeProfileMode(); got != "default" {
-		t.Fatalf("runtimeProfileMode() = %q, want default", got)
+	if got := runtimeProfileMode(); got != "portable" {
+		t.Fatalf("runtimeProfileMode() = %q, want portable", got)
 	}
-	wantConfig, err := os.UserConfigDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := settingsFile(), filepath.Join(wantConfig, "Douyin", "settings.json"); got != want {
+	if got, want := settingsFile(), filepath.Join(wantCfg, "Douyin", "settings.json"); got != want {
 		t.Fatalf("release settingsFile() = %q, want %q", got, want)
 	}
 }

@@ -1137,7 +1137,7 @@ func (a *app) biliHistoryView(c *ui.Context, b *biliApp) {
 		ui.Text(c, tl(fmt.Sprintf("已匹配 %d 条，共搜索 %d 条", len(v.items), s.scanned))).FontSize(12.5).TextColor(pal.muted).SingleLine()
 		ui.Spacer(c)
 		a.biliGridDensityBar(c, "mine")
-		if refreshIconButton(c.Key("history-refresh"), 15, pal.muted, "刷新历史").Clicked() {
+		if outlinedRefreshButton(c.Key("history-refresh"), "刷新历史").Clicked() {
 			a.biliLoadHistory(true)
 			c.Invalidate()
 		}

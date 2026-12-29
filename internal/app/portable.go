@@ -1,7 +1,10 @@
 package app
 
 import (
+	"douyin/internal/securestore"
 	"encoding/json"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"io"
 	"io/fs"
 	"log"
@@ -10,9 +13,6 @@ import (
 	"runtime"
 	"strings"
 	"sync/atomic"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/securestore"
 )
 
 const (
@@ -30,6 +30,7 @@ type portableMigrateManifest struct {
 
 type portablePaths struct {
 	active     bool
+	fallback   string // why data/ beside the exe is not in use, when it is not
 	anchorDir  string
 	flagPath   string
 	dataDir    string
@@ -136,13 +137,17 @@ func portableDirWritable(dir string) bool {
 }
 
 // initPortablePaths runs at the very start of app.Run() before any config,
-// cache, logger, or WebView initialization (#479). When portable.flag exists
-// beside the executable in a writable non-system directory, all app config,
-// cache, mygo paths, and Windows WebView2 data are redirected into <dir>/data.
+// cache, logger, or WebView initialization. Data always lives in data/
+// beside the executable (no portable.flag needed); only a read-only
+// install directory or an unwritable exe folder falls back to the system
+// directories, with the reason kept for the settings row and the log.
+// Dev builds keep their isolated Douyin-dev profile unless a legacy
+// portable.flag asks for the portable folder.
 func initPortablePaths() portablePaths {
 	exe, err := portableExecutablePath()
 	if err != nil || strings.TrimSpace(exe) == "" {
-		st := portablePaths{}
+		st := portablePaths{fallback: "无法定位程序目录，已回退到系统数据目录"}
+		log.Printf("portable: %s", st.fallback)
 		portableState.Store(&st)
 		return st
 	}
@@ -152,12 +157,20 @@ func initPortablePaths() portablePaths {
 		flagPath:  filepath.Join(anchor, portableFlagFileName),
 		dataDir:   filepath.Join(anchor, portableDataDirName),
 	}
-	if isReadOnlyInstallDir(anchor) || !onDiskFile(st.flagPath) {
+	if isReadOnlyInstallDir(anchor) {
+		st.fallback = "程序位于只读目录，数据已回退到系统数据目录；将 OmniPlay 移至可写文件夹后数据将存放在程序目录 data 文件夹"
+		log.Printf("portable: %s (%s)", st.fallback, anchor)
 		portableState.Store(&st)
 		return st
 	}
+	if isDevBuild() && !onDiskFile(st.flagPath) {
+		portableState.Store(&st)
+		return st
+	}
+	dataEmpty := dirEmpty(st.dataDir)
 	if !portableDirWritable(st.dataDir) {
-		log.Printf("portable: %s is not writable; falling back to default paths", st.dataDir)
+		st.fallback = "程序目录不可写，数据已回退到系统数据目录：" + st.dataDir
+		log.Printf("portable: %s", st.fallback)
 		portableState.Store(&st)
 		return st
 	}
@@ -169,6 +182,9 @@ func initPortablePaths() portablePaths {
 	logsDir := filepath.Join(st.dataDir, "logs")
 	st.webviewDir = redirectedWebViewDir(st.cacheRoot)
 
+	if dataEmpty {
+		migrateLegacyData(st, userData)
+	}
 	copyPortableWebViewDir(filepath.Join(st.dataDir, "WebView2"), st.webviewDir)
 	runPendingPortableMigration(st, userData)
 
@@ -176,6 +192,35 @@ func initPortablePaths() portablePaths {
 
 	portableState.Store(&st)
 	return st
+}
+
+// dirEmpty reports whether dir is missing or holds nothing.
+func dirEmpty(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	return err != nil || len(entries) == 0
+}
+
+// migrateLegacyData copies an existing system-directory profile
+// (%AppData%\Douyin settings and logins, userdata, WebView2) into the
+// fresh data/ folder. The old copy is left in place.
+func migrateLegacyData(st portablePaths, dstUserData string) {
+	m := detectPortableMigrateManifest(st)
+	if m.empty() {
+		return
+	}
+	copied := 0
+	if m.ConfigDir != "" {
+		copied += copyDirNonDestructive(m.ConfigDir, filepath.Join(st.configRoot, "Douyin"), skipConfigEntry)
+	}
+	if m.UserDataDir != "" {
+		copied += copyDirNonDestructive(m.UserDataDir, dstUserData, skipUserDataEntry(m.WebViewDir))
+	}
+	if m.WebViewDir != "" {
+		copied += copyPortableWebViewDir(m.WebViewDir, st.webviewDir)
+	}
+	if copied > 0 {
+		log.Printf("portable: migrated %d files from the system data directory into %s (old copy kept)", copied, st.dataDir)
+	}
 }
 
 // Match mygo's default WebView2 folder under the redirected LOCALAPPDATA.
@@ -849,46 +894,6 @@ func runPendingPortableMigration(st portablePaths, dstUserData string) {
 	_ = os.Remove(markerPath)
 }
 
-func setPortableModeFlag(enable bool) (string, error) {
-	st := currentPortablePaths()
-	if st.anchorDir == "" || isReadOnlyInstallDir(st.anchorDir) || !portableDirWritable(st.anchorDir) {
-		return "程序位于只读目录，请先将 OmniPlay 移至可写文件夹后再开启便携模式", os.ErrPermission
-	}
-	markerPath := filepath.Join(st.dataDir, portableMigrateFileName)
-	if enable {
-		if err := os.MkdirAll(st.dataDir, 0o755); err != nil {
-			return "无法创建便携数据目录：" + err.Error(), err
-		}
-		m := detectPortableMigrateManifest(st)
-		copied := 0
-		if !m.empty() {
-			if m.ConfigDir != "" {
-				copied += copyDirNonDestructive(m.ConfigDir, filepath.Join(st.dataDir, "config", "Douyin"), skipConfigEntry)
-			}
-			if m.UserDataDir != "" {
-				copied += copyDirNonDestructive(m.UserDataDir, filepath.Join(st.dataDir, "userdata"), skipUserDataEntry(m.WebViewDir))
-			}
-			if raw, err := json.MarshalIndent(m, "", "  "); err == nil {
-				if err := writePortableFileAtomic(markerPath, raw, 0o644); err != nil {
-					log.Printf("portable migrate: write manifest: %v", err)
-				}
-			}
-		}
-		if err := writePortableFileAtomic(st.flagPath, []byte("portable=1\n"), 0o644); err != nil {
-			return "无法写入便携模式标记：" + err.Error(), err
-		}
-		if copied > 0 || !m.empty() {
-			return "已开启便携数据模式并迁移现有数据，重启 OmniPlay 后生效", nil
-		}
-		return "已开启便携数据模式，重启 OmniPlay 后生效", nil
-	}
-	if err := os.Remove(st.flagPath); err != nil && !os.IsNotExist(err) {
-		return "无法关闭便携模式：" + err.Error(), err
-	}
-	_ = os.Remove(markerPath)
-	return "已关闭便携数据模式，重启 OmniPlay 后恢复默认数据目录", nil
-}
-
 func compactDisplayPath(dir string) string {
 	dir = strings.TrimSpace(dir)
 	if dir == "" || runtime.GOOS == "windows" {
@@ -910,74 +915,35 @@ func compactDisplayPath(dir string) string {
 	return dir
 }
 
-func activePortableDisplayDir(st portablePaths, enabled bool) (displayDir, openDir string) {
-	if st.active {
-		return st.dataDir, st.dataDir
-	}
-	if enabled && st.dataDir != "" {
-		return st.dataDir, st.dataDir
-	}
-	if f := settingsFile(); f != "" {
-		dir := filepath.Dir(f)
-		return compactDisplayPath(dir), dir
-	}
-	return "", ""
-}
-
-// portableSetFlag writes the 便携数据模式 switch's change; a test's may wait.
-var portableSetFlag = setPortableModeFlag
-
-// portableSwitch is the 便携数据模式 switch while its change, and the
-// copy of the data it brings, runs off the UI thread (#995).
-type portableSwitch struct {
-	busy, on bool
-}
-
-// portableModeRow renders the 便携数据模式 row in 设置 (#479, #520).
+// portableModeRow renders the 数据目录 row in 设置： data lives in data/
+// beside the exe; when that folder is unusable the row says why and where
+// the data went instead.
 func (a *app) portableModeRow(c *ui.Context, row func(string, string, func())) {
 	st := currentPortablePaths()
-	enabled := st.flagPath != "" && onDiskFile(st.flagPath)
-	curDir, openDir := activePortableDisplayDir(st, enabled)
-	sub := "开启后在程序目录创建 data 文件夹存放配置与缓存，重启生效"
+	sub := ""
+	openDir := ""
 	switch {
-	case a.portableSwitch.busy:
-		sub = "正在迁移数据…"
-	case st.active && enabled:
-		sub = "当前便携数据目录：" + st.dataDir
-	case st.active && !enabled:
-		sub = "当前数据目录：" + st.dataDir + "（重启后恢复默认数据目录）"
-	case enabled && st.dataDir != "":
-		sub = "已开启，重启后将使用：" + st.dataDir
-	case curDir != "":
-		sub = "当前默认数据目录：" + curDir + "（开启后自动迁移到程序目录 data 文件夹，重启生效）"
+	case st.active:
+		sub = "当前数据目录：" + st.dataDir + "（设置、登录态与缓存都在程序目录 data 文件夹）"
+		openDir = st.dataDir
+	case st.fallback != "":
+		sub = st.fallback
+		if f := settingsFile(); f != "" {
+			openDir = filepath.Dir(f)
+			sub += "，当前：" + compactDisplayPath(openDir)
+		}
+	default:
+		if f := settingsFile(); f != "" {
+			openDir = filepath.Dir(f)
+			sub = "当前数据目录：" + compactDisplayPath(openDir)
+		}
 	}
-	row("便携数据模式", sub, func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if openDir != "" && ui.Button(c.Key("portableOpenDir"), tl("打开数据目录")).Clicked() {
-				_ = os.MkdirAll(openDir, 0o755)
-				if err := portableOpenPath(openDir); err != nil {
-					a.toast = "无法打开数据目录：" + err.Error()
-				}
+	row("数据目录", sub, func() {
+		if openDir != "" && ui.Button(c.Key("portableOpenDir"), tl("打开数据目录")).Clicked() {
+			_ = os.MkdirAll(openDir, 0o755)
+			if err := portableOpenPath(openDir); err != nil {
+				a.toast = "无法打开数据目录：" + err.Error()
 			}
-			on := enabled
-			if a.portableSwitch.busy {
-				on = a.portableSwitch.on
-			}
-			if ui.Switch(c.Key("portableMode"), &on).Label(tl("便携数据模式开关")).Disabled(a.portableSwitch.busy).Changed() {
-				if on {
-					_ = a.flushSettings()
-				}
-				a.portableSwitch = portableSwitch{busy: true, on: on}
-				go func() {
-					msg, _ := portableSetFlag(on)
-					a.post(func() {
-						a.portableSwitch = portableSwitch{}
-						if msg != "" {
-							a.toast = msg
-						}
-					})
-				}()
-			}
-		})
+		}
 	})
 }

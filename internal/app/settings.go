@@ -241,7 +241,6 @@ type settings struct {
 	Mode                  string             `json:"mode,omitempty"`
 	DefaultStartMode      string             `json:"defaultStartMode,omitempty"` // launch surface: "home" (default) or a platform name (bilibili/youtube/douyin/tiktok)
 	HomeSources           []string           `json:"homeSources,omitempty"`      // aggregate home source chips last picked, by platform name; nil for all four
-	NavMode               string             `json:"navMode,omitempty"`          // sidebar: ""/"pinned" resident, "auto" auto-hide
 	NavCollapsed          bool               `json:"navCollapsed,omitempty"`     // resident sidebar folded to the icon rail
 	ShortSource           string             `json:"shortSource,omitempty"`      // merged 抖音·TikTok entry: "douyin", "tiktok" or "both"
 	StartPage             string             `json:"startPage,omitempty"`        // 抖音's launch page: "" for 引力场, "picks" or "feed" (#257)
@@ -1021,7 +1020,6 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.modes, a.dockOff = parseModeLayout(s.ModeOrder, s.HiddenModes, s.ModeGroups), s.EdgeDockOff
 	a.settingsSave.defaultStartMode = normalizeDefaultStartMode(s.DefaultStartMode)
 	a.settingsSave.homeSources = normalizeHomeSources(s.HomeSources)
-	a.settingsSave.navMode = normalizeNavMode(s.NavMode)
 	a.settingsSave.navCollapsed = s.NavCollapsed
 	a.settingsSave.shortSource = normalizeShortSource(s.ShortSource)
 	a.localFavDockOff = s.LocalFavDockOff
@@ -1346,7 +1344,6 @@ func (a *app) current() settings {
 		Mode:                  a.mode.String(),
 		DefaultStartMode:      onOff(normalizeDefaultStartMode(a.settingsSave.defaultStartMode) == "home", "", normalizeDefaultStartMode(a.settingsSave.defaultStartMode)),
 		HomeSources:           normalizeHomeSources(a.settingsSave.homeSources),
-		NavMode:               normalizeNavMode(a.settingsSave.navMode),
 		NavCollapsed:          a.settingsSave.navCollapsed,
 		ShortSource:           normalizeShortSource(a.settingsSave.shortSource),
 		StartPage:             a.launchPage,
@@ -1528,7 +1525,6 @@ type settingsWriter struct {
 	// 默认启动页 and the aggregate home's source chips, as last picked.
 	defaultStartMode string
 	homeSources      []string
-	navMode          string
 	navCollapsed     bool
 	shortSource      string
 
@@ -2023,6 +2019,18 @@ func (a *app) settingsDialog(c *ui.Context) {
 							}
 						}
 						ui.Spacer(c)
+						rb := ui.ButtonBase(c.Key("settings-back")).Row().Height(40).Padding(0, 12, 0, 10).Gap(12).
+							Radius(fluentRadiusNav).AlignItems(ui.Center).Justify(ui.Start).FocusRing(false).Label(tl("返回"))
+						if rb.Hovered() || rb.FocusVisible() {
+							rb.Background(pal.hover)
+						}
+						rb.Children(func() {
+							ui.Icon(c, iconBack).Size(16, 16).TextColor(pal.text)
+							ui.Text(c, tl("返回")).FontSize(14).FontWeight(boldWeight(500)).TextColor(pal.text).SingleLine()
+						})
+						if rb.Clicked() {
+							a.settingsOpen = false
+						}
 						ui.Box(c).Height(1).Margin(6, 4, 6, 4).Background(pal.hairline)
 						verTag := "开发版"
 						if v := mygo.App.Version(); v != "" {
@@ -2073,9 +2081,6 @@ func (a *app) settingsDialog(c *ui.Context) {
 								} else if rst.Clicked() {
 									a.resetKeys()
 								}
-							}
-							if iconButton(c.Key("close"), iconClose, 16, pal.muted, "关闭设置").Clicked() {
-								a.settingsOpen = false
 							}
 						})
 						ui.Box(c).Height(1).Background(pal.hairline)
@@ -3372,16 +3377,6 @@ func (a *app) settingsLookBody(s *settingsUI) {
 					a.orbit.theme = ""
 				}
 				a.applyThemeSource()
-			})
-		})
-		s.row("侧边栏", "常驻显示（可折叠为图标栏），或自动隐藏（鼠标靠近左边缘展开、远离隐藏）", func() {
-			cur := "常驻"
-			if a.navAutoHide() {
-				cur = "自动隐藏"
-			}
-			s.seg("navMode", "侧边栏模式选择", cur, []string{"常驻", "自动隐藏"}, func(v string) {
-				a.settingsSave.navMode = onOff(v == "自动隐藏", "auto", "pinned")
-				a.navAutoOpen = false
 			})
 		})
 		s.row("界面语言 · Language", "界面菜单与提示文字语言", func() {

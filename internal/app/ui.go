@@ -1794,7 +1794,7 @@ func (a *app) topBar(c *ui.Context, p *page) {
 				// What the dock's 推荐 does pressed again, in sight (#147).
 				if a.isFeed(p) || p == a.ttFeed {
 					label := onOff(p == a.nearby, "刷新同城", "刷新推荐")
-					if refreshIconButton(c.Key("feed-refresh"), 16, pal.muted, label).Tooltip(tl(label)).Clicked() {
+					if outlinedRefreshButton(c.Key("feed-refresh"), label).Tooltip(tl(label)).Clicked() {
 						a.refresh(p)
 					}
 					if a.isFeed(p) {
@@ -1804,7 +1804,7 @@ func (a *app) topBar(c *ui.Context, p *page) {
 						a.cityPicker(c)
 					}
 				} else if p.restart != nil { // 精选, 关注, 直播 and the other lists, as 推荐 (#1010)
-					if refreshIconButton(c.Key("list-refresh"), 16, pal.muted, "刷新列表").Tooltip(tl("刷新列表")).Clicked() {
+					if outlinedRefreshButton(c.Key("list-refresh"), "刷新列表").Tooltip(tl("刷新列表")).Clicked() {
 						a.refresh(p)
 					}
 				}
