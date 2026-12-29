@@ -8,28 +8,20 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// The sidebar of TikTok: what each lists, and which of it is
-// hidden (#1540). 抖音 and B 站 keep an order of their own; the aggregate
-// home has no sidebar entries.
+// Sidebar entries shared by the platforms (#1540). 抖音 and B 站 keep an
+// order of their own; the aggregate home has no sidebar entries.
 
 var (
-	dockSpecHist      = dockSpec{id: dyDockHist, label: "历史", icon: iconHistory}
-	dockSpecLocalFav  = dockSpec{id: dyDockLocalFav, label: "本地收藏", icon: iconStar}
-	dockSpecDownloads = dockSpec{id: dyDockDownloads, label: "下载列表", icon: iconDownload}
+	dockSpecHist       = dockSpec{id: dyDockHist, label: "历史", note: "观看历史记录浮窗", icon: iconHistory, group: dyDockGroupUtil}
+	dockSpecLocalFav   = dockSpec{id: dyDockLocalFav, label: "本地收藏", note: "点星标保存在本机的内容，无需登录", icon: iconStar, group: dyDockGroupUtil}
+	dockSpecWatchLater = dockSpec{id: "watchlater", label: "稍后再看", icon: iconLater, group: dyDockGroupUtil}
+	dockSpecDownloads  = dockSpec{id: dyDockDownloads, label: "下载列表", note: "离线缓存与下载队列", icon: iconDownload, group: dyDockGroupUtil}
 )
 
-var modeDockCatalogs = map[appMode]*dockCatalog{
-	modeTikTok: newDockCatalog([]dockSpec{
-		dockSpecHist, dockSpecDownloads,
-		{id: "tt-feed", icon: iconSpark, label: "For You", isPage: true, root: 0},
-		{id: "tt-follow", icon: iconFollow, label: "关注", isPage: true, root: 1},
-		{id: "tt-live", icon: iconLive, label: "直播", isPage: true, root: 2},
-	}),
-}
-
 // modeDockCatalog is what m's sidebar can list, nil for a mode without one.
+// No mode uses the generic catalog now: 抖音 and B 站 keep their own.
 func (a *app) modeDockCatalog(m appMode) *dockCatalog {
-	return modeDockCatalogs[m]
+	return nil
 }
 
 // modeDockLayout is cat with what m hides of it.
@@ -163,22 +155,12 @@ func (a *app) modeDock(c *ui.Context, key string, m appMode, cat *dockCatalog, w
 
 // modeDockState reads and opens the entries of m, nil while m is not open.
 func (a *app) modeDockState(m appMode) func(dockSpec) dockState {
-	switch {
-	case m == modeTikTok && a.isTikTok():
-		return a.ttDockState
-	}
 	return nil
 }
 
 // leaveHiddenDock takes m from the page of its entry id, just hidden, to the
 // first page its sidebar still shows. A page opened over it stays.
 func (a *app) leaveHiddenDock(m appMode, id string) {
-	if m == modeTikTok && !a.isTikTok() {
-		if s := a.ttSnap; s != nil && len(s.pages) == 1 {
-			s.pages = []*page{a.ttDockPage(s.pages[0], a.ttFeed, a.ttFollow, a.ttLive)}
-		}
-		return
-	}
 	cat, state := a.modeDockCatalog(m), a.modeDockState(m)
 	if state == nil || cat == nil {
 		return
@@ -202,7 +184,10 @@ func (a *app) leaveHiddenDock(m appMode, id string) {
 
 // shownDockRoot is cur, or the first page m's sidebar shows when it hides cur.
 func (a *app) shownDockRoot(m appMode, cur int) int {
-	cat := modeDockCatalogs[m]
+	cat := a.modeDockCatalog(m)
+	if cat == nil {
+		return cur
+	}
 	l := a.modeDockLayout(m, cat)
 	first := -1
 	for _, id := range cat.order {
@@ -309,59 +294,126 @@ func (a *app) startPageRow(c *ui.Context, row func(string, string, func()), m ap
 	})
 }
 
-// ttStartPage is the one of TikTok's pages it opens on.
-func (a *app) ttStartPage(feed, follow, live *page) *page {
-	return a.ttDockPage([]*page{feed, follow, live}[a.startRoot(modeTikTok, 0)], feed, follow, live)
-}
-
-// ttDockPage is cur, or the first of TikTok's pages its sidebar shows when it
-// hides cur.
-func (a *app) ttDockPage(cur, feed, follow, live *page) *page {
-	pages := []*page{feed, follow, live}
-	if i := slices.Index(pages, cur); i >= 0 {
-		if p := pages[a.shownDockRoot(modeTikTok, i)]; p != nil {
-			return p
-		}
-	}
-	return cur
-}
-
-// sidebarSettings is 设置 → 外观与窗口's list of a mode's sidebar entries,
-// one mode at a time: the one in use, until another is chosen (#1540).
+// sidebarSettings is 设置 → 外观与窗口's one sidebar list for every
+// platform: shared entries once, platform-only entries annotated with
+// their platform. Toggling a shared entry applies everywhere.
 func (a *app) sidebarSettings(s *settingsUI) {
 	c := s.c
 	s.group("侧栏条目", func() {
-		modes := slices.DeleteFunc(a.modes.ordered(), func(m appMode) bool {
-			return m != modeDouyin && m != modeBili && a.modeDockCatalog(m) == nil
-		})
-		at := slices.Index(modes, a.sidebarMode)
-		if !a.sidebarModeSet || at < 0 {
-			at = max(slices.Index(modes, a.mode), 0)
-		}
-		labels := make([]string, len(modes))
-		for i, m := range modes {
-			labels[i] = a.modeAboutOf(m).short
-		}
-		s.row("选择模式", "每个模式分别设置左侧栏显示哪些入口，至少保留一个页面", func() {
-			choice := labels[at]
-			if trSelect(c.Key("sidebarMode"), &choice, labels).Width(176).Label(tl("侧栏条目的模式")).Changed() {
-				if i := slices.Index(labels, choice); i >= 0 {
-					a.sidebarMode, a.sidebarModeSet = modes[i], true
-				}
-			}
-		})
 		if s.searching() {
 			return
 		}
-		switch m := modes[at]; m {
-		case modeDouyin:
-			a.dyDock.rows(c, s, "look-dy-dock", dyDockResetNote, a.dyDockAvailablePages(), a.leaveHiddenDockPage)
-		case modeBili:
-			a.biliLayout().rows(c, s, "look-bili-dock", biliDockResetNote, nil, a.leaveHiddenBiliPage)
-		default:
-			a.modeDockRows(s, m)
+		type entry struct {
+			mode appMode
+			sp   dockSpec
 		}
+		seen := map[string]bool{}
+		var entries []entry
+		for _, m := range []appMode{modeBili, modeDouyin} {
+			var cat *dockCatalog
+			switch m {
+			case modeBili:
+				cat = biliDockCatalog
+			case modeDouyin:
+				cat = dyDockCatalog
+			default:
+				cat = a.modeDockCatalog(m)
+			}
+			if cat == nil {
+				continue
+			}
+			for _, id := range cat.order {
+				sp := cat.byID[id]
+				shared := id == dyDockHist || id == dyDockLocalFav || id == dyDockDownloads
+				key := m.String() + ":" + id
+				if shared {
+					key = id
+				}
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				entries = append(entries, entry{m, sp})
+			}
+		}
+		labels := map[string]int{}
+		for _, e := range entries {
+			labels[e.sp.label]++
+		}
+		for _, e := range entries {
+			sp, m := e.sp, e.mode
+			shared := sp.id == dyDockHist || sp.id == dyDockLocalFav || sp.id == dyDockDownloads
+			note, name := sp.note, sp.label
+			if !shared {
+				plat := map[appMode]string{modeBili: "哔哩哔哩", modeDouyin: "抖音"}[m]
+				note = plat + "专属"
+				if sp.note != "" {
+					note += " · " + sp.note
+				}
+				if labels[sp.label] > 1 { // 直播 is both platforms': name which
+					name += "（" + plat + "）"
+				}
+			}
+			shown := !a.dockEntryHidden(m, sp.id)
+			s.row(sp.label, note, func() {
+				if ui.Switch(c.Key("sidebar:"+m.String()+":"+sp.id), &shown).Label(tl("显示 " + name)).Changed() {
+					a.setDockEntryHidden(m, sp.id, !shown)
+				}
+			})
+		}
+		s.row("重置侧栏", "显示所有平台的全部侧栏入口", func() {
+			if ui.Button(c.Key("sidebar-reset"), tl("恢复默认")).Clicked() {
+				a.dyDock.reset()
+				a.biliLayout().reset()
+			}
+		})
 	})
+}
+
+// dockEntryHidden reports whether id is hidden in m's sidebar.
+func (a *app) dockEntryHidden(m appMode, id string) bool {
+	switch m {
+	case modeBili:
+		return a.biliLayout().isHidden(id, nil)
+	case modeDouyin:
+		return a.dyDock.isHidden(id, a.dyDockAvailablePages())
+	default:
+		return a.modeDockLayout(m, a.modeDockCatalog(m)).isHidden(id, nil)
+	}
+}
+
+// setDockEntryHidden hides or shows id; shared entries apply to every
+// platform at once.
+func (a *app) setDockEntryHidden(m appMode, id string, hidden bool) {
+	shared := id == dyDockHist || id == dyDockLocalFav || id == dyDockDownloads
+	modes := []appMode{m}
+	if shared {
+		modes = []appMode{modeBili, modeDouyin}
+	}
+	for _, mm := range modes {
+		switch mm {
+		case modeBili:
+			if _, ok := biliDockCatalog.byID[id]; ok {
+				a.biliLayout().hide(id, hidden, nil)
+				if hidden {
+					a.leaveHiddenBiliPage(id)
+				}
+			}
+		case modeDouyin:
+			if _, ok := dyDockCatalog.byID[id]; ok {
+				a.dyDock.hide(id, hidden, a.dyDockAvailablePages())
+				if hidden {
+					a.leaveHiddenDockPage(id)
+				}
+			}
+		default:
+			if cat := a.modeDockCatalog(mm); cat != nil {
+				if _, ok := cat.byID[id]; ok {
+					a.hideDockEntry(mm, cat, id, hidden)
+				}
+			}
+		}
+	}
 }
 
 func (a *app) modeDockRows(s *settingsUI, m appMode) {

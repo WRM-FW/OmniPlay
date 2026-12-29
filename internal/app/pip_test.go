@@ -1,13 +1,13 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"math"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 func TestPipTooltip(t *testing.T) {
@@ -39,7 +39,7 @@ func TestPipTooltip(t *testing.T) {
 
 func TestPipLoadingVideo(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []appMode{modeDouyin, modeTikTok} {
+	for _, mode := range []appMode{modeDouyin} {
 		t.Run(mode.String(), func(t *testing.T) {
 			p := stub("推荐", 3)
 			a := withRoots(&app{mode: mode, pages: []*page{p}})

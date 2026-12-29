@@ -2,11 +2,11 @@ package app
 
 import (
 	"encoding/json"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 func middleClickAt(tt *ui.Tester, x, y float32) {

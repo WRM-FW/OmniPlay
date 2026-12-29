@@ -1,11 +1,11 @@
 package app
 
 import (
+	"github.com/egoist/mygo"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
-	"github.com/egoist/mygo"
 )
 
 // fakeNowPlaying stands for the system's media controls (mygo.NowPlaying).

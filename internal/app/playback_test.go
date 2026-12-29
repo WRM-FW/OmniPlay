@@ -3,7 +3,9 @@ package app
 import (
 	"bytes"
 	"context"
+	"douyin/internal/dy"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/draw"
@@ -12,8 +14,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestDanmakuWindowAndLoop(t *testing.T) {

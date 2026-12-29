@@ -14,7 +14,7 @@ func (a *app) modeSettings(s *settingsUI) {
 		for i, m := range modes {
 			a.modeOrderRow(s, m, i == 0, i == len(modes)-1)
 		}
-		s.row("恢复默认", "顺序和显示用于左侧导航和「循环切换模式」快捷键。主页始终显示。Ctrl+1～Ctrl+3 固定为主页、哔哩哔哩、抖音·TikTok，不随这里的顺序变", func() {
+		s.row("恢复默认", "顺序和显示用于左侧导航和「循环切换模式」快捷键。主页始终显示。Ctrl+1～Ctrl+3 固定为主页、哔哩哔哩、抖音，不随这里的顺序变", func() {
 			if ui.Button(s.c.Key("modes-reset"), tl("恢复默认")).Disabled(a.modes.equal(modeLayout{})).Clicked() {
 				a.modes.reset()
 			}

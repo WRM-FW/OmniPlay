@@ -2,8 +2,8 @@ package app
 
 import (
 	"fmt"
-	"slices"
 	"github.com/egoist/mygo/ui"
+	"slices"
 )
 
 // globalMuteKeyNote is what 快捷键 says of 全局静音 / 取消静音's key.

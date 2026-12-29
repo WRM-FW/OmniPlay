@@ -22,7 +22,7 @@ func (a *app) canRestoreModeStage() bool {
 		return false
 	}
 	switch a.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		p := a.cur()
 		return p.idx >= 0 && p.idx < len(p.list) && p.list[p.idx] != nil
 	case modeBili:

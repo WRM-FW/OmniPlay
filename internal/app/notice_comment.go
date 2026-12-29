@@ -1,9 +1,9 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 type commentFocus struct {

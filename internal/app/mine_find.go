@@ -2,8 +2,8 @@ package app
 
 import (
 	"fmt"
-	"strings"
 	"github.com/egoist/mygo/ui"
+	"strings"
 )
 
 // A match points into the original playlist. A nil index leaves the grid unfiltered.

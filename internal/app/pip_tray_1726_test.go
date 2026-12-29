@@ -2,8 +2,8 @@ package app
 
 import (
 	"errors"
-	"testing"
 	"github.com/egoist/mygo"
+	"testing"
 )
 
 // pipTrayApp plays the first of two videos in 小窗, with a tray to go to and

@@ -1,11 +1,11 @@
 package app
 
 import (
+	"github.com/ebitengine/purego"
+	"github.com/egoist/mygo"
 	"os"
 	"runtime"
 	"testing"
-	"github.com/ebitengine/purego"
-	"github.com/egoist/mygo"
 )
 
 func init() { runtime.LockOSThread() }

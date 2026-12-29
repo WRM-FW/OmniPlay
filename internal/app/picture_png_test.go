@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/hex"
+	"github.com/egoist/mygo/transfer"
 	"image"
 	"image/color"
 	"image/gif"
@@ -11,7 +12,6 @@ import (
 	"os"
 	"slices"
 	"testing"
-	"github.com/egoist/mygo/transfer"
 )
 
 // copyGIF is a GIF of two 8x8 frames, red then blue.

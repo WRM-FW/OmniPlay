@@ -1,8 +1,8 @@
 package app
 
 import (
-	"testing"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 func TestModeShortcutInSearch(t *testing.T) {
@@ -13,7 +13,7 @@ func TestModeShortcutInSearch(t *testing.T) {
 		key   ui.Key
 		want  appMode
 		query string
-	}{{ui.Key2, modeBili, "m123"}, {ui.Key4, modeDouyin, "b456"}} {
+	}{{ui.Key2, modeBili, "m123"}, {ui.Key3, modeDouyin, "b456"}} {
 		if err := tt.Click("搜索"); err != nil {
 			t.Fatal(err)
 		}

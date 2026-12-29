@@ -1,8 +1,8 @@
 package app
 
 import (
-	"slices"
 	"github.com/egoist/mygo/ui"
+	"slices"
 )
 
 // panelTabKeys lets 右侧面板切换下一标签页 and 上一标签页 (Ctrl+Tab and

@@ -45,30 +45,6 @@ func TestModeMemoryTheaterAndFullscreen(t *testing.T) {
 	checkModeView(t, a, modeBili, false, false)
 }
 
-func TestModeMemoryShortFeeds(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	dy, tik := stub("推荐", 1), stub("TikTok", 1)
-	a := withRoots(&app{pages: []*page{dy}, paused: true})
-	a.setFullScreen(true)
-	a.switchMode(modeTikTok)
-	checkModeView(t, a, modeTikTok, false, false)
-	a.pages = append(a.pages, tik)
-	a.theater = true
-	a.switchMode(modeDouyin)
-	checkModeView(t, a, modeDouyin, true, true)
-	if a.cur() != dy || !a.paused {
-		t.Fatal("lost Douyin feed or pause")
-	}
-	a.setFullScreen(false)
-	a.switchMode(modeTikTok)
-	checkModeView(t, a, modeTikTok, false, true)
-	if a.cur() != tik || a.paused {
-		t.Fatal("lost TikTok feed or inherited pause")
-	}
-	a.switchMode(modeDouyin)
-	checkModeView(t, a, modeDouyin, false, false)
-}
-
 func TestModeMemoryBiliLiveAndLocal(t *testing.T) {
 	t.Parallel()
 	a, tt, _ := newBiliTestApp(t, &stubBiliService{})

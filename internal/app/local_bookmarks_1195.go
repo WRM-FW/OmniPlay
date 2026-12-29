@@ -38,7 +38,7 @@ func (a *app) removeLocalBookmark(it hub.Item) {
 	}
 }
 
-// toggleDouyinLocalBookmark saves or removes a Douyin/TikTok video in the local
+// toggleDouyinLocalBookmark saves or removes a Douyin video in the local
 // bookmark store when the user clicks 收藏 without signing into an account.
 func (a *app) toggleDouyinLocalBookmark(s *slot) {
 	it, ok := a.shortVideoBookmarkItem(s)

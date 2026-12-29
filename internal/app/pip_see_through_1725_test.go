@@ -1,10 +1,10 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 // #1725: 小窗 has a 透明度 of its own, from its pin button's menu, its keys

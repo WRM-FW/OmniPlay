@@ -10,8 +10,8 @@ import (
 	"time"
 )
 
-// OmniPlay's five modes each have their own brand logo: the aggregate home
-// the scheme-B mark, the four platforms theirs.
+// OmniPlay's modes each have their own brand logo: the aggregate home
+// the scheme-B mark, the two platforms theirs.
 func TestBrandLogoPerMode(t *testing.T) {
 	t.Parallel()
 	a := &app{}
@@ -22,7 +22,6 @@ func TestBrandLogoPerMode(t *testing.T) {
 		{modeHome, omniLogo(pal.dark)},
 		{modeBili, biliLogo},
 		{modeDouyin, douyinLogo},
-		{modeTikTok, tiktokLogo},
 	}
 	seen := make(map[*ui.Bitmap]appMode, len(cases))
 	for _, tc := range cases {
@@ -45,7 +44,6 @@ func TestModeLogosTransparentCorners(t *testing.T) {
 		raw  []byte
 	}{
 		{"douyin_logo.png", douyinLogoPNG},
-		{"tiktok_logo.png", tiktokLogoPNG},
 		{"bili_logo.png", biliLogoPNG},
 	}
 	for _, asset := range assets {
@@ -85,7 +83,7 @@ func TestModeLogosTransparentCorners(t *testing.T) {
 // allModesApp is an app on 抖音 whose other modes open on stubs.
 func allModesApp(t *testing.T) (*app, *ui.Tester) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir()) // tiktok.New reads TikTok/cookies.json under it
+	t.Setenv("HOME", t.TempDir())
 	a := withRoots(&app{
 		pages:          []*page{stub("推荐", 1)},
 		posted:         make(chan func(), 256),
@@ -96,7 +94,7 @@ func allModesApp(t *testing.T) (*app, *ui.Tester) {
 	return a, tt
 }
 
-// 循环切换模式 goes round the four modes in the navigation's order, from any
+// 循环切换模式 goes round the modes in the navigation's order, from any
 // page, and past the one 分屏 plays beside the main pane.
 func TestCycleModeKey(t *testing.T) {
 	a, tt := allModesApp(t)
@@ -108,7 +106,7 @@ func TestCycleModeKey(t *testing.T) {
 		tt.Frame()
 		got = append(got, a.mode)
 	}
-	if want := []appMode{modeTikTok, modeHome, modeBili, modeDouyin}; !slices.Equal(got, want) {
+	if want := []appMode{modeHome, modeBili, modeDouyin}; !slices.Equal(got, want) {
 		t.Fatalf("M went %v, want %v", got, want)
 	}
 
@@ -130,15 +128,15 @@ func TestModeLayoutSettings(t *testing.T) {
 	}
 	a := settingsApp(t, `{"modeOrder":["youtube","douyin","bogus","youtube","hongguo"],
 		"hiddenModes":["douyin","hongguo","tiktok","bilibili","youtube","renren","tvbox","fanqie","live","ximalaya","dongpian"]}`)
-	if got, want := a.modes.ordered(), []appMode{modeDouyin, modeHome, modeBili, modeTikTok}; !slices.Equal(got, want) {
+	if got, want := a.modes.ordered(), []appMode{modeDouyin, modeHome, modeBili}; !slices.Equal(got, want) {
 		t.Fatalf("order %v, want %v", got, want)
 	}
 	if got := a.modes.shown(); !slices.Equal(got, []appMode{modeHome}) {
 		t.Fatalf("with every platform hidden the lists show %v, want the home alone", got)
 	}
 	s := a.current()
-	if !slices.Equal(s.ModeOrder, []string{"douyin", "home", "bilibili", "tiktok"}) ||
-		!slices.Equal(s.HiddenModes, []string{"douyin", "bilibili", "tiktok"}) {
+	if !slices.Equal(s.ModeOrder, []string{"douyin", "home", "bilibili"}) ||
+		!slices.Equal(s.HiddenModes, []string{"douyin", "bilibili"}) {
 		t.Fatalf("saved order %q hidden %q", s.ModeOrder, s.HiddenModes)
 	}
 
@@ -164,9 +162,7 @@ func TestModeLayoutSettings(t *testing.T) {
 func TestModeListsFollowLayout(t *testing.T) {
 	a, tt := allModesApp(t)
 	a.modes.move(modeBili, -1) // before the home
-	for _, m := range []appMode{modeTikTok} {
-		a.modes.hide(m, true)
-	}
+	a.modes.hide(modeBili, true)
 	a.switchMode(modeDouyin)
 	tt.Frame()
 	var got []appMode
@@ -175,7 +171,7 @@ func TestModeListsFollowLayout(t *testing.T) {
 		tt.Frame()
 		got = append(got, a.mode)
 	}
-	if want := []appMode{modeBili, modeHome, modeDouyin}; !slices.Equal(got, want) {
+	if want := []appMode{modeHome, modeDouyin, modeHome}; !slices.Equal(got, want) {
 		t.Fatalf("M went %v, want %v", got, want)
 	}
 }
@@ -185,9 +181,6 @@ func TestModeSettingsPage(t *testing.T) {
 	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	tt := newTester(a)
-	for _, m := range []appMode{modeTikTok} {
-		a.modes.hide(m, true)
-	}
 	a.openSettings(settingsChannels)
 	tt.Frame()
 	for _, label := range []string{"哔哩哔哩 上移", "显示 哔哩哔哩", "显示 抖音"} {

@@ -1,9 +1,9 @@
 package app
 
 import (
-	"unsafe"
 	"github.com/egoist/mygo"
 	"golang.org/x/sys/windows"
+	"unsafe"
 )
 
 var (

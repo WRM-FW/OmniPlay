@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/hub"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"testing"
-	"douyin/internal/hub"
-	"github.com/egoist/mygo/ui"
 )
 
 // The 引力场 search shows nothing under its tabs until it is typed in: no

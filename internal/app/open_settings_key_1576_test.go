@@ -1,8 +1,8 @@
 package app
 
 import (
-	"testing"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 // ⌘, (Ctrl+, off macOS) opens 设置 as its button does. Pressed again it leaves

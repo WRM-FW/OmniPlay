@@ -2,13 +2,13 @@ package app
 
 import (
 	"context"
+	"douyin/internal/bili"
 	"errors"
 	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/bili"
 )
 
 // #1427: a 4K video slowed down or went black after half an hour, and only

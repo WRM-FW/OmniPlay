@@ -58,7 +58,6 @@ type orbitCardRect struct {
 const orbitRing = 8
 
 var (
-	iconOrbit   = strokeIcon(`<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/>`)
 	iconRefresh = strokeIcon(`<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>`)
 	iconEyeOff  = strokeIcon(`<path d="M10.6 5.6A10.4 10.4 0 0 1 12 5.5c6.5 0 10 6.5 10 6.5a17 17 0 0 1-3.3 4.2"/><path d="M6.6 6.6A17.6 17.6 0 0 0 2 12s3.5 6.5 10 6.5c1.5 0 2.9-.3 4.1-.9"/><path d="m3 3 18 18"/>`)
 	iconShuffle = strokeIcon(`<path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h2a4 4 0 0 0 3.3-1.7l5.4-8.6A4 4 0 0 1 16 6h6"/><path d="M2 6h2a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6a4 4 0 0 1-3.3-1.8l-.4-.5"/>`)
@@ -519,7 +518,7 @@ func (a *app) accountCardBody(c *ui.Context) {
 	}
 	var ids []string
 	if h := a.me.Handle; h != "" {
-		ids = append(ids, onOff(a.isTikTok(), "@"+h, "抖音号 "+h))
+		ids = append(ids, "抖音号 "+h)
 	}
 	if a.me.Place != "" {
 		ids = append(ids, "IP属地 "+a.me.Place)
@@ -574,29 +573,23 @@ type relationList struct {
 }
 
 // relationDialog lists the accounts the signed-in one follows and those
-// following it, as the web's does from the counts, on the platform it was
-// opened for.
+// following it, as the web's does from the counts.
 type relationDialog struct {
-	open   bool
-	tiktok bool
-	tab    relationTab
-	lists  [len(relationNames)]*relationList
+	open  bool
+	tab   relationTab
+	lists [len(relationNames)]*relationList
 }
 
 // openRelations opens the 关注 / 粉丝 dialog at tab, over the account card,
 // which it closes.
 func (a *app) openRelations(tab relationTab) {
 	var following, followers dy.Pager[dy.User]
-	switch {
-	case a.isTikTok() && a.tt != nil:
-		following, followers = a.tt.Following(), a.tt.Followers()
-	case !a.isTikTok() && a.c != nil && a.me.ID != "":
-		following, followers = a.c.Following(a.me.ID), a.c.Followers(a.me.ID)
-	default:
+	if a.c == nil || a.me.ID == "" {
 		return
 	}
+	following, followers = a.c.Following(a.me.ID), a.c.Followers(a.me.ID)
 	a.closeAccountCard()
-	a.relations = relationDialog{open: true, tiktok: a.isTikTok(), tab: tab,
+	a.relations = relationDialog{open: true, tab: tab,
 		lists: [...]*relationList{relFollowing: {next: following}, relFollowers: {next: followers}}}
 }
 
@@ -628,10 +621,6 @@ func (a *app) moreRelations(l *relationList) {
 func (a *app) relationsDialog(c *ui.Context) {
 	d := &a.relations
 	if !d.open {
-		return
-	}
-	if a.isTikTok() != d.tiktok { // its lists are the other platform's
-		d.open = false
 		return
 	}
 	ui.DialogBase(c.Key("relations"), &d.open, func(back, panel ui.Element) {
@@ -779,9 +768,6 @@ func (a *app) accountRow(c *ui.Context, tab, label string, icon *ui.SVG, value s
 	if a.mine[tab] == nil {
 		return
 	}
-	if a.isTikTok() { // its account says nothing of its saves or works
-		value = ""
-	}
 	b := ui.ButtonBase(c.Key("acc:" + tab)).Row().Height(32).PaddingX(8).Gap(9).Radius(8).
 		AlignItems(ui.Center).FocusRing(false).Label(tl(label)).Cursor(ui.CursorPointer)
 	if b.Hovered() {
@@ -884,28 +870,26 @@ func (a *app) topRight(c *ui.Context) {
 			}
 		}
 		if a.isShortVideo() {
-			if !a.isTikTok() {
-				ui.Box(c.Key("dm-wrap")).Children(func() {
-					if iconButton(c.Key("dm"), iconChat, 16, onOff(a.dms != nil, pal.strong, pal.muted), onOff(a.dms != nil, "收起私信", "私信")).Clicked() {
-						if a.dms != nil {
-							a.closeInbox()
-						} else {
-							a.openDMs()
-						}
+			ui.Box(c.Key("dm-wrap")).Children(func() {
+				if iconButton(c.Key("dm"), iconChat, 16, onOff(a.dms != nil, pal.strong, pal.muted), onOff(a.dms != nil, "收起私信", "私信")).Clicked() {
+					if a.dms != nil {
+						a.closeInbox()
+					} else {
+						a.openDMs()
 					}
-					countBadge(c, a.dmUnread())
-				})
-				ui.Box(c.Key("bell-wrap")).Children(func() {
-					if iconButton(c.Key("bell"), iconBell, 16, onOff(a.notes != nil, pal.strong, pal.muted), onOff(a.notes != nil, "收起通知", "通知")).Clicked() {
-						if a.notes != nil {
-							a.closeInbox()
-						} else {
-							a.openNotes()
-						}
+				}
+				countBadge(c, a.dmUnread())
+			})
+			ui.Box(c.Key("bell-wrap")).Children(func() {
+				if iconButton(c.Key("bell"), iconBell, 16, onOff(a.notes != nil, pal.strong, pal.muted), onOff(a.notes != nil, "收起通知", "通知")).Clicked() {
+					if a.notes != nil {
+						a.closeInbox()
+					} else {
+						a.openNotes()
 					}
-					countBadge(c, a.unread)
-				})
-			}
+				}
+				countBadge(c, a.unread)
+			})
 			switch {
 			case a.signedIn || a.me.Name != "":
 				mine := a.mine[a.mineTab]
@@ -926,7 +910,7 @@ func (a *app) topRight(c *ui.Context) {
 				if a.mine != nil {
 					a.accountCard(c, b)
 				}
-			case a.c != nil || a.isTikTok():
+			case a.c != nil:
 				b := ui.ButtonBase(c.Key("login")).Height(32).PaddingX(12).Gap(6).Radius(8).
 					AlignItems(ui.Center).FocusRing(false).Label(tl("登录"))
 				b.Background(onOff(b.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder).Children(func() {
@@ -1241,20 +1225,5 @@ func dockRow(c *ui.Context, key string, icon *ui.SVG, label string, on bool, act
 // shown is marked; pressed again it is refreshed, 引力场 bringing the next
 // ring of covers.
 func (a *app) dock(c *ui.Context, h float32) {
-	if !a.isTikTok() {
-		a.renderDouyinDock(c, h)
-		return
-	}
-	a.modeDock(c, "dock", modeTikTok, modeDockCatalogs[modeTikTok], h, pal.strong, a.ttDockState)
-}
-
-func (a *app) ttDockState(sp dockSpec) dockState {
-	if sp.id == dyDockDownloads {
-		return dockState{on: a.dl.open, click: func() { a.dl.open = true }}
-	}
-	p := []*page{a.ttFeed, a.ttFollow, a.ttLive}[sp.root]
-	if p == nil {
-		return dockState{}
-	}
-	return dockState{on: p == a.pages[0], click: func() { a.root(p) }}
+	a.renderDouyinDock(c, h)
 }

@@ -2,15 +2,15 @@ package app
 
 import (
 	"bytes"
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/jpeg"
 	"runtime"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 func makeJPEG(w, h int) []byte {

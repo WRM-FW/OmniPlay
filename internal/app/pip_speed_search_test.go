@@ -1,10 +1,10 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"math"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestPipBoost(t *testing.T) {
@@ -53,7 +53,7 @@ func TestPipBoost(t *testing.T) {
 
 func TestSearchClear(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []appMode{modeDouyin, modeTikTok} {
+	for _, mode := range []appMode{modeDouyin} {
 		t.Run(mode.String(), func(t *testing.T) {
 			a := withRoots(&app{mode: mode, pages: []*page{stub("推荐", 1)}})
 			a.feed.grid = true // a narrow video player hides the top bar

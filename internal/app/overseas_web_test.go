@@ -1,12 +1,11 @@
 package app
 
 import (
-	"douyin/internal/dy"
-	"douyin/internal/tiktok"
 	"errors"
-	"github.com/egoist/mygo"
 	"strings"
 	"testing"
+
+	"github.com/egoist/mygo"
 )
 
 func TestOverseasSessionFallback(t *testing.T) {
@@ -34,22 +33,9 @@ func TestOverseasSessionFallback(t *testing.T) {
 	}
 }
 
+// The proxy setting picks the overseas session and the bridge's upstream;
+// clearing it returns pages to the default session.
 func TestOverseasSessionSwitch(t *testing.T) {
-	dir := t.TempDir()
-	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "APPDATA"} {
-		t.Setenv(name, dir)
-	}
-	defer tiktok.SetDefaultCookieProtectorForTest(appTestCookieProtector{key: 42})()
-	tt, err := tiktok.New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.SaveCookies([]dy.Cookie{{Name: "sessionid", Value: "disk", Domain: ".tiktok.com", Path: "/", HTTPOnly: true}}); err != nil {
-		t.Fatal(err)
-	}
-
-	// Keep the native store out of the unit test. Use the actual CookiesModule
-	// as the key so writing a cookie to the wrong session is observable.
 	type key struct {
 		store mygo.CookiesModule
 		site  string
@@ -71,10 +57,8 @@ func TestOverseasSessionSwitch(t *testing.T) {
 		delete(jar, key{m, strings.TrimPrefix(c.Domain, ".")})
 		return nil
 	}
-	a := &app{tt: tt}
-	a.ttWeb.a = a
-	// An isolated session lets this test run repeatedly in one process. The
-	// native WebKit test also exercises the named session and real WebViews.
+
+	a := &app{}
 	proxySession := mygo.NewEphemeralSession()
 	a.overseas.session = proxySession
 	bridge, err := newWebProxy(nil)
@@ -83,20 +67,7 @@ func TestOverseasSessionSwitch(t *testing.T) {
 	}
 	defer bridge.close()
 	a.overseas.bridge = bridge
-	// signIn is the TikTok session cookie in whichever session is active.
-	signIn := func() string {
-		s := mygo.DefaultSession()
-		if a.overseas.active {
-			s = proxySession
-		}
-		cs, _ := overseasCookies(s, "tiktok.com")
-		for _, c := range cs {
-			if c.Name == "sessionid" {
-				return c.Value
-			}
-		}
-		return ""
-	}
+
 	apply := func(raw string, want *mygo.Session) {
 		t.Helper()
 		if err := a.applyProxySetting(raw); err != nil {
@@ -112,66 +83,21 @@ func TestOverseasSessionSwitch(t *testing.T) {
 		}
 	}
 	apply("", nil)
-	if signIn() != "" {
-		t.Fatal("a TikTok login showed before any page asked")
-	}
-	const httpURL = "http://127.0.0.1:7890"
-	if err := a.applyProxySetting(httpURL); err != nil {
-		t.Fatal(err)
-	}
-	cs, err := a.ttWeb.Cookies()
-	if err != nil || len(cs) != 1 || cs[0].Value != "disk" || !cs[0].HTTPOnly {
-		t.Fatal("TikTok restore before first page failed")
-	}
-	apply(httpURL, proxySession)
-	if signIn() != "disk" {
-		t.Fatal("TikTok login not copied to the proxy session")
-	}
-	setOverseasCookie(proxySession.Cookies, mygo.Cookie{Name: "sessionid", Value: "verified", Domain: ".tiktok.com", Path: "/"})
-	a.ttWeb.layout, a.ttWeb.login = true, true
+	apply("http://127.0.0.1:7890", proxySession)
 	apply("socks5://127.0.0.1:7890", proxySession)
-	if a.ttWeb.layout || a.ttWeb.login || signIn() != "verified" {
-		t.Fatal("proxy change retained old dialog or lost active sign-in")
+	if s, err := a.overseasCookieSession(); err != nil || s != proxySession {
+		t.Fatalf("cookie session = %v, %v; want the proxy session", s, err)
 	}
 	apply("", nil)
-	if signIn() != "verified" {
-		t.Fatal("verification lost on return to system proxy")
-	}
-	if cs, err := a.ttWeb.Cookies(); err != nil || !tiktok.LoggedIn(cs) {
-		t.Fatal("missing TikTok login on default session")
-	}
-	apply(httpURL, proxySession)
-	if err := tt.Logout(); err != nil {
-		t.Fatal(err)
-	}
-	clearOverseasCookies(proxySession, "tiktok.com")
-	apply("", nil)
-	apply(httpURL, proxySession)
-	if len(jar) != 0 || signIn() != "" {
-		t.Fatal("signed-out cookies resurrected")
+	if s, err := a.overseasCookieSession(); err != nil || s != mygo.DefaultSession() {
+		t.Fatalf("cookie session = %v, %v; want the default session", s, err)
 	}
 
-	apply("", nil)
-	readJar := overseasCookies
-	attempts := 0
-	overseasCookies = func(s *mygo.Session, site string) ([]mygo.Cookie, error) {
-		if s == proxySession {
-			attempts++
-			return nil, errors.New(`mygo: session "overseas": mygo: proxied session conflicts with WEBVIEW2_USER_DATA_FOLDER`)
-		}
-		return readJar(s, site)
+	// Clearing a site's cookies empties both sessions' jars for it.
+	setOverseasCookie(proxySession.Cookies, mygo.Cookie{Name: "sessionid", Value: "x", Domain: ".example.com", Path: "/"})
+	setOverseasCookie(mygo.DefaultSession().Cookies, mygo.Cookie{Name: "sessionid", Value: "y", Domain: ".example.com", Path: "/"})
+	clearOverseasCookies(proxySession, "example.com")
+	if len(jar) != 0 {
+		t.Fatalf("cookies left after clear: %v", jar)
 	}
-	if err := a.applyProxySetting(httpURL); err != nil {
-		t.Fatal(err)
-	}
-	for range 2 {
-		if s, err := a.overseasCookieSession(); err != nil || s != mygo.DefaultSession() {
-			t.Fatalf("lazy store failure did not fall back to default session: %v", err)
-		}
-	}
-	if attempts != 1 || bridge.upstream.Load() != nil {
-		t.Fatal("failed store was retried or left proxy forwarding enabled")
-	}
-	overseasCookies = readJar
-	apply("http://127.0.0.1:7891", proxySession)
 }

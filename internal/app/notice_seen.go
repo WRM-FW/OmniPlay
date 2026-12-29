@@ -1,10 +1,10 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"douyin/internal/dy"
 )
 
 // noticeSeenEntry remembers the Douyin notification watermark last viewed by

@@ -1,12 +1,12 @@
 package app
 
 import (
+	"github.com/egoist/mygo"
 	"runtime"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
-	"github.com/egoist/mygo"
 )
 
 // The system's media controls (#786): the media keys of keyboards and
@@ -288,7 +288,7 @@ func (a *app) setSystemMediaControls(on bool) {
 	a.syncNowPlaying()
 }
 
-// shortVideoSession is the Douyin or TikTok video showing: the feed's, or
+// shortVideoSession is the Douyin video showing: the feed's, or
 // a search result playing in the single-column list (#744).
 func (a *app) shortVideoSession() (mediaSession, bool) {
 	if ms, ok := a.dyMusicSession(); ok {

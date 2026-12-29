@@ -1,12 +1,12 @@
 package app
 
 import (
-	"errors"
-	"testing"
 	"douyin/internal/dy"
 	"douyin/internal/media"
+	"errors"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 func TestNativeVideoLayerReleasedBeforePaint(t *testing.T) {

@@ -2,7 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
+	"douyin/internal/media"
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -10,10 +14,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/media"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestDouyinRefreshesExpiredFeedURLOnce(t *testing.T) {

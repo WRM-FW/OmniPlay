@@ -2,7 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
+	"douyin/internal/media"
 	"errors"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -10,10 +14,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/media"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestLiveChatPreferenceAcrossRoomsAndSettings(t *testing.T) {

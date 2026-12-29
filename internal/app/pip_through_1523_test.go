@@ -2,8 +2,8 @@ package app
 
 import (
 	"fmt"
-	"testing"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 const pipThroughAcc = "Ctrl+Alt+X"

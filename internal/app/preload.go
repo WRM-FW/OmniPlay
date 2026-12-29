@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
+	"douyin/internal/media"
 	"strings"
 	"sync"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/media"
 )
 
 var videoHeaders = map[string]string{
@@ -202,7 +202,7 @@ func (a *app) preloadNextVideo(p *page) {
 }
 
 // vodOptions is videoOptions with the loudness v was measured at and 音量均衡.
-// An on-demand 抖音 or TikTok video plays its sound apart (#33), so that a
+// An on-demand 抖音 video plays its sound apart (#33), so that a
 // held → does not stall it.
 func (a *app) vodOptions(v dy.Video) media.StreamOptions {
 	return a.vodOptionsFunc()(v)
@@ -211,7 +211,7 @@ func (a *app) vodOptions(v dy.Video) media.StreamOptions {
 // vodOptionsFunc is vodOptions as videoOptionsFunc is videoOptions.
 func (a *app) vodOptionsFunc() func(dy.Video) media.StreamOptions {
 	video := a.videoOptionsFunc()
-	split := a.mode == modeDouyin || a.mode == modeTikTok
+	split := a.mode == modeDouyin
 	return func(v dy.Video) media.StreamOptions {
 		opts := video(v)
 		opts.SplitMP4Audio = split && v.Live == nil && !v.IsAlbum()

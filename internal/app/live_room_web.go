@@ -344,9 +344,6 @@ func (a *app) readGuestLiveRoomWebView(ctx context.Context, chat *liveRoomView) 
 	})
 }
 
-
-
-
 // liveJoinDelay is how long a room shows before the account joins it unasked:
 // rooms gone through at a flick are not entered.
 const liveJoinDelay = time.Second

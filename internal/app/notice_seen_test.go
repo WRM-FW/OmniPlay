@@ -1,6 +1,7 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
 	"io"
 	"net/http"
@@ -8,7 +9,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 type fakeNoticeServer struct {

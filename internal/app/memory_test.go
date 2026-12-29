@@ -1,6 +1,8 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"douyin/internal/media"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,8 +13,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/media"
 )
 
 // Opt-in comparison with the previous implementation: identical local video,

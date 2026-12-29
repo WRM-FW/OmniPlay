@@ -1,14 +1,14 @@
 package app
 
 import (
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"testing"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/ui"
 )
 
 func expectedTextInputContextMenu(english bool) []string {

@@ -176,8 +176,8 @@ func TestMute981AppKeyAcrossModes(t *testing.T) {
 	if g, muted := a.sound(modeBili); g != 0 || !muted {
 		t.Fatalf("the side pane muted before: %g muted %v", g, muted)
 	}
-	if g, muted := a.sound(modeTikTok); g != 0.8 || muted {
-		t.Fatalf("TikTok back at %g muted %v; want 0.8", g, muted)
+	if g, muted := a.sound(modeDouyin); g != 0.8 || muted {
+		t.Fatalf("Douyin back at %g muted %v; want 0.8", g, muted)
 	}
 }
 

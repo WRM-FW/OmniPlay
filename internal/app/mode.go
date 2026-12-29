@@ -15,24 +15,23 @@ import (
 )
 
 // appMode selects which top-level surface is active in the window: the
-// aggregate home, or one of the four platforms OmniPlay keeps.
+// aggregate home, or one of the two platforms OmniPlay keeps.
 type appMode uint16
 
 const (
 	modeHome appMode = iota
 	modeBili
 	modeDouyin
-	modeTikTok
 )
 
-const modeCount = 4
+const modeCount = 3
 
-// builtinModes is the NavigationView order: 主页 / 哔哩哔哩 / 抖音·TikTok,
-// also Ctrl+1..Ctrl+5.
-var builtinModes = []appMode{modeHome, modeBili, modeDouyin, modeTikTok}
+// builtinModes is the NavigationView order: 主页 / 哔哩哔哩 / 抖音,
+// also Ctrl+1..Ctrl+3.
+var builtinModes = []appMode{modeHome, modeBili, modeDouyin}
 
-// platformModes are the four content platforms, without the aggregate home.
-var platformModes = []appMode{modeBili, modeDouyin, modeTikTok}
+// platformModes are the two content platforms, without the aggregate home.
+var platformModes = []appMode{modeBili, modeDouyin}
 
 func (m appMode) valid() bool { return int(m) < modeCount }
 
@@ -46,16 +45,14 @@ func (m appMode) String() string {
 		return "bilibili"
 	case modeDouyin:
 		return "douyin"
-	case modeTikTok:
-		return "tiktok"
 	}
 	return "home"
 }
 
 // parseBuiltinAppMode reads a saved or typed mode name. Names of modes
-// OmniPlay removed (hongguo, renren, tvbox, fanqie, live, ximalaya, plugin
-// ids) do not parse, so callers fall back to the aggregate home instead of
-// opening a surface that no longer exists.
+// OmniPlay removed (tiktok, hongguo, renren, tvbox, fanqie, live, ximalaya,
+// plugin ids) do not parse, so callers fall back to the aggregate home
+// instead of opening a surface that no longer exists.
 func parseBuiltinAppMode(s string) (appMode, bool) {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "home", "aggregate", "omniplay":
@@ -64,8 +61,6 @@ func parseBuiltinAppMode(s string) (appMode, bool) {
 		return modeBili, true
 	case "douyin", "dy", "mydouyin":
 		return modeDouyin, true
-	case "tiktok":
-		return modeTikTok, true
 	}
 	return modeHome, false
 }
@@ -77,10 +72,10 @@ func parseAppMode(s string) appMode {
 
 func (a *app) parseMode(s string) appMode { return parseAppMode(s) }
 
-// isShortVideo reports whether the shared Douyin/TikTok short-video surface
-// owns the active window state.
+// isShortVideo reports whether the Douyin short-video surface owns the
+// active window state.
 func (a *app) isShortVideo() bool {
-	return a.mode == modeDouyin || a.mode == modeTikTok
+	return a.mode == modeDouyin
 }
 
 func (a *app) windowTitle() string { return a.modeTitle(a.mode) }
@@ -94,8 +89,6 @@ func modeTitle(m appMode) string {
 		return "哔哩哔哩"
 	case modeDouyin:
 		return "抖音"
-	case modeTikTok:
-		return "TikTok"
 	}
 	return "OmniPlay"
 }
@@ -106,8 +99,6 @@ func modeLogo(m appMode) *ui.Bitmap {
 	switch m {
 	case modeBili:
 		return biliLogo
-	case modeTikTok:
-		return tiktokLogo
 	case modeDouyin:
 		return douyinLogo
 	}
@@ -202,15 +193,16 @@ func (a *app) biliClose() {
 // modeAutoPlaysOnEnter reports whether entering m immediately starts playing
 // feed video without the user picking a card first.
 func modeAutoPlaysOnEnter(m appMode) bool {
-	return m == modeDouyin || m == modeTikTok
+	return m == modeDouyin
 }
 
 // refreshesOnEnter is whether 进入时刷新 has m load anew as it is switched to.
 func refreshesOnEnter(m appMode) bool {
-	return m == modeDouyin || m == modeTikTok
+	return m == modeDouyin
 }
 
 func (a *app) switchMode(next appMode) {
+	a.returnHome = false
 	returningToBili := next == modeBili && a.mode != modeBili
 	a.changeMainMode(next, true)
 	if returningToBili && a.biliMultiWindow() && !a.settingsSave.biliFocusMainOnReturn {
@@ -240,13 +232,9 @@ func (a *app) changeMainMode(next appMode, returning bool) {
 		}
 		return
 	}
-	if next == modeTikTok && a.ensureTikTokClient() == nil {
-		return
-	}
 	a.closeAISubSession()
 	a.sheet, a.notes, a.dms = nil, nil, nil
 	a.cancelSuggestions()
-	a.ttWeb.layout = false
 	a.shareOpen, a.moreOpen, a.qualityOpen, a.speedOpen, a.volumeOpen, a.dmSettingsOpen = false, false, false, false, false, false
 	a.orbit.hotOpen = false
 	a.group.open, a.cmShare = false, nil
@@ -274,9 +262,6 @@ func (a *app) changeMainMode(next appMode, returning bool) {
 	}
 	a.clearDanmakuCanvases()
 
-	if (a.mode == modeTikTok) != (next == modeTikTok) {
-		a.swapVideoState(next == modeTikTok)
-	}
 	a.split.prev = a.mode
 	a.mode = next
 	a.restorePlatformVolume(next)
@@ -315,9 +300,6 @@ func (a *app) releaseIdleWebViews() {
 	if a.web.warmIdle() && !a.commentsOnPage() {
 		a.web.destroy()
 	}
-	if a.ttWeb.warmIdle() {
-		a.ttWeb.destroy()
-	}
 }
 
 // scheduleHeapTrim coalesces an asynchronous FreeOSMemory pass after dropping
@@ -348,7 +330,6 @@ const (
 	modeGroupHome modeGroupID = iota
 	modeGroupBili
 	modeGroupDouyin
-	modeGroupTikTok
 	modeGroupCount
 )
 
@@ -377,7 +358,7 @@ func modeGroupOf(m appMode) modeGroupID {
 }
 
 // modeLayout is the order the modes are listed in and the ones the lists
-// leave out, stored by string ID. Only the five OmniPlay modes can appear;
+// leave out, stored by string ID. Only the three OmniPlay modes can appear;
 // names saved by the ten-mode original are dropped on parse.
 type modeLayout struct {
 	order  []string
@@ -435,15 +416,13 @@ func (a *app) groupPrimary(g modeGroup) appMode {
 	return g.modes[0]
 }
 
-// triggerModeGroupKey handles Ctrl+1..Ctrl+3: 主页 / 哔哩哔哩 /
-// 抖音·TikTok (the merged entry, opened as the user picked it).
+// triggerModeGroupKey handles Ctrl+1..Ctrl+3: 主页 / 哔哩哔哩 / 抖音.
 func (a *app) triggerModeGroupKey(idx int) {
 	switch idx {
 	case 0, 1:
-		a.shortAgg = false
 		a.switchMode(builtinModes[idx])
-	case 2, 3, 4: // Ctrl+4/Ctrl+5 were 抖音/TikTok; they land on the merged entry too
-		a.openShortEntry()
+	case 2:
+		a.switchMode(modeDouyin)
 	}
 }
 
@@ -580,7 +559,7 @@ func (l modeLayout) names() (order, hidden []string) {
 }
 
 // parseModeLayout reads a saved layout, dropping every name that is not one
-// of the five OmniPlay modes (the ten-mode original saved hongguo, fanqie,
+// of the three OmniPlay modes (the ten-mode original saved hongguo, fanqie,
 // plugin ids and the like), so an old settings file falls back cleanly.
 func parseModeLayout(order, hidden []string, placed map[string]string) modeLayout {
 	var l modeLayout
@@ -623,7 +602,7 @@ func (a *app) cycleMode() {
 // suspendMode lets m's players and streams go as it leaves the window.
 func (a *app) suspendMode(m appMode) {
 	switch m {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		if len(a.pages) > 0 {
 			a.cur().paused = a.paused
 		}
@@ -661,10 +640,6 @@ func (a *app) enterMode(m appMode) {
 			a.biliLoadLiveStream(lp)
 			a.biliConnectLiveWS(lp)
 		}
-	case modeTikTok:
-		if a.win != nil && (!a.signedIn || a.me.ID == "") {
-			a.startTikTokLogin()
-		}
 	case modeDouyin:
 		a.startDouyinServices()
 	}
@@ -697,10 +672,9 @@ type modeAboutInfo struct {
 }
 
 var builtinModeAbout = [modeCount]modeAboutInfo{
-	modeHome:    {"主页", "三平台聚合推荐 · 搜索"},
-	modeBili:    {"哔哩哔哩", "首页 · 热门 · 弹幕 · 直播"},
-	modeDouyin:  {"抖音", "推荐 · 精选 · 直播"},
-	modeTikTok:  {"TikTok", "For You · 字幕翻译 · 直播"},
+	modeHome:   {"主页", "两平台聚合推荐 · 搜索"},
+	modeBili:   {"哔哩哔哩", "首页 · 热门 · 弹幕 · 直播"},
+	modeDouyin: {"抖音", "推荐 · 精选 · 直播"},
 }
 
 func modeAboutOf(m appMode) modeAboutInfo {

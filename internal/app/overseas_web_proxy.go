@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"douyin/internal/netproxy"
 	"encoding/base64"
 	"fmt"
+	"golang.org/x/net/proxy"
 	"io"
 	"net"
 	"net/http"
@@ -13,8 +15,6 @@ import (
 	"net/url"
 	"sync/atomic"
 	"time"
-	"golang.org/x/net/proxy"
-	"douyin/internal/netproxy"
 )
 
 // mygo binds a named session to one numeric HTTP endpoint for the process.

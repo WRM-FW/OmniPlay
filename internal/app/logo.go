@@ -19,8 +19,6 @@ var (
 	douyinLogoPNG []byte
 	//go:embed bili_logo.png
 	biliLogoPNG []byte
-	//go:embed tiktok_logo.png
-	tiktokLogoPNG []byte
 	//go:embed plat_bili.png
 	platBiliPNG []byte
 	//go:embed plat_douyin.png
@@ -36,11 +34,10 @@ func mustDecodeBitmap(data []byte) *ui.Bitmap {
 }
 
 var (
-	logoLight   = mustDecodeBitmap(logoLightPNG)
-	logo        = logoLight
-	douyinLogo  = mustDecodeBitmap(douyinLogoPNG)
-	biliLogo    = mustDecodeBitmap(biliLogoPNG)
-	tiktokLogo  = mustDecodeBitmap(tiktokLogoPNG)
+	logoLight  = mustDecodeBitmap(logoLightPNG)
+	logo       = logoLight
+	douyinLogo = mustDecodeBitmap(douyinLogoPNG)
+	biliLogo   = mustDecodeBitmap(biliLogoPNG)
 
 	platBiliLogo   = mustDecodeBitmap(platBiliPNG)
 	platDouyinLogo = mustDecodeBitmap(platDouyinPNG)

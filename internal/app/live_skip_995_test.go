@@ -1,9 +1,9 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // newLiveFeed995 is 推荐 with a live room first and two videos after it,
@@ -28,7 +28,7 @@ func newLiveFeed995(t *testing.T, autoNext bool, setup func(*app, *page)) (*app,
 // (#995). 5 seconds left too little time to choose to stay (#1020).
 func TestLiveRoomAutoNextSkips995(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []appMode{modeDouyin, modeTikTok} {
+	for _, mode := range []appMode{modeDouyin} {
 		t.Run(mode.String(), func(t *testing.T) {
 			a, tt, p := newLiveFeed995(t, true, func(a *app, _ *page) { a.mode = mode })
 			if !tt.HasText("10 秒后跳过直播间…") {

@@ -2,8 +2,8 @@ package app
 
 import (
 	"errors"
-	"testing"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 type fakeGlobalShortcutHost struct {
@@ -100,4 +100,3 @@ func TestPipPinToggle(t *testing.T) {
 		t.Fatal("expected Cmd+Shift+T in PiP to unpin PiP")
 	}
 }
-

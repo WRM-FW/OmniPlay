@@ -13,15 +13,8 @@ const (
 	shellCardGap    = float32(8)
 )
 
-// navCompact reports whether the resident pane is folded to the icon
-// rail: the user's manual fold, or a narrow window.
-func (a *app) navCompact(c *ui.Context) bool {
-	if a.settingsSave.navCollapsed {
-		return true
-	}
-	winW, _ := c.Size()
-	return winW > 0 && winW < navCompactBelow
-}
+// navCompact: the main sidebar is a fixed icon rail, never expanded.
+func (a *app) navCompact(c *ui.Context) bool { return true }
 
 // navWidthFor is the sidebar's width at this window size, 0 while it is
 // hidden; layout math that sizes content beside it subtracts this.
@@ -66,33 +59,22 @@ func (a *app) navView(c *ui.Context, compact bool, width float32) {
 	}
 	ui.Column(c.Key("nav")).Width(width).FillHeight().Shrink(0).Padding(14, 12, 12, 12).Gap(2).
 		Children(func() {
-			ui.Row(c.Key("nav-brand")).Height(40).Padding(0, 4, 6, 8).Gap(8).AlignItems(ui.Center).Children(func() {
-				if !compact {
-					ui.Image(c, omniLogo(pal.dark)).Size(26, 26).Radius(7)
-					ui.Text(c, "OmniPlay").FontSize(15).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine().Grow(1)
-				}
-				{
-					tog := iconButton(c.Key("nav-fold"), iconNavToggle, 16, pal.muted,
-						onOff(compact, "展开侧边栏", "折叠侧边栏"))
-					if tog.Clicked() {
-						a.settingsSave.navCollapsed = !a.settingsSave.navCollapsed
-						a.saveSettings()
-					}
-				}
+			ui.Row(c.Key("nav-brand")).Height(40).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+				ui.Image(c, omniLogo(pal.dark)).Size(26, 26).Radius(7)
 			})
 			a.navItem(c, modeHome, compact)
 			a.navItem(c, modeBili, compact)
-			a.navShortItem(c, compact)
+			a.navItem(c, modeDouyin, compact)
 			ui.Box(c).Grow(1)
 			a.navRow(c, "nav:settings", tl("设置"), a.settingsOpen, compact, func() {
 				ui.Icon(c, iconSettings).Size(18, 18).TextColor(pal.text)
-			}, func() { a.openSettings(settingsChannels) })
+			}, func() { a.openSettings(settingsModes) })
 		})
 }
 
 // navItem is one platform row of the sidebar.
 func (a *app) navItem(c *ui.Context, m appMode, compact bool) {
-	on := a.mode == m && !a.settingsOpen && !a.shortAgg
+	on := a.mode == m && !a.settingsOpen
 	a.navRow(c, "nav:"+m.String(), tl(onOff(m == modeHome, "主页", modeTitle(m))), on, compact, func() {
 		if m == modeHome {
 			ui.Icon(c, iconHome).Size(18, 18).TextColor(pal.text)
@@ -101,26 +83,15 @@ func (a *app) navItem(c *ui.Context, m appMode, compact bool) {
 		}
 	}, func() {
 		a.settingsOpen = false
-		a.shortAgg = false
 		a.switchMode(m)
 	})
-}
-
-// navShortItem is the merged 抖音·TikTok entry. Which source it opens
-// （抖音 / TikTok / 双平台） is picked only in 设置 → 平台设置 → 显示来源；
-// the sidebar shows no sub-rows.
-func (a *app) navShortItem(c *ui.Context, compact bool) {
-	on := a.shortActive() && !a.settingsOpen
-	a.navRow(c, "nav:short", tl("抖音 · TikTok"), on, compact, func() {
-		ui.Image(c, douyinLogo).Size(20, 20).Radius(5)
-	}, func() { a.openShortEntry() })
 }
 
 // navRow is a single sidebar row: chosen is a light gray rounded fill,
 // hover lighter still. No indicator bar.
 func (a *app) navRow(c *ui.Context, key, label string, on, compact bool, icon func(), act func()) {
 	b := ui.ButtonBase(c.Key(key)).Row().Height(fluentNavRowH).Padding(0, 12, 0, 10).Gap(12).
-		Radius(fluentRadiusNav).AlignItems(ui.Center).Justify(ui.Start).FocusRing(false).Label(label)
+		Radius(fluentRadiusNav).AlignItems(ui.Center).Justify(onOff(compact, ui.Center, ui.Start)).FocusRing(false).Label(label).Tooltip(label)
 	switch {
 	case on:
 		b.Background(pal.press)
