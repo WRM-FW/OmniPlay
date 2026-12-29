@@ -3,8 +3,10 @@ package app
 import (
 	"bytes"
 	"context"
+	"douyin/internal/bili"
 	"encoding/hex"
 	"errors"
+	"github.com/gen2brain/h265/heic"
 	"image"
 	"image/jpeg"
 	"net/http"
@@ -14,8 +16,6 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
-	"github.com/gen2brain/h265/heic"
-	"douyin/internal/bili"
 )
 
 func coverTestDir(t *testing.T) string {

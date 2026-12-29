@@ -10,7 +10,7 @@ func init() {
 	enText["窗口置顶，右键调透明度"] = "Always on top; right-click to adjust transparency"
 	enText["取消置顶，右键调透明度"] = "Turn off always on top; right-click to adjust transparency"
 
-	// Douyin/TikTok Ctrl+Wheel / pinch video zoom (#484)
+	// Douyin Ctrl+Wheel / pinch video zoom (#484)
 	enText["画面缩放：%d%%"] = "Video Zoom: %d%%"
 	enText["重置缩放"] = "Reset Zoom"
 

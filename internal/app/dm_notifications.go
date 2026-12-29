@@ -4,17 +4,17 @@ import (
 	"cmp"
 	"context"
 	"crypto/sha256"
+	"douyin/internal/dy"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo"
 	"log"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo"
 )
 
 const (
@@ -135,12 +135,6 @@ func (a *app) saveDMHistory() {
 }
 
 func (a *app) dmAccount() string {
-	if a.isTikTok() {
-		if a.dySnap != nil {
-			return a.dySnap.me.ID
-		}
-		return ""
-	}
 	return a.me.ID
 }
 

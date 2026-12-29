@@ -1,14 +1,14 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"douyin/internal/media"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/draw"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/media"
-	"github.com/egoist/mygo/ui"
 )
 
 func pkPicture(box image.Rectangle, gray uint8) *image.RGBA {

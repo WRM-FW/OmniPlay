@@ -1,13 +1,13 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
-	"douyin/internal/dy"
 )
 
 // 不看 AI (#1756): 标准 picked in 设置 takes what Douyin marks out of 推荐 and

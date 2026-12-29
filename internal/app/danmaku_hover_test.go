@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"image"
 	"slices"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 // hoverFly flies the comments of *list over a 1280×720 video at at with the

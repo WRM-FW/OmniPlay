@@ -1,10 +1,10 @@
 package app
 
 import (
+	"douyin/internal/bili"
 	"fmt"
 	"testing"
 	"time"
-	"douyin/internal/bili"
 )
 
 // 防挡字幕 in B 站's 弹幕设置 keeps scrolling, top-pinned and bottom-pinned

@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 type descLink struct {

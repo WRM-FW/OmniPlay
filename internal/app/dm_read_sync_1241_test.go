@@ -2,13 +2,13 @@ package app
 
 import (
 	"bytes"
+	"douyin/internal/dy"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"sync"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 // #1241 inbound: when a DM is read on the official Douyin mobile app without

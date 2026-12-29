@@ -2,6 +2,8 @@ package app
 
 import (
 	"cmp"
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"maps"
 	"math"
 	"runtime"
@@ -11,8 +13,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 // flight is how long a bullet comment takes to cross the video at 1x speed.
@@ -2031,9 +2031,8 @@ func (a *app) toggleStageDanmaku(m appMode) {
 	}
 }
 
-// shortMode is the mode whose videos the short-video surface holds:
-// TikTok's while it shows, else Douyin's (swapVideoState).
-func (a *app) shortMode() appMode { return onOff(a.mode == modeTikTok, modeTikTok, modeDouyin) }
+// shortMode is the mode whose videos the short-video surface holds: 抖音's.
+func (a *app) shortMode() appMode { return modeDouyin }
 
 // danmakuLayer paints over the video the bullet comments fly gives for the
 // layer's size and, while they move, where the pointer is over it, the one it

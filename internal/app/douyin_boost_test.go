@@ -1,9 +1,9 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 func TestDouyinBoostReleaseAfterPaintGap(t *testing.T) {

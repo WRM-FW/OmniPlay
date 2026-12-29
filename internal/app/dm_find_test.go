@@ -1,10 +1,10 @@
 package app
 
 import (
-	"fmt"
-	"testing"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/dy"
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 func TestDMFind1396(t *testing.T) {

@@ -2,8 +2,8 @@ package app
 
 import (
 	"fmt"
-	"testing"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 func rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh float32) bool {

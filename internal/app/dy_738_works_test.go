@@ -1,14 +1,15 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
-// #955: F and the avatar only show the grid. Selecting the current cover
-// starts the author's sequence and preserves #738's Esc return to 推荐.
+// #955: the avatar only shows the grid (F is fullscreen). Selecting the
+// current cover starts the author's sequence and preserves #738's Esc
+// return to 推荐.
 // With 打开「TA的作品」时优先切换作者作品 on, the grid takes ↓ (TestWorksStep1003*).
 func TestAuthorWorksOpenedBrowsesTheAuthor(t *testing.T) {
 	t.Parallel()
@@ -17,7 +18,7 @@ func TestAuthorWorksOpenedBrowsesTheAuthor(t *testing.T) {
 	for i, id := range []string{"w0", "w1", "w2", "w3"} {
 		chrono = append(chrono, timelinePost{id: id, sec: base - int64(i)*86400})
 	}
-	for _, entry := range []string{"F", "avatar"} {
+	for _, entry := range []string{"avatar"} {
 		t.Run(entry, func(t *testing.T) {
 			t.Parallel()
 			c, _ := fakeDouyin(t, serveAuthorTimeline(nil, chrono))
@@ -52,9 +53,7 @@ func TestAuthorWorksOpenedBrowsesTheAuthor(t *testing.T) {
 			playing := func() string { p := a.cur(); return p.list[p.idx].v.ID }
 
 			tt.Frame()
-			if entry == "F" {
-				key(ui.KeyF)
-			} else if err := tt.Click("TA的作品"); err != nil {
+			if err := tt.Click("TA的作品"); err != nil {
 				t.Fatal(err)
 			}
 			pump("TA的作品 to find w1", func() bool {

@@ -3,16 +3,16 @@ package app
 import (
 	"bytes"
 	"context"
+	"douyin/internal/dy"
 	"encoding/json"
 	"errors"
+	"github.com/egoist/mygo"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
 	"strings"
 	"testing"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo"
 )
 
 // Use the real App pager and the write URL built by dy. The cookie jar applies

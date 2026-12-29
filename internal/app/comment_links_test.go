@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"strings"
 	"testing"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestPinBadgeOnlyOnWorks(t *testing.T) {

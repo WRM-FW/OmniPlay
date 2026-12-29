@@ -1,9 +1,9 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // #331: 播放时隐藏侧栏 puts the dock past the window's left edge while a video
@@ -69,7 +69,7 @@ func TestDockAwayWhilePlaying(t *testing.T) {
 	}
 }
 
-// #548: in Douyin (and shared TikTok) theater/fullscreen playback, hovering
+// #548: in Douyin theater/fullscreen playback, hovering
 // the left edge below topBarHeight slides out the mode's own sidebar rather
 // keeps the top-left clear, switches pages cleanly (exiting
 // theater/fullscreen for non-playing targets), and leaves non-fullscreen unchanged.
@@ -248,36 +248,4 @@ func TestDouyinFullscreenLeftEdgeShowsDouyinSidebar(t *testing.T) {
 		tt.Frame()
 	})
 
-	t.Run("tiktok fullscreen slides out tiktok sidebar and exits on non-playing root", func(t *testing.T) {
-		t.Parallel()
-		a := fullDouyinDockApp(t, true)
-		a.c = nil
-		a.mode = modeTikTok
-		a.ttFeed = stub("For You", 1)
-		a.ttFollow = &page{title: "关注", grid: true, done: true}
-		a.ttLive = &page{title: "直播", grid: true, done: true}
-		a.pages = []*page{a.ttFeed}
-		ready(t, a.ttFeed.list[0])
-
-		tt := newTesterSized(a, 1280, 900)
-		a.setFullScreen(true)
-		settle(tt)
-
-		tt.Move(4, 400)
-		settle(tt)
-		tt.Move(4, 400)
-		tt.Frame()
-		tt.Advance(300 * time.Millisecond)
-		tt.Frame()
-		if r := railButton(t, tt, "For You"); r.W == 0 || r.X < dockLeft {
-			t.Fatalf("TikTok fullscreen left edge did not slide out TikTok sidebar: %+v", r)
-		}
-		if err := tt.Click("关注"); err != nil {
-			t.Fatalf("click TikTok 关注: %v", err)
-		}
-		settle(tt)
-		if a.cur() != a.ttFollow || a.theater || a.fullScreen() {
-			t.Fatalf("after clicking TikTok 关注: cur=%q theater=%v fs=%v", a.cur().title, a.theater, a.fullScreen())
-		}
-	})
 }

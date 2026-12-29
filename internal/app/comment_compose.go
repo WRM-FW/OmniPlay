@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"douyin/internal/dy"
-	"douyin/internal/tiktok"
 	"errors"
 	"fmt"
 	"github.com/egoist/mygo"
@@ -24,13 +23,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 )
-
-var tiktokUnicodeEmojis = []string{
-	"😂", "❤️", "🔥", "😍", "😭", "🤣", "👍", "👏",
-	"✨", "💀", "🙏", "🥰", "😮", "🎉", "💯", "😎",
-	"🤩", "🥺", "😤", "🤔", "👀", "💪", "🙌", "🤯",
-	"😅", "😇", "🫶", "💔", "🎶", "⭐", "🌹", "🐱",
-}
 
 const (
 	commentMaxChars     = 1000
@@ -282,7 +274,7 @@ func (a *app) setReplyTarget(sh *sheet, rootID, replyID, author string) {
 }
 
 func (a *app) ensureMentionFriends() {
-	if a.isTikTok() || !a.signedIn || len(a.shareFriends) > 0 || a.shareLoading {
+	if !a.signedIn || len(a.shareFriends) > 0 || a.shareLoading {
 		return
 	}
 	if a.friendsToShare == nil && a.c != nil {
@@ -358,7 +350,7 @@ func (a *app) syncMentionTrigger(sh *sheet, allowMention bool, inputChanged bool
 }
 
 func (a *app) toggleMentionPicker(sh *sheet) {
-	if sh == nil || a.isTikTok() || sh.draft.sending {
+	if sh == nil || sh.draft.sending {
 		return
 	}
 	d := &sh.draft
@@ -456,7 +448,7 @@ func (a *app) commentComposer(c *ui.Context, sh *sheet) {
 	if !a.signedIn {
 		wrap.Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				hint := onOff(a.isTikTok(), "登录后发表评论和表情", "登录后发表评论、表情和图片")
+				hint := "登录后发表评论、表情和图片"
 				ui.Text(c, tl(hint)).FontSize(12).TextColor(pal.muted).Grow(1)
 				if ui.Button(c.Key("comment-login"), tl("去登录")).Clicked() {
 					a.openActiveLogin()
@@ -466,8 +458,8 @@ func (a *app) commentComposer(c *ui.Context, sh *sheet) {
 		return
 	}
 
-	allowImage := !a.isTikTok()
-	allowMention := !a.isTikTok()
+	allowImage := true
+	allowMention := true
 	if allowImage {
 		if wrap.FileDragOver() {
 			wrap.Border(1.5, pal.accent)
@@ -601,9 +593,7 @@ func (a *app) commentComposer(c *ui.Context, sh *sheet) {
 				d.emojiOpen = !d.emojiOpen
 				if d.emojiOpen {
 					d.dismissMention()
-					if !a.isTikTok() {
-						a.ensureEmojis()
-					}
+					a.ensureEmojis()
 				}
 			}
 
@@ -719,35 +709,10 @@ func (a *app) commentComposer(c *ui.Context, sh *sheet) {
 
 		if d.emojiOpen {
 			ui.PopoverBase(c.Key("comment-emoji-popover"), emojiBtn, &d.emojiOpen, func(panel ui.Element) {
-				popLabel := onOff(a.isTikTok(), "常用表情", "抖音表情")
+				popLabel := "抖音表情"
 				panel.AttachTo(wrap, ui.AnchorTop, ui.AnchorBottom).Margin(8, 0, 8, 0).
 					Width(336).Height(224).Padding(10).Radius(fluentRadiusCard).
 					Background(pal.raised).Border(1, pal.hover).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.16)).Label(tl(popLabel))
-				if a.isTikTok() {
-					ui.Scroll(c.Key("emoji-grid-scroll")).Fill().Children(func() {
-						const cols = 8
-						ui.Column(c).Gap(6).Children(func() {
-							for rowStart := 0; rowStart < len(tiktokUnicodeEmojis); rowStart += cols {
-								end := min(rowStart+cols, len(tiktokUnicodeEmojis))
-								ui.Row(c.Key(rowStart)).Gap(4).AlignItems(ui.Center).Children(func() {
-									for _, em := range tiktokUnicodeEmojis[rowStart:end] {
-										eb := ui.ButtonBase(c.Key(em)).Size(34, 34).Radius(7).Center().FocusRing(false).Label(tl(em))
-										if eb.Hovered() {
-											eb.Background(pal.hover)
-										}
-										eb.Children(func() {
-											ui.Text(c, tl(em)).FontSize(18).TextColor(pal.strong).SingleLine()
-										})
-										if eb.Clicked() {
-											a.insertCommentEmoji(sh, em)
-										}
-									}
-								})
-							}
-						})
-					})
-					return
-				}
 				ui.Row(c).Gap(4).Children(func() {
 					for i, label := range []string{"表情", "收藏"} {
 						selected := d.favorites == (i == 1)
@@ -1018,7 +983,7 @@ func (a *app) sendComment(sh *sheet) {
 	sh.draft.closeMention()
 	sh.draft.err = ""
 	var mentions []dy.PublishMention
-	douyin := !a.isTikTok()
+	douyin := true
 	if douyin {
 		pruneDraftMentions(&sh.draft)
 		mentions = slices.Clone(sh.draft.mention.selected)
@@ -1148,15 +1113,6 @@ func (a *app) sendComment(sh *sheet) {
 			sh.draft.sending = false
 			if err != nil {
 				switch {
-				case errors.Is(err, tiktok.ErrNeedLogin):
-					a.signedIn = false
-					a.openTikTokLogin()
-					sh.draft.err = err.Error()
-				case errors.Is(err, tiktok.ErrVerify):
-					sh.draft.err = "TikTok 需要完成验证，验证后请再点发送"
-					a.verifyTikTok(videoID, func() {
-						sh.draft.err = "验证已完成，请再点发送"
-					})
 				case errors.Is(err, dy.ErrNeedLogin):
 					sh.draft.err = "评论未发送，请稍后重试"
 					a.recheckLogin("发送评论")

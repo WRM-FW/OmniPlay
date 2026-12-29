@@ -2,7 +2,11 @@ package app
 
 import (
 	"bytes"
+	"douyin/internal/dy"
 	"errors"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/ui"
 	"image/png"
 	"net/http"
 	"path/filepath"
@@ -11,10 +15,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/ui"
 )
 
 func dmTestApp(t *testing.T) (*app, *[]mygo.NotificationOptions) {
@@ -265,13 +265,13 @@ func TestDMNotificationTimerAndLaunch(t *testing.T) {
 		if a.dms == nil || a.dms.open != 0 || calls.Load() != 1 || len(*notices) != 0 {
 			t.Fatal("cold click did not use baseline fetch")
 		}
-		a.mode, a.dySnap, a.me.ID, a.signedIn = modeTikTok, &platformSnapshot{signedIn: true, me: dy.User{ID: "A"}}, "TikTok", false
+		a.mode = modeBili // browsing B 站: 抖音 stays signed in behind it
 		a.dms = nil
 		time.Sleep(dmPollInterval)
 		synctest.Wait()
 		drain(t, a, func() bool { return len(*notices) == 1 })
 		if calls.Load() != 2 || (*notices)[0].ID != "dy-dm:A:chat" {
-			t.Fatal("timer stopped or used TikTok identity")
+			t.Fatal("timer stopped or lost the Douyin identity")
 		}
 		a.quitting = true
 		a.stopDMWatch()
@@ -357,15 +357,17 @@ func TestDMNotificationSettings(t *testing.T) {
 	tt.SetRegion(i18n.Region{Locale: "en-GB", HourCycle: 24})
 	a.openModeSettings(modeDouyin)
 	tt.Frame()
-	click(t, tt, "抖音私信桌面通知开关")
-	click(t, tt, "私信免打扰开关")
+	// The two switches left 设置 in the simplification; prefs saved before
+	// still load, and their quiet-hours row still shows to be adjusted.
+	if tt.HasText("抖音私信桌面通知开关") || tt.HasText("私信免打扰开关") {
+		t.Fatal("the removed switches are still offered")
+	}
+	a.dmPrefs.Enabled, a.dmPrefs.Quiet = true, true
+	tt.Frame()
 	for _, text := range []string{"免打扰开始时间", "免打扰结束时间"} {
 		if _, ok := tt.Find(text); !ok {
 			t.Fatalf("missing %s: %q", text, tt.Texts())
 		}
-	}
-	if !a.dmPrefs.Enabled || !a.dmPrefs.Quiet {
-		t.Fatal("toggles did not update")
 	}
 	click(t, tt, "23")
 	tt.Key(0, ui.KeyDown)

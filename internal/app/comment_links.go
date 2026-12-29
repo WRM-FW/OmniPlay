@@ -61,7 +61,7 @@ func (a *app) openDouyinLink(raw string) bool {
 }
 
 // openVideoByID opens the video id on a page of its own once fetch (Douyin's
-// or TikTok's Video) has read it: an id from a link or the history carries no
+// Video) has read it: an id from a link or the history carries no
 // play address.
 func (a *app) openVideoByID(id string, fetch func(string) (dy.Video, error)) {
 	a.openVideoAt(id, fetch, nil)

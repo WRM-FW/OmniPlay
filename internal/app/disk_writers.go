@@ -1,8 +1,8 @@
 package app
 
 import (
-	"log"
 	"douyin/internal/atomicfile"
+	"log"
 )
 
 // diskWritesWait has saveInBackground return once data is written: in tests,

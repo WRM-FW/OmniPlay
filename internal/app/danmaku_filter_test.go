@@ -1,15 +1,15 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 func flyingTexts(a *app, f *dmField, list []dy.Danmaku, at time.Duration) map[string]dmFlying {

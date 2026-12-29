@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/bili"
+	"douyin/internal/dy"
 	"fmt"
 	"math"
 	"testing"
 	"time"
-	"douyin/internal/bili"
-	"douyin/internal/dy"
 )
 
 func indexFlyingByText(flying []dmFlying) map[string]dmFlying {

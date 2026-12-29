@@ -2,6 +2,8 @@ package app
 
 import (
 	"bytes"
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/png"
@@ -9,8 +11,6 @@ import (
 	"os"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestCommentPictureClickOpensLightboxAndEscapeKeepsComments(t *testing.T) {

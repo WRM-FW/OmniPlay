@@ -1,9 +1,9 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"errors"
 	"testing"
-	"douyin/internal/dy"
 )
 
 func TestCommentStickerPickerAndSend(t *testing.T) {

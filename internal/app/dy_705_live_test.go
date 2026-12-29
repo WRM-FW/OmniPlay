@@ -2,13 +2,13 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
+	"douyin/internal/media"
+	"github.com/egoist/mygo"
 	"net/http"
 	"os"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/media"
-	"github.com/egoist/mygo"
 )
 
 // Supply a public creator with at least two available replays.

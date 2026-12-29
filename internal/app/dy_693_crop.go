@@ -1,10 +1,10 @@
 package app
 
 import (
-	"image"
-	"time"
 	"douyin/internal/media"
 	"github.com/egoist/mygo/ui"
+	"image"
+	"time"
 )
 
 // Scan from each edge against its own background color. A logo can occupy

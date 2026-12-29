@@ -1,10 +1,10 @@
 package app
 
 import (
-	"fmt"
-	"strings"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/dy"
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"strings"
 )
 
 // Search the open chat's in-memory messages. Recent inbox polls may replace

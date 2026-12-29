@@ -2,16 +2,16 @@ package app
 
 import (
 	"bytes"
+	"douyin/internal/dy"
 	"errors"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
+	"github.com/egoist/mygo/ui"
 	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/transfer"
-	"github.com/egoist/mygo/ui"
 )
 
 func newCommentPicTestApp(t *testing.T, imgBytes []byte, imgURL string) (*app, *ui.Tester) {

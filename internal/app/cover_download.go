@@ -3,16 +3,16 @@ package app
 import (
 	"bytes"
 	"cmp"
+	"douyin/internal/dy"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/jpeg"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 func (a *app) coverMenu(el ui.Element, im *images, cover, prefix, title, id string) {
@@ -50,7 +50,7 @@ func (a *app) dyCoverMenu(el ui.Element, p *page, s *slot, cover string) {
 }
 
 func (a *app) downloadDyCover(v dy.Video, cover string) {
-	platform := onOff(a.isTikTok(), platformTikTok, platformDouyin)
+	platform := platformDouyin
 	client, err := a.dyClient(platform)
 	if err != nil {
 		a.toast = err.Error()

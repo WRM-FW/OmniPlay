@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 // #1525: messages of a 免打扰 chat are in no badge and notify nobody, after a

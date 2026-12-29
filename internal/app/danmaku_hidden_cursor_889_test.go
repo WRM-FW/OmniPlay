@@ -1,9 +1,9 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 // heldStill counts the comments f holds still under the pointer.

@@ -15,7 +15,7 @@ func (a *app) applyDefaultVideoPanel(s *slot) {
 	default:
 		return
 	}
-	if a.mode == modeDouyin || a.mode == modeTikTok {
+	if a.mode == modeDouyin {
 		if a.tabShows(tab, s.v) {
 			a.toggleVideoSheet(s, tab)
 		}

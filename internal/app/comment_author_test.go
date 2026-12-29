@@ -1,9 +1,9 @@
 package app
 
 import (
-	"testing"
 	"douyin/internal/dy"
 	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 // The video's author gets a 作者 tag beside their name, whether they wrote

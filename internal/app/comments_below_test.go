@@ -1,10 +1,10 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"testing"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // #207: 互动面板位置 下方, chosen in 设置, opens 抖音's comments under the video

@@ -2,11 +2,11 @@ package app
 
 import (
 	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"strings"
 	"sync/atomic"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 // downloadDir is 设置 → 通用's 下载位置 (#366): the folder every download

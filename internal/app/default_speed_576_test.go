@@ -1,13 +1,13 @@
 package app
 
 import (
+	"douyin/internal/bili"
+	"douyin/internal/dy"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/bili"
-	"douyin/internal/dy"
 )
 
 // #576: Douyin and Bilibili each support an independent "全局倍速" default speed.

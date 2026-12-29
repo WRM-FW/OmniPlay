@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
 	"encoding/json"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"io"
 	"net/http"
 	"net/url"
@@ -11,8 +13,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 func TestCollectFolderHover(t *testing.T) {

@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 type emptyReplayTransport struct{}

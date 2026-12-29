@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 // #366: 下载位置 picked in 设置 takes every download, is made again if

@@ -2,11 +2,11 @@ package app
 
 import (
 	_ "embed"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"reflect"
 	"runtime"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 // Go Regular's 0-9, : and /, with a tnum that substitutes .notdef for every

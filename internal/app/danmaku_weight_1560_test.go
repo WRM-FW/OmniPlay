@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
 	"os"
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 // 弹幕字体粗细: what was saved before, 500 or 700 or nothing, draws as it did;

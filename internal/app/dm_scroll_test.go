@@ -1,10 +1,10 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 func TestDMChatScroll(t *testing.T) {

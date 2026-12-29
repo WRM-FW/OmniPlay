@@ -1,10 +1,10 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"image"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 func countToastPixels(img *image.RGBA, r ui.Rect) (darkPill, brightText int) {

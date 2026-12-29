@@ -1,15 +1,15 @@
 package app
 
 import (
-	"testing"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 // #1055: a 共创 in 推荐 says so beside its author; the list it opens marks
-// the author 主作者 with their part, then each co-creator with theirs. F
-// opens the author's TA的作品, the author's name their page, and a
-// co-creator pressed in the list theirs.
+// the author 主作者 with their part, then each co-creator with theirs. The
+// avatar opens the author's TA的作品 (F is fullscreen), the author's name
+// their page, and a co-creator pressed in the list theirs.
 func TestCoCreatorBadgeChoosesWhose(t *testing.T) {
 	t.Parallel()
 	rec := stub("推荐", 1)
@@ -24,13 +24,18 @@ func TestCoCreatorBadgeChoosesWhose(t *testing.T) {
 	tt := newTester(a)
 	tt.Frame()
 
-	tt.Key(0, ui.KeyF)
+	if err := tt.Click("TA的作品"); err != nil {
+		t.Fatal(err)
+	}
 	settleSheet(tt)
 	if sh := a.sheet; sh == nil || sh.tab != sheetTabAuthor || !tt.HasText("查看 主作者名 的主页") {
-		t.Fatalf("F: panel %+v; want 主作者名's TA的作品: %q", sh, tt.Texts())
+		t.Fatalf("avatar: panel %+v; want 主作者名's TA的作品: %q", sh, tt.Texts())
 	}
-	tt.Key(0, ui.KeyF)
+	tt.Key(0, ui.KeyEscape)
 	settleSheet(tt)
+	if a.sheet != nil {
+		t.Fatalf("Esc left TA的作品 open: %+v", a.sheet)
+	}
 
 	if !tt.HasText("共创 · 3人") {
 		t.Fatalf("badge: %q", tt.Texts())

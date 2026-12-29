@@ -1,10 +1,10 @@
 package app
 
 import (
-	"testing"
-	"time"
 	"douyin/internal/dy"
 	"github.com/egoist/mygo/ui"
+	"testing"
+	"time"
 )
 
 // #1480: bullet comments are set in the 界面字体 chosen, their counts too, and

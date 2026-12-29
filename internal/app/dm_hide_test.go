@@ -2,11 +2,11 @@ package app
 
 import (
 	"bytes"
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 func dmInbox(t *testing.T, file, account string, chats []dy.Chat) (*app, *ui.Tester) {

@@ -1,12 +1,12 @@
 package app
 
 import (
-	"fmt"
-	"testing"
-	"time"
 	"douyin/internal/bili"
 	"douyin/internal/dy"
+	"fmt"
 	"github.com/egoist/mygo/ui"
+	"testing"
+	"time"
 )
 
 func TestDanmakuFieldPruneBounded(t *testing.T) {

@@ -1,10 +1,10 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"path/filepath"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 // #1747: what a chat no longer in the inbox left unread, as a group the user
