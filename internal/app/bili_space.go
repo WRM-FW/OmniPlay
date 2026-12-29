@@ -334,7 +334,7 @@ func (a *app) biliLoginRequiredCard(c *ui.Context, key, title, subtitle string) 
 		}
 		ui.Text(c, tl(title)).FontSize(16).FontWeight(boldWeight(700)).TextColor(pal.strong)
 		ui.Text(c, tl(subtitle)).FontSize(13).TextColor(pal.muted).TextAlign(ui.Center)
-		if ui.Button(c.Key("bili-need-login-btn:"+key), tl("扫码登录 bilibili")).Clicked() {
+		if ui.Button(c.Key("bili-need-login-btn:"+key), tl("扫码登录 Bilibili")).Clicked() {
 			a.biliOpenLogin()
 		}
 	})

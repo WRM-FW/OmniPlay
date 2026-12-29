@@ -2,7 +2,7 @@ package app
 
 func init() {
 	enText["抖音侧栏"] = "Douyin sidebar"
-	enText["各模式专属 · 抖音"] = "Per-Mode · Douyin"
+	enText["平台设置 · 抖音"] = "Platform · Douyin"
 	enText["观看历史记录浮窗"] = "Watch history popup"
 	enText["离线缓存与下载队列"] = "Offline cache and download queue"
 	enText["围绕搜索框的视频封面星环"] = "Orbiting video covers around the search bar"

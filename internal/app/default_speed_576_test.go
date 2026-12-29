@@ -32,7 +32,7 @@ func TestGlobalDefaultSpeedDouyinAndPersistence(t *testing.T) {
 	tt.Frame()
 
 	// Verify 抖音 settings card displays 全局倍速 defaulting to 记住上次.
-	a.openModeSettings(modeDouyin) // 各模式专属 preselected to Douyin, not the aggregate home
+	a.openModeSettings(modeDouyin) // 平台设置 preselected to Douyin, not the aggregate home
 	tt.Frame()
 	if !tt.HasText("全局倍速") || !tt.HasText("记住上次") {
 		t.Fatalf("Douyin settings card missing 全局倍速 / 记住上次: %q", tt.Texts())
@@ -144,7 +144,7 @@ func TestGlobalDefaultSpeedBiliMainMultiWindowPartsAndPGC(t *testing.T) {
 	tt.Frame()
 
 	// Verify 哔哩哔哩（MyBili）settings card displays 全局倍速 independently.
-	a.openModeSettings(modeBili) // 各模式专属 preselected to Bilibili, not the aggregate home
+	a.openModeSettings(modeBili) // 平台设置 preselected to Bilibili, not the aggregate home
 	tt.Frame()
 	if !tt.HasText("全局倍速") || !tt.HasText("记住上次") {
 		t.Fatalf("Bili settings card missing 全局倍速 / 记住上次: %q", tt.Texts())

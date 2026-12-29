@@ -1816,7 +1816,7 @@ const (
 )
 
 var settingsPageNames = [...]string{
-	settingsModes:    "各模式专属",
+	settingsModes:    "平台设置",
 	settingsChannels: "频道与账号",
 	settingsWatch:    "播放与弹幕",
 	settingsLook:     "外观与窗口",
@@ -1900,13 +1900,14 @@ var (
 	iconSettingsWatch    = strokeIcon(`<polygon points="6 3 20 12 6 21 6 3"/>`)
 	iconSettingsLook     = strokeIcon(`<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/>`)
 	iconSettingsChannels = strokeIcon(`<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>`)
+	iconSettingsModes    = strokeIcon(`<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>`)
 	iconSettingsNetwork  = strokeIcon(`<circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>`)
 	iconSettingsKeys     = strokeIcon(`<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 15h6"/>`)
 	iconChevronUp        = strokeIcon(`<path d="m18 15-6-6-6 6"/>`)
 )
 
 var settingsPageIcons = [...]*ui.SVG{
-	settingsModes:    iconSettingsChannels,
+	settingsModes:    iconSettingsModes,
 	settingsChannels: iconSettingsChannels,
 	settingsWatch:    iconSettingsWatch,
 	settingsLook:     iconSettingsLook,
@@ -1921,7 +1922,7 @@ func (a *app) openSettings(p settingsPage) {
 	a.settingsQuery = ""
 }
 
-// openModeSettings opens 各模式专属 pre-selected to m's mode group.
+// openModeSettings opens 平台设置 pre-selected to m's mode group.
 func (a *app) openModeSettings(m appMode) {
 	a.settingsModeGroup = modeGroupOf(m)
 	a.openSettings(settingsModes)
@@ -1935,7 +1936,7 @@ func (a *app) openAISubSettings() {
 
 // settingsDialog is the settings overlay: pages under two quiet nav sections
 // with a global search box on the left, a single-row five-mode bar inside
-// 各模式专属, and grouped cards on the right.
+// 平台设置, and grouped cards on the right.
 func (a *app) settingsDialog(c *ui.Context) {
 	mode := a.mode
 	if a.settingsWin != nil {
@@ -1974,17 +1975,6 @@ func (a *app) settingsDialog(c *ui.Context) {
 					Background(pal.micaTint).Role(ui.RoleTabList).Children(func() {
 					ui.Row(c).AlignItems(ui.Center).Padding(0, 6, 8, 8).Gap(6).Children(func() {
 						ui.Text(c, tl("设置")).FontSize(24).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1).Shrink(1).MinWidth(0).SingleLine()
-						curBadge := ui.ButtonBase(c.Key("settings-nav-cur-mode")).Row().Height(22).PaddingX(7).Gap(4).Radius(6).
-							AlignItems(ui.Center).FocusRing(false).Background(pal.press).Label(tl("当前模式"))
-						curBadge.Children(func() {
-							if bmp := a.modeLogo(mode); bmp != nil {
-								ui.Image(c, bmp).Size(13, 13).Radius(3)
-							}
-							ui.Text(c, tl(a.modeAboutOf(mode).short)).FontSize(11).FontWeight(500).TextColor(pal.text).SingleLine()
-						})
-						if curBadge.Clicked() {
-							a.openModeSettings(mode)
-						}
 					})
 					ui.Row(c.Key("settings-search-wrap")).Height(30).PaddingX(9).Gap(5).Radius(8).Margin(0, 2, 6, 2).AlignItems(ui.Center).
 						Background(pal.searchTint).Border(1, onOff(c.Focused(a.settingsSearchBox), pal.focusBorder, pal.searchBorder)).Children(func() {
@@ -2016,15 +2006,7 @@ func (a *app) settingsDialog(c *ui.Context) {
 							}
 							b.Children(func() {
 								ui.Box(c).Width(3).Height(17).Radius(2).Background(onOff(on, pal.accent, ui.Transparent))
-								if p == settingsModes {
-									if bmp := a.modeLogo(mode); bmp != nil {
-										ui.Image(c, bmp).Size(15, 15).Radius(3)
-									} else {
-										ui.Icon(c, settingsPageIcons[p]).Size(15, 15).TextColor(onOff(on, pal.strong, pal.muted))
-									}
-								} else {
-									ui.Icon(c, settingsPageIcons[p]).Size(15, 15).TextColor(onOff(on, pal.strong, pal.muted))
-								}
+								ui.Icon(c, settingsPageIcons[p]).Size(15, 15).TextColor(onOff(on, pal.strong, pal.muted))
 								ui.Text(c, tl(name)).FontSize(13).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(onOff(on, pal.strong, pal.muted)).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 							})
 							if b.Clicked() {
@@ -2508,7 +2490,7 @@ func (a *app) settingsModeHeader(s *settingsUI, m appMode, title string, isCurre
 
 func (a *app) settingsModeCard(s *settingsUI, m appMode, title string, isCurrent, collapsible bool, body func()) {
 	if s.searching() {
-		s.breadcrumb = "各模式专属 · " + a.modeAboutOf(m).short
+		s.breadcrumb = "平台设置 · " + a.modeAboutOf(m).short
 		s.group(title, body)
 		return
 	}
@@ -2523,10 +2505,29 @@ func (a *app) settingsModeCard(s *settingsUI, m appMode, title string, isCurrent
 	})
 }
 
+// shortSourceRow is the merged entry's 显示来源 pick （抖音 / TikTok /
+// 双平台）, shared with the nav sub-rows and the aggregate page's segmented
+// control through settingsSave.shortSource.
+func (a *app) shortSourceRow(s *settingsUI) {
+	s.row("显示来源", "抖音 · TikTok 入口打开的内容：只看抖音、只看 TikTok，或双平台一起看", func() {
+		labels := []string{"抖音", "TikTok", "双平台"}
+		values := []string{"douyin", "tiktok", "both"}
+		cur := labels[slices.Index(values, a.shortSource())]
+		s.seg("shortSource", "显示来源选择", cur, labels, func(v string) {
+			a.settingsSave.shortSource = values[slices.Index(labels, v)]
+		})
+	})
+}
+
 // settingsModeGroupBody is one mode's card: each group is a single mode now.
 func (a *app) settingsModeGroupBody(s *settingsUI, gid modeGroupID) {
 	if gid == modeGroupDouyin || gid == modeGroupTikTok {
-		// The merged entry's settings hold both platforms' sections.
+		// The merged entry's settings hold both platforms' sections, with
+		// the 显示来源 pick on top.
+		if s.searching() {
+			s.breadcrumb = "平台设置 · 抖音 · TikTok"
+		}
+		s.group("", func() { a.shortSourceRow(s) })
 		a.settingsModeSection(s, modeDouyin, a.mode == modeDouyin, false)
 		a.settingsModeSection(s, modeTikTok, a.mode == modeTikTok, false)
 		return
@@ -2665,7 +2666,7 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 		})
 		if s.searching() || !(collapsible && a.isModeCollapsed(modeDouyin)) {
 			if s.searching() {
-				s.breadcrumb = "各模式专属 · 抖音"
+				s.breadcrumb = "平台设置 · 抖音"
 			}
 			a.dyDockSettings(c, s)
 		}
@@ -3377,14 +3378,6 @@ func (a *app) settingsLookBody(s *settingsUI) {
 			s.seg("navMode", "侧边栏模式选择", cur, []string{"常驻", "自动隐藏"}, func(v string) {
 				a.settingsSave.navMode = onOff(v == "自动隐藏", "auto", "pinned")
 				a.navAutoOpen = false
-			})
-		})
-		s.row("抖音 · TikTok 入口", "合并入口打开的内容：只看抖音、只看 TikTok，或二者聚合", func() {
-			labels := []string{"抖音", "TikTok", "二者聚合"}
-			values := []string{"douyin", "tiktok", "both"}
-			cur := labels[slices.Index(values, a.shortSource())]
-			s.seg("shortSource", "抖音 TikTok 入口选择", cur, labels, func(v string) {
-				a.settingsSave.shortSource = values[slices.Index(labels, v)]
 			})
 		})
 		s.row("界面语言 · Language", "界面菜单与提示文字语言", func() {

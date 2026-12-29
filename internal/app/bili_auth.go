@@ -1242,7 +1242,7 @@ func (a *app) biliLoginDialog(c *ui.Context) {
 		back.Background(ui.RGBA(0, 0, 0, 0.56))
 		panel.Width(panelW).Padding(20, 22).Gap(14).Radius(fluentRadiusControl).
 			AlignItems(ui.Stretch).Background(pal.popover).Border(1, pal.popoverBd).
-			Shadow(0, 20, 48, -12, pal.cardShadow).Label(tl("登录 bilibili"))
+			Shadow(0, 20, 48, -12, pal.cardShadow).Label(tl("登录 Bilibili"))
 		if isWeb {
 			panel.Height(min(620, max(460, winH-56)))
 		}
@@ -1252,7 +1252,7 @@ func (a *app) biliLoginDialog(c *ui.Context) {
 				if biliLogo != nil {
 					ui.Image(c, biliLogo).Size(22, 22).Radius(6).Fit(ui.Cover)
 				}
-				ui.Text(c, tl("登录 bilibili")).FontSize(15.5).FontWeight(boldWeight(700)).TextColor(pal.strong)
+				ui.Text(c, tl("登录 Bilibili")).FontSize(15.5).FontWeight(boldWeight(700)).TextColor(pal.strong)
 			})
 			if iconButton(c.Key("bili-login-close"), iconClose, 16, pal.muted, "关闭").Clicked() {
 				a.biliCloseLogin()

@@ -540,7 +540,7 @@ func (a *app) biliSponsorMenu(c *ui.Context, bp *biliPlayer) {
 	})
 }
 
-// openSponsorSettings opens 各模式专属 → 哔哩哔哩 with 空降助手 expanded.
+// openSponsorSettings opens 平台设置 → 哔哩哔哩 with 空降助手 expanded.
 func (a *app) openSponsorSettings() {
 	a.settingsSponsorOpen, a.sponsor.reveal = true, true
 	a.openModeSettings(modeBili)

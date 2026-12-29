@@ -72,7 +72,7 @@ func TestSettings(t *testing.T) {
 	if !a.settingsOpen || a.settingsPage != settingsChannels || !tt.HasText("默认启动页") {
 		t.Fatalf("dialog: %q", tt.Texts())
 	}
-	if err := tt.Click("各模式专属"); err != nil {
+	if err := tt.Click("平台设置"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -709,7 +709,7 @@ func TestLaunchPageSetting(t *testing.T) {
 	}
 }
 
-// Clicking 设置 from any mode lands on 各模式专属 pre-selected to that mode's
+// Clicking 设置 from any mode lands on 平台设置 pre-selected to that mode's
 // group, places the active mode's card first with 当前正在使用, and offers a
 // quick-jump button back from global pages.
 func TestSettingsSmartContextEntryAndQuickJump(t *testing.T) {
@@ -765,7 +765,7 @@ func TestSettingsSmartContextEntryAndQuickJump(t *testing.T) {
 	}
 }
 
-// The five mode capsules inside 各模式专属 stay on a strict single row
+// The five mode capsules inside 平台设置 stay on a strict single row
 // (identical Y coordinates, zero line wrap) and switch cleanly across all five.
 func TestSettingsSingleRowModeGroupCapsules(t *testing.T) {
 	t.Parallel()

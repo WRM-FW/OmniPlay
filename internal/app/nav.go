@@ -119,7 +119,7 @@ func (a *app) navItem(c *ui.Context, m appMode, compact bool) {
 
 // navShortItem is the merged 抖音·TikTok entry; while it is active and the
 // pane is expanded, its three sources sit under it as sub-rows so the
-// user can switch 抖音 / TikTok / 二者聚合 in place.
+// user can switch 抖音 / TikTok / 双平台 in place.
 func (a *app) navShortItem(c *ui.Context, compact bool) {
 	on := a.shortActive() && !a.settingsOpen
 	a.navRow(c, "nav:short", tl("抖音 · TikTok"), on, compact, func() {
@@ -129,7 +129,7 @@ func (a *app) navShortItem(c *ui.Context, compact bool) {
 		return
 	}
 	for _, src := range []struct{ id, label string }{
-		{"douyin", "抖音"}, {"tiktok", "TikTok"}, {"both", "二者聚合"},
+		{"douyin", "抖音"}, {"tiktok", "TikTok"}, {"both", "双平台"},
 	} {
 		src := src
 		picked := a.shortSource() == src.id

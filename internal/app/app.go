@@ -912,8 +912,8 @@ type app struct {
 
 	settingsOpen          bool            // the settings dialog (settings.go)
 	settingsPage          settingsPage    // the page of it shown
-	settingsModeGroup     modeGroupID     // active group in 各模式专属
-	settingsCollapsedMode [modeCount]bool // sibling mode cards collapsed in 各模式专属
+	settingsModeGroup     modeGroupID     // active group in 平台设置
+	settingsCollapsedMode [modeCount]bool // sibling mode cards collapsed in 平台设置
 	settingsQuery         string          // live global search query in settings nav
 	settingsSearchBox     ui.Handle       // focus handle for global settings search input
 	settingsKeyQuery      string          // live search query on 快捷键

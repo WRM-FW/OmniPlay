@@ -83,7 +83,7 @@ func TestEnglishLanguageSetting(t *testing.T) {
 		if len(left) > 0 {
 			t.Errorf("settings → %s still shows Chinese: %q", tl(name), left)
 		}
-		if name == "各模式专属" {
+		if name == "平台设置" {
 			for i := range modeGroupCount {
 				lbl := tl(settingsModeGroupLabels[i])
 				if err := tt.Click(lbl); err != nil {

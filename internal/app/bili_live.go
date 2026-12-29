@@ -710,7 +710,7 @@ func (a *app) biliLiveFly(lp *biliLivePlayer, w, h float32, late time.Duration, 
 // --- Live Lobby View ---
 
 func (a *app) biliLiveLobbyView(c *ui.Context, b *biliApp) {
-	title, subtitle, action := "bilibili 直播", "原生 HLS 直播流与实时弹幕互动", "换一换"
+	title, subtitle, action := "Bilibili 直播", "原生 HLS 直播流与实时弹幕互动", "换一换"
 	key, empty := "live-lobby", "暂无正在直播的房间"
 	if b.root == biliRootLiveFollowing {
 		title, subtitle, action = "关注直播", "只显示你关注且正在直播的 UP 主", "刷新"

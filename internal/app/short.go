@@ -10,7 +10,7 @@ import (
 
 // The merged 抖音·TikTok entry: one NavigationView row for both short-video
 // platforms, sharing the official icon. The user picks what it opens —
-// 抖音 only, TikTok only, or 二者聚合 (a mixed feed with source badges) —
+// 抖音 only, TikTok only, or 双平台 (a mixed feed with source badges) —
 // and the pick persists (settingsSave.shortSource).
 
 func normalizeShortSource(raw string) string {
@@ -59,7 +59,7 @@ func (a *app) shortActive() bool {
 	return a.shortAgg || a.mode == modeDouyin || a.mode == modeTikTok
 }
 
-// shortAggView is 二者聚合: 抖音 and TikTok recommendations interleaved in
+// shortAggView is 双平台: 抖音 and TikTok recommendations interleaved in
 // the uniform grid, each card badged with its source; clicking plays it in
 // its own platform. The segmented control switches the entry's source.
 func (a *app) shortAggView(c *ui.Context) {
@@ -71,7 +71,7 @@ func (a *app) shortAggView(c *ui.Context) {
 			ui.Image(c, douyinLogo).Size(28, 28).Radius(7)
 			ui.Text(c, tl("抖音 · TikTok")).FontSize(24).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine()
 			ui.Box(c).Grow(1)
-			fluentSegmented(c, "short-source", []string{tl("抖音"), "TikTok", tl("二者聚合")}, 2, func(i int) {
+			fluentSegmented(c, "short-source", []string{tl("抖音"), "TikTok", tl("双平台")}, 2, func(i int) {
 				a.pickShortSource([]string{"douyin", "tiktok", "both"}[i])
 			})
 		})

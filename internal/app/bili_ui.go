@@ -620,7 +620,7 @@ func (a *app) biliSearchList(c *ui.Context) {
 			a.biliSearch(w)
 		})
 		if len(b.hot) > 0 {
-			ui.Text(c, tl("bilibili 热搜")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.faint).Margin(0, 8, 4, 8)
+			ui.Text(c, tl("Bilibili 热搜")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.faint).Margin(0, 8, 4, 8)
 		}
 		for i, hw := range b.hot[:min(10, len(b.hot))] {
 			row := ui.Row(c.Key(fmt.Sprintf("bhot:%d:%s", i, hw.Keyword))).Height(32).PaddingX(8).Gap(10).Radius(6).

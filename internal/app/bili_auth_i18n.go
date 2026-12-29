@@ -1,7 +1,7 @@
 package app
 
 func init() {
-	enText["登录 bilibili"] = "Sign in to Bilibili"
+	enText["登录 Bilibili"] = "Sign in to Bilibili"
 	enText["Cookie 登录"] = "Cookie"
 	enText["正在打开 B 站网页登录…"] = "Opening Bilibili web sign-in…"
 	enText["正在准备 B 站网页登录…"] = "Preparing Bilibili web sign-in…"
