@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"sync/atomic"
 	"testing"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 func replyTestPanel(t *testing.T, total, pageSize int) (*app, *ui.Tester, *atomic.Int32) {

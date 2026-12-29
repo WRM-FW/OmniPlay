@@ -1,11 +1,11 @@
 package app
 
 import (
-	"math/rand/v2"
 	"fmt"
+	"github.com/egoist/mygo/ui"
+	"math/rand/v2"
 	"slices"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // commentFindPrefs are 设置 → 抖音's for the comments' find bar (#1048),

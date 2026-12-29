@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"strconv"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // dySavesFolders holds the custom favorites folders filter bar state for
@@ -22,7 +22,7 @@ type dySavesFolders struct {
 }
 
 func (a *app) ensureSavesFolders(p *page) *dySavesFolders {
-	if p == nil || a.isTikTok() || (!a.signedIn && !a.hasLocalCollectedMixes()) {
+	if p == nil || (!a.signedIn && !a.hasLocalCollectedMixes()) {
 		return nil
 	}
 	if p.savesFolders == nil {
@@ -135,9 +135,7 @@ func (a *app) invalidateSavesFolders() {
 			p.savesFolders.dirty = true
 		}
 	}
-	if !a.isTikTok() {
-		mark(a.mine)
-	}
+	mark(a.mine)
 	if a.dySnap != nil {
 		mark(a.dySnap.mine)
 	}

@@ -1,13 +1,13 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"sync"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // commentShareWindow is a signed-in window showing vid1's comments, a comment

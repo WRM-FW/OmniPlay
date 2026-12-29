@@ -2,14 +2,14 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
+	"douyin/internal/hub"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"net/http"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
-	"douyin/internal/hub"
 )
 
 func TestDouyinFollowFilterLiveAndVideo(t *testing.T) {

@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"douyin/internal/dy"
 	"douyin/internal/media"
-	"douyin/internal/tiktok"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -53,7 +52,7 @@ func localVideoPath(v dy.Video) string { return strings.TrimPrefix(v.ID, localID
 type localSidecars struct {
 	danmaku []dy.Danmaku
 	tracks  []dy.SubtitleTrack
-	cues    [][]tiktok.SubtitleCue
+	cues    [][]dy.SubtitleCue
 }
 
 // localSidecars is s's sidecars once read, nil meanwhile: the first ask
@@ -78,9 +77,9 @@ func readLocalSidecars(path string) *localSidecars {
 	}
 	slices.SortStableFunc(sc.danmaku, func(x, y dy.Danmaku) int { return cmp.Compare(x.At, y.At) })
 	for _, f := range loadLocalSubtitleSidecars(path) {
-		cues := make([]tiktok.SubtitleCue, len(f.Cues))
+		cues := make([]dy.SubtitleCue, len(f.Cues))
 		for i, c := range f.Cues {
-			cues[i] = tiktok.SubtitleCue{Start: c.From, End: c.To, Text: c.Text}
+			cues[i] = dy.SubtitleCue{Start: c.From, End: c.To, Text: c.Text}
 		}
 		sc.tracks = append(sc.tracks, dy.SubtitleTrack{Lang: f.Lang, Label: f.Label, URL: localSubtitleScheme + f.Path})
 		sc.cues = append(sc.cues, cues)
@@ -93,7 +92,7 @@ func readLocalSidecars(path string) *localSidecars {
 const localSubtitleScheme = "local://"
 
 // cuesOf is the cues of the track at url.
-func (sc *localSidecars) cuesOf(url string) []tiktok.SubtitleCue {
+func (sc *localSidecars) cuesOf(url string) []dy.SubtitleCue {
 	for i, tr := range sc.tracks {
 		if tr.URL == url {
 			return sc.cues[i]

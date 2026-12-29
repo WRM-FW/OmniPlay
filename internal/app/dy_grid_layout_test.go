@@ -2,13 +2,13 @@ package app
 
 import (
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/draw"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // picksApp is 精选 showing n covers, card i titled 精选视频i.

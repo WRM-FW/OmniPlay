@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 func findTestApp(t *testing.T, sh *sheet) (*app, *ui.Tester) {

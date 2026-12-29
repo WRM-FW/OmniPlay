@@ -2,15 +2,15 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"net/http"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // authorLiveApp plays the videos list gives, by a Douyin whose profiles are

@@ -1,9 +1,9 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"path/filepath"
 	"testing"
-	"douyin/internal/dy"
 )
 
 // 隐藏抖音热搜 takes 热搜 out of 引力场's periscope and keeps it out after a
@@ -58,16 +58,16 @@ func TestDouyinDockHidingCurrentPageLeavesIt(t *testing.T) {
 	a := fullDouyinDockApp(t, true)
 	a.loadSettings(filepath.Join(t.TempDir(), "settings.json"))
 	tt := newTesterSized(a, 1100, 820)
-	a.openModeSettings(modeDouyin)
+	a.openSettings(settingsLook)
 	tt.Frame()
 	clickScrolled(t, tt, "显示 推荐")
 	tt.Frame()
-	if a.pages[0] != a.home {
-		t.Fatalf("root after hiding 推荐 = %q, want 引力场", a.pages[0].title)
+	if a.pages[0] != a.picks {
+		t.Fatalf("root after hiding 推荐 = %q, want 精选", a.pages[0].title)
 	}
 	clickScrolled(t, tt, "显示 关注")
 	tt.Frame()
-	if a.pages[0] != a.home {
+	if a.pages[0] != a.picks {
 		t.Fatalf("hiding another page moved the root to %q", a.pages[0].title)
 	}
 }

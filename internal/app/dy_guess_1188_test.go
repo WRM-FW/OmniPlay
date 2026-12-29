@@ -1,15 +1,15 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"io"
 	"net/http"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // guessWeb answers suggest_words with ten other 猜你想搜 words each time.

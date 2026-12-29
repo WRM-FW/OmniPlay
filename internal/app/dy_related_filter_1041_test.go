@@ -1,16 +1,16 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"encoding/json"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // relatedSet is a page of 相关推荐 with one video of each kind a filter

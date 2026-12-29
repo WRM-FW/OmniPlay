@@ -2,11 +2,11 @@ package app
 
 import (
 	"cmp"
+	"douyin/internal/dy"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"log"
 	"slices"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 // pickLayout is how 精选 lays out its first video (#906): the big card that

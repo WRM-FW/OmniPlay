@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -11,7 +12,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // localApp is an app showing 推荐, 本地 in its dock, its settings in a

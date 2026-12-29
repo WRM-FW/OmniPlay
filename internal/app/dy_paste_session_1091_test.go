@@ -2,16 +2,16 @@ package app
 
 import (
 	"bytes"
+	"douyin/internal/dy"
 	"errors"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"io"
 	"log"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 type dyPasteMockRT func(*http.Request) (*http.Response, error)

@@ -2,11 +2,11 @@ package app
 
 import (
 	"fmt"
-	"math"
 	"github.com/egoist/mygo/ui"
+	"math"
 )
 
-// dyScaleMode controls how a Douyin/TikTok live stream or video fills its stage (#455).
+// dyScaleMode controls how a Douyin live stream or video fills its stage (#455).
 type dyScaleMode uint8
 
 const (
@@ -125,7 +125,7 @@ func wheelZoom(ev ui.InputEvent, z float32) (float32, bool) {
 }
 
 // handleVideoZoomInput intercepts Ctrl/Cmd+Wheel and trackpad pinch gestures
-// over the Douyin/TikTok video stage so they zoom the video instead of stepping
+// over the Douyin video stage so they zoom the video instead of stepping
 // to the previous/next feed item (#484).
 func (a *app) handleVideoZoomInput(ev ui.InputEvent) bool {
 	z := a.effectiveVideoZoom()
@@ -246,7 +246,7 @@ func dyScaleCompact(w float32, live bool) bool {
 }
 
 // scaleMenu renders the 画面 scale/aspect/zoom selector chip and popover in the
-// Douyin/TikTok player bar for both live streams and VOD videos (#455, #484).
+// Douyin player bar for both live streams and VOD videos (#455, #484).
 func (a *app) scaleMenu(c *ui.Context, w float32, live bool) {
 	opt := a.dyScale.option()
 	customZoom := a.hasCustomZoom()

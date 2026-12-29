@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 // #950: a reply leaves the composer at once, showing as sending in its chat,

@@ -1,8 +1,8 @@
 package app
 
 import (
-	"testing"
 	"douyin/internal/dy"
+	"testing"
 )
 
 // The user's remark for an account they follow shows after its name on the

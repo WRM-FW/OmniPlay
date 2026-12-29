@@ -1,10 +1,10 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"math"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // Whether a video's author is live comes with the lists that say so (推荐)
@@ -55,7 +55,7 @@ func (a *app) authorLiveNow(v dy.Video) (onAir, known bool) {
 
 // authorOnAir is whether the avatar of v's author shows them live.
 func (a *app) authorOnAir(v dy.Video) bool {
-	if a.isTikTok() || v.Live != nil || v.AuthorID == "" || v.AuthorID == a.me.ID || isLocalVideo(v) {
+	if v.Live != nil || v.AuthorID == "" || v.AuthorID == a.me.ID || isLocalVideo(v) {
 		return false
 	}
 	onAir, _ := a.authorLiveNow(v)
@@ -69,7 +69,7 @@ func (a *app) watchAuthorLive(s *slot) {
 	if st.watching != s {
 		st.watching, st.since = s, now
 	}
-	if a.c == nil || a.paused || a.isTikTok() || s.v.Live != nil || s.v.AuthorID == "" || s.v.AuthorID == a.me.ID || isLocalVideo(s.v) ||
+	if a.c == nil || a.paused || s.v.Live != nil || s.v.AuthorID == "" || s.v.AuthorID == a.me.ID || isLocalVideo(s.v) ||
 		now.Sub(st.since) < authorLiveDwell || now.Before(st.next) {
 		return
 	}

@@ -1,13 +1,13 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
-	"douyin/internal/dy"
 )
 
 // dyShapedVideo is a video w×h, 0×0 for one Douyin gave no size.

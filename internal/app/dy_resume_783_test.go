@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"douyin/internal/hub"
 	"errors"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/hub"
 )
 
 // A Douyin video opened from 观看历史 goes on where its progress bar says it

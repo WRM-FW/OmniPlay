@@ -3,10 +3,10 @@ package app
 import (
 	"cmp"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"unicode"
 	"unicode/utf8"
-	"github.com/egoist/mygo/ui"
 )
 
 // Each hit is one occurrence of the query in a rendered comment's or

@@ -1,15 +1,15 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"image/png"
 	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 func shotMusic1481(t *testing.T, tt *ui.Tester, name string) {

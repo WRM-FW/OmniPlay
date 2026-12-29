@@ -1,12 +1,12 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/draw"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // portraitGreen is a 9:16 video of one green frame, which fills the stage's

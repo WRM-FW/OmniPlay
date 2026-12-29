@@ -1,16 +1,16 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"douyin/internal/hub"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"image/color"
 	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
 	"testing"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
-	"douyin/internal/hub"
 )
 
 func rectContrastOnGround(t *testing.T, tt *ui.Tester, logicalW float32, r ui.Rect) int {

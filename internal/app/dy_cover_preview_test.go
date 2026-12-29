@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/draw"
@@ -13,7 +14,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 // coverFeed is 推荐 as covers, each with a poster, card 2's caption long.

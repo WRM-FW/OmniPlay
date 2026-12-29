@@ -1,6 +1,8 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"douyin/internal/hub"
 	"errors"
 	"fmt"
 	"net/http"
@@ -9,8 +11,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"douyin/internal/hub"
 )
 
 // 观看历史's 全部 has each live room among the videos by when it was watched,

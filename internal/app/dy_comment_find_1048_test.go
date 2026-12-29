@@ -1,16 +1,16 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"sync"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 // fakeCommentPages serves comment pages, page(n) the nth asked for, and

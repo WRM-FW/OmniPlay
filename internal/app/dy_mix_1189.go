@@ -1,8 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"douyin/internal/hub"
 	"encoding/json"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"log"
 	"os"
 	"path/filepath"
@@ -11,9 +14,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
-	"douyin/internal/hub"
 )
 
 // Douyin mix/series collection, watched-episode tracking, unwatched/update
@@ -275,7 +275,7 @@ func (a *app) setMixCollected(meta dy.CollectedMix, isSeries bool, collect bool)
 
 	a.toast = onOff(collect, "已收藏合集", "已取消收藏合集")
 
-	if !a.isTikTok() && a.c != nil && (a.signedIn || a.c.SignedIn()) {
+	if a.c != nil && (a.signedIn || a.c.SignedIn()) {
 		client := a.c
 		go func() {
 			if err := client.CollectMix(mixID, collect); err != nil {
@@ -921,7 +921,7 @@ func mixCardTitleStyle(st dyMixStatus) (ui.Color, int) {
 
 // mixCollectButton renders the 收藏合集 / 已收藏 pill button.
 func (a *app) mixCollectButton(c *ui.Context, key, mixID string, onToggle func()) {
-	if a.isTikTok() || mixID == "" {
+	if mixID == "" {
 		return
 	}
 	saved := a.isMixCollected(mixID)

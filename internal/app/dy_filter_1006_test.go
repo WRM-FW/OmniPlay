@@ -1,15 +1,15 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"encoding/json"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // dyFilterSettingsTester opens 设置 on 推荐流过滤与屏蔽, unfolded, over a

@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
-	"douyin/internal/dy"
 )
 
 type liveCategoryTransport struct{}

@@ -1,16 +1,15 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"strings"
-	"github.com/egoist/mygo/ui"
 )
 
 const (
 	dyDockHist      = "hist"
 	dyDockLocalFav  = "local-fav"
 	dyDockDownloads = "downloads"
-	dyDockHome      = "home"
 	dyDockPicks     = "picks"
 	dyDockFeed      = "feed"
 	dyDockApp       = "app"
@@ -50,11 +49,11 @@ type dockSpec struct {
 	root   int // the mode's own root kind
 }
 
+// One sidebar for every platform: the shared utility entries first
+// (dockSpecHist/LocalFav/Downloads/WatchLater in mode_dock.go), then the
+// platform's own pages. Same frame, rows and order everywhere.
 var dyDockCatalog = newDockCatalog([]dockSpec{
-	{id: dyDockHist, label: "历史", note: "观看历史记录浮窗", icon: iconHistory, group: dyDockGroupUtil},
-	{id: dyDockLocalFav, label: "本地收藏", note: "点星标保存在本机的内容，无需登录", icon: iconStar, group: dyDockGroupUtil},
-	{id: dyDockDownloads, label: "下载列表", note: "离线缓存与下载队列", icon: iconDownload, group: dyDockGroupUtil},
-	{id: dyDockHome, label: "引力场", note: "围绕搜索框的视频封面星环", icon: iconOrbit, group: dyDockGroupExplore, isPage: true},
+	dockSpecHist, dockSpecLocalFav, dockSpecDownloads,
 	{id: dyDockPicks, label: "精选", note: "分类精选视频网格", icon: iconCompass, group: dyDockGroupExplore, isPage: true},
 	{id: dyDockFeed, label: "推荐", note: "个性化推荐视频流", icon: iconSpark, group: dyDockGroupExplore, isPage: true},
 	{id: dyDockApp, label: "App 推荐", note: "抖音 App 端个性化推荐，视频与图文混排", icon: iconAppFeed, group: dyDockGroupExplore, isPage: true},
@@ -291,8 +290,6 @@ func (c *dockCatalog) parse(order, hidden []string) dockLayout {
 
 func (a *app) dyDockPage(id string) *page {
 	switch id {
-	case dyDockHome:
-		return a.home
 	case dyDockPicks:
 		return a.picks
 	case dyDockFeed:
@@ -405,16 +402,6 @@ func (a *app) dyDockRenderItems() (items []dyDockRenderItem, divs int) {
 		case dyDockDownloads:
 			it.active = a.dl.open
 			it.onClick = func() { a.dl.open = true }
-		case dyDockHome:
-			p := a.home
-			it.active = p == root
-			it.onClick = func() {
-				if a.isHome(a.cur()) {
-					a.cycleOrbit()
-				} else {
-					a.root(p)
-				}
-			}
 		case dyDockLikes:
 			it.active = a.mine != nil && a.mine["喜欢"] != nil && root == a.mine["喜欢"]
 			it.onClick = func() { a.openDyMineFromDock("喜欢", "登录后可查看我的喜欢") }

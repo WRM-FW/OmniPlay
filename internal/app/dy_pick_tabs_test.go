@@ -1,10 +1,10 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"path/filepath"
 	"slices"
 	"testing"
-	"douyin/internal/dy"
 )
 
 func TestDouyinPickTabSettings(t *testing.T) {

@@ -2,9 +2,9 @@ package app
 
 import (
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 // #1038: 精选's top keeps its categories alone, in 全部 as in another

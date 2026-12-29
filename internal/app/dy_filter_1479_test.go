@@ -1,9 +1,9 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
 	"testing"
-	"douyin/internal/dy"
 )
 
 // 屏蔽关键词 go for the author's name too, and for 精选 as for 推荐; the works

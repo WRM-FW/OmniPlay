@@ -1,8 +1,8 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 )
 
 // dyRelatedFilter is how 相关推荐 is filtered (#1041), in 三栏's left

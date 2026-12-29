@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"github.com/egoist/mygo"
 	"net/http"
 	"path/filepath"
 	"slices"
 	"testing"
-	"github.com/egoist/mygo"
-	"douyin/internal/dy"
 )
 
 // A login pasted from elsewhere takes the place of the one

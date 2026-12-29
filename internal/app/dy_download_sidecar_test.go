@@ -1,6 +1,7 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -8,7 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 func TestFormatDanmakuASSTimestampsColorsEscapingAndOrientation(t *testing.T) {
@@ -270,92 +270,20 @@ func TestSettingsDownloadDanmakuFormatAndBatchConvertXMLToASS(t *testing.T) {
 		t.Fatalf("idempotent second run = (%d, %d, %v), want (0, 3, nil)", converted2, skipped2, err)
 	}
 
-	// Settings UI test: format persistence + batch convert button click.
-	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
-	tt.SetSize(1600, 960)
-	a.openSettings(settingsWatch)
-	a.settingsQuery = "ASS"
-	tt.Frame()
-
-	for _, want := range []string{"下载时保存字幕与弹幕", "弹幕保存格式", "ASS + XML", "仅 ASS", "仅 XML", "批量转换已有弹幕", "转换 XML 为 ASS"} {
-		if !tt.HasText(want) {
-			t.Fatalf("settings UI missing %q; texts=%q", want, tt.Texts())
+	// The format choice persists through settings.json (the settings rows
+	// for it were trimmed; the stored value still drives downloads).
+	a, _, _ := newBiliTestApp(t, &stubBiliService{})
+	for _, format := range []string{danmakuFormatASS, danmakuFormatXML, danmakuFormatBoth} {
+		a.dls().danmakuFormat = format
+		if err := a.flushSettings(); err != nil {
+			t.Fatalf("flushSettings(%s): %v", format, err)
+		}
+		reloaded := &app{}
+		reloaded.loadSettings(a.settingsFile)
+		if normalizeDanmakuFormat(reloaded.dl.danmakuFormat) != format {
+			t.Fatalf("persisted danmakuFormat = %q, want %q", reloaded.dl.danmakuFormat, format)
 		}
 	}
-
-	// Select "仅 ASS" and verify settings.json persistence.
-	if err := tt.Click("仅 ASS"); err != nil {
-		t.Fatalf("click 仅 ASS: %v", err)
-	}
-	tt.Frame()
-	if err := a.flushSettings(); err != nil {
-		t.Fatalf("flushSettings(ass): %v", err)
-	}
-	reloaded := &app{}
-	reloaded.loadSettings(a.settingsFile)
-	if reloaded.dl.danmakuFormat != danmakuFormatASS {
-		t.Fatalf("persisted danmakuFormat = %q, want %q", reloaded.dl.danmakuFormat, danmakuFormatASS)
-	}
-
-	// Switch to "仅 XML" and verify persistence.
-	if err := tt.Click("仅 XML"); err != nil {
-		t.Fatalf("click 仅 XML: %v", err)
-	}
-	tt.Frame()
-	if err := a.flushSettings(); err != nil {
-		t.Fatalf("flushSettings(xml): %v", err)
-	}
-	reloaded = &app{}
-	reloaded.loadSettings(a.settingsFile)
-	if reloaded.dl.danmakuFormat != danmakuFormatXML {
-		t.Fatalf("persisted danmakuFormat = %q, want %q", reloaded.dl.danmakuFormat, danmakuFormatXML)
-	}
-
-	// Switch back to "ASS + XML" and verify persistence.
-	if err := tt.Click("ASS + XML"); err != nil {
-		t.Fatalf("click ASS + XML: %v", err)
-	}
-	tt.Frame()
-	if err := a.flushSettings(); err != nil {
-		t.Fatalf("flushSettings(both): %v", err)
-	}
-	reloaded = &app{}
-	reloaded.loadSettings(a.settingsFile)
-	if normalizeDanmakuFormat(reloaded.dl.danmakuFormat) != danmakuFormatBoth {
-		t.Fatalf("persisted danmakuFormat = %q, want %q", reloaded.dl.danmakuFormat, danmakuFormatBoth)
-	}
-
-	// Add one fresh unconverted XML file and click the batch convert button in Settings.
-	writeDanmakuXMLSidecar(filepath.Join(dlRoot, "ui_batch.mp4"), 104, []danmakuXMLEntry{
-		{At: 4 * time.Second, Mode: 1, Color: 0x00FF00, Text: "界面批量转换"},
-	})
-	if err := tt.Click("转换 XML 为 ASS"); err != nil {
-		t.Fatalf("click 转换 XML 为 ASS: %v", err)
-	}
-	waitUntil(t, a, tt, "batch convert toast shown", func() bool {
-		return !a.dl.convertingASS && tt.HasText("已将 1 个 XML 弹幕转换为 ASS（跳过 3 个已存在）")
-	})
-	if raw, err := os.ReadFile(filepath.Join(dlRoot, "ui_batch.ass")); err != nil || !strings.Contains(string(raw), "界面批量转换") {
-		t.Fatalf("ui_batch.ass missing after UI button click: err=%v raw=%q", err, raw)
-	}
-
-	// Click again when everything is already converted -> toast reports skipped count.
-	if err := tt.Click("转换 XML 为 ASS"); err != nil {
-		t.Fatalf("second click 转换 XML 为 ASS: %v", err)
-	}
-	waitUntil(t, a, tt, "second batch convert toast shown", func() bool {
-		return !a.dl.convertingASS && tt.HasText("当前下载目录的 4 个 XML 弹幕均已有对应 ASS")
-	})
-
-	// Point download dir at an empty folder -> toast reports no pending XML danmaku.
-	emptyDir := t.TempDir()
-	downloadsDir = func() (string, error) { return emptyDir, nil }
-	if err := tt.Click("转换 XML 为 ASS"); err != nil {
-		t.Fatalf("empty dir click 转换 XML 为 ASS: %v", err)
-	}
-	waitUntil(t, a, tt, "empty dir toast shown", func() bool {
-		return !a.dl.convertingASS && tt.HasText("当前下载目录没有待转换的 XML 弹幕")
-	})
 }
 
 // A local video plays in Douyin's player with what was saved beside it: the

@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
-	"douyin/internal/dy"
 )
 
 type dyDramaAppMockRT func(*http.Request) (*http.Response, error)

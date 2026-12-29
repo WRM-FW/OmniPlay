@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"errors"
 	"image/png"
 	"os"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 // #1493: a share that fails says why under the friend, and offers the link in

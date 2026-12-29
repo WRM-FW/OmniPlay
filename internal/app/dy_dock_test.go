@@ -1,13 +1,13 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 func fullDouyinDockApp(t *testing.T, signedIn bool) *app {
@@ -60,7 +60,7 @@ func TestDouyinDockDefaultShowsLikesAndSaves(t *testing.T) {
 		tt := newTesterSized(a, 1280, 900)
 		tt.Frame()
 
-		wantOrder := []string{"历史", "本地收藏", "下载列表", "引力场", "精选", "推荐", "关注", "朋友", "直播", "短剧", "我的喜欢", "我的收藏", "本地"}
+		wantOrder := []string{"历史", "本地收藏", "下载列表", "精选", "推荐", "关注", "朋友", "直播", "短剧", "我的喜欢", "我的收藏", "本地"}
 		var prevY float32 = -1
 		for _, label := range wantOrder {
 			r, ok := tt.Find(label)
@@ -155,9 +155,9 @@ func TestDouyinDockCustomizationAndPersistence(t *testing.T) {
 	// and never allow every root page to be hidden.
 	parsed := parseDyDockLayout(
 		[]string{"likes", "bogus", "likes", "saves"},
-		[]string{"bogus", dyDockHome, dyDockPicks, dyDockFeed, dyDockApp, dyDockNearby, dyDockFollow, dyDockFriends, dyDockLive, dyDockDrama, dyDockLikes, dyDockSaves, dyDockLocal},
+		[]string{"bogus", dyDockPicks, dyDockFeed, dyDockApp, dyDockNearby, dyDockFollow, dyDockFriends, dyDockLive, dyDockDrama, dyDockLikes, dyDockSaves, dyDockLocal},
 	)
-	wantOrder := []string{dyDockLikes, dyDockSaves, dyDockHist, dyDockLocalFav, dyDockDownloads, dyDockHome, dyDockPicks, dyDockFeed, dyDockApp, dyDockNearby, dyDockFollow, dyDockFriends, dyDockLive, dyDockDrama, dyDockLocal}
+	wantOrder := []string{dyDockLikes, dyDockSaves, dyDockHist, dyDockLocalFav, dyDockDownloads, dyDockPicks, dyDockFeed, dyDockApp, dyDockNearby, dyDockFollow, dyDockFriends, dyDockLive, dyDockDrama, dyDockLocal}
 	if got := parsed.ordered(); !slices.Equal(got, wantOrder) {
 		t.Fatalf("normalized order = %v, want %v", got, wantOrder)
 	}
@@ -165,37 +165,30 @@ func TestDouyinDockCustomizationAndPersistence(t *testing.T) {
 		t.Fatal("first ordered root page should remain visible when all pages were hidden")
 	}
 
-	// Open settings UI in Douyin mode and customize sidebar.
+	// Sidebar entries are one list for every platform in 外观与窗口 now;
+	// entries no longer reorder, and shared ones hide everywhere at once.
 	tt := newTesterSized(a, 1100, 820)
-	a.openModeSettings(modeDouyin)
+	a.openSettings(settingsLook)
 	tt.Frame()
 
-	if !tt.HasText("抖音侧栏") {
-		t.Fatalf("missing 抖音侧栏 settings group: %q", tt.Texts())
-	}
-	if tt.HasText("恢复默认") {
-		t.Fatal("恢复默认 should not be visible while layout matches default")
+	if !tt.HasText("侧栏条目") {
+		t.Fatalf("missing 侧栏条目 settings group: %q", tt.Texts())
 	}
 
-	// Move 我的喜欢 up, and hide 历史, 本地收藏 and 下载列表.
-	clickScrolled(t, tt, "我的喜欢 上移")
-	tt.Frame()
-	if ord := a.dyDock.ordered(); ord[11] != dyDockLikes || ord[12] != dyDockDrama {
-		t.Fatalf("expected 我的喜欢 moved above 短剧, got %v", ord)
-	}
-	if !tt.HasText("恢复默认") {
-		t.Fatal("恢复默认 should appear after customizing dock order")
-	}
-
+	// Hide the shared 历史, 本地收藏 and 下载列表.
 	for _, label := range []string{"显示 历史", "显示 本地收藏", "显示 下载列表"} {
 		clickScrolled(t, tt, label)
 		tt.Frame()
 	}
+	if !a.biliSidebar.hidden["hist"] || !a.biliSidebar.hidden["downloads"] {
+		t.Fatalf("shared entries not hidden in B 站 too: %v", a.biliSidebar.hidden)
+	}
 
 	// Try hiding every available root page: the last one must stay visible.
+	// 直播 names its platform: B 站 has one too.
 	for _, label := range []string{
-		"显示 引力场", "显示 精选", "显示 推荐", "显示 App 推荐", "显示 关注", "显示 朋友",
-		"显示 直播", "显示 短剧", "显示 我的喜欢", "显示 我的收藏", "显示 本地",
+		"显示 精选", "显示 推荐", "显示 App 推荐", "显示 同城", "显示 关注", "显示 朋友",
+		"显示 直播（抖音）", "显示 短剧", "显示 我的喜欢", "显示 我的收藏", "显示 本地",
 	} {
 		if err := tt.Click(label); err == nil {
 			tt.Frame()
@@ -203,7 +196,7 @@ func TestDouyinDockCustomizationAndPersistence(t *testing.T) {
 			clickScrolled(t, tt, label)
 			tt.Frame()
 		}
-		// Disabled switch on the last visible page ignores clicks; that's expected.
+		// Hiding the last visible page is refused; that's expected.
 	}
 	avail := a.dyDockAvailablePages()
 	if got := a.dyDock.visiblePageCount(avail); got != 1 {
@@ -227,16 +220,16 @@ func TestDouyinDockCustomizationAndPersistence(t *testing.T) {
 		t.Fatalf("single remaining dock item should have 0 dividers, got items=%d divs=%d", len(items), divs)
 	}
 
-	// Restore defaults via Settings button.
-	a.openModeSettings(modeDouyin)
+	// Restore defaults via Settings button: every platform's entries return.
+	a.openSettings(settingsLook)
 	tt.Frame()
 	clickScrolled(t, tt, "恢复默认")
 	tt.Frame()
 	if ord, hid := a.dyDock.names(); ord != nil || hid != nil {
 		t.Fatalf("after reset: order=%v hidden=%v, want nil/nil", ord, hid)
 	}
-	if tt.HasText("恢复默认") {
-		t.Fatal("恢复默认 should disappear once layout is back to default")
+	if len(a.biliSidebar.hidden) != 0 {
+		t.Fatalf("after reset B 站 still hides %v", a.biliSidebar.hidden)
 	}
 }
 
@@ -280,28 +273,6 @@ func TestDouyinDockShortWindowScrollProtection(t *testing.T) {
 	tt.Frame()
 	if a.cur() != a.lv.page {
 		t.Fatalf("cur after clicking 本地 = %q, want 本地", a.cur().title)
-	}
-}
-
-func TestDouyinDockTikTokUnchanged(t *testing.T) {
-	t.Parallel()
-	a := fullDouyinDockApp(t, true)
-	a.mode = modeTikTok
-	a.ttFeed = stub("For You", 1)
-	a.ttFollow = stub("关注", 1)
-	a.ttLive = stub("直播", 1)
-	a.pages = []*page{a.ttFeed}
-	a.dyDock.hide(dyDockHist, true, a.dyDockAvailablePages())
-
-	tt := newTesterSized(a, 1100, 760)
-	tt.Frame()
-	for _, want := range []string{"历史", "下载列表", "For You", "关注", "直播"} {
-		if !tt.HasText(want) {
-			t.Fatalf("TikTok dock missing %q: %q", want, tt.Texts())
-		}
-	}
-	if tt.HasText("我的喜欢") || tt.HasText("我的收藏") {
-		t.Fatalf("TikTok dock should not render Douyin-only items: %q", tt.Texts())
 	}
 }
 

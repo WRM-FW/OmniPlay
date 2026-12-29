@@ -1,12 +1,12 @@
 package app
 
 import (
-	"errors"
-	"slices"
-	"strings"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/dy"
 	"douyin/internal/hub"
+	"errors"
+	"github.com/egoist/mygo/ui"
+	"slices"
+	"strings"
 )
 
 const (
@@ -74,7 +74,7 @@ func normalizeLiveCardVideo(v dy.Video) dy.Video {
 // with Live=true and a canonical "live:<web_rid>" ID so history preserves live
 // rooms separately from VOD videos and can reopen them cleanly.
 func (a *app) recordDouyinLiveWatch(v dy.Video) {
-	if a.isTikTok() || v.Live == nil {
+	if v.Live == nil {
 		return
 	}
 	id := dyLiveIDOf(v)
@@ -306,7 +306,7 @@ func filterNonLivePager(next dy.Pager[dy.Video]) dy.Pager[dy.Video] {
 // searchLiveRooms collects live rooms for a search page's header strip from
 // both matched live accounts (p.users[i].Live) and SearchLive results.
 func (a *app) searchLiveRooms(p *page) []dy.Video {
-	if a.isTikTok() || p == nil {
+	if p == nil {
 		return nil
 	}
 	var out []dy.Video
@@ -389,22 +389,6 @@ func (a *app) loadSearchHeader(p *page) {
 	}
 	q := p.query
 	gen := p.gen
-	if a.isTikTok() {
-		tt := a.tt
-		if tt == nil {
-			return
-		}
-		go func() {
-			if us, err := tt.SearchUsers(q); err == nil {
-				a.post(func() {
-					if p.gen == gen {
-						p.users = us
-					}
-				})
-			}
-		}()
-		return
-	}
 	c := a.c
 	if c == nil {
 		return

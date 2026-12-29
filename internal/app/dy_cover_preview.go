@@ -56,14 +56,7 @@ func (a *app) openDyPreview(p *page, s *slot) {
 
 func (a *app) setDyPreviewSysFS(on bool) {
 	d := &a.dyPreview
-	setFS := func(v bool) {
-		if a.win != nil {
-			a.win.SetFullScreenMaximized(a.fullScreenMaximized)
-			a.win.SetFullScreen(v)
-		} else {
-			a.winFS = v
-		}
-	}
+	setFS := func(v bool) { a.setWindowFull(v) }
 	if on {
 		if !d.sysFS {
 			d.prevFS, d.sysFS, d.winFill = a.fullScreen(), true, true

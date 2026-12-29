@@ -1,9 +1,9 @@
 package app
 
 import (
-	"testing"
-	"github.com/egoist/mygo/ui"
 	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
+	"testing"
 )
 
 func TestDouyinQualitySettingsAndBar(t *testing.T) {

@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 type dyLiveNav struct {

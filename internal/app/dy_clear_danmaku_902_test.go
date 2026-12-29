@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // #902: 清屏 hides the caption, the rail and, by default, the bullet

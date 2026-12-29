@@ -1,6 +1,7 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,7 +9,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 func dyRuleVideo(id string, edit func(*dy.Video)) dy.Video {

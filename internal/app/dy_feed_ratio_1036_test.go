@@ -2,12 +2,12 @@ package app
 
 import (
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/draw"
 	"path/filepath"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 // feedGridSized is 推荐 as covers, n titled 推荐视频i, in a window w by h.

@@ -2,10 +2,10 @@ package app
 
 import (
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"sort"
 	"strings"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 const (

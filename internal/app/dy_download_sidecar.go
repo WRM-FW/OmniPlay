@@ -592,7 +592,7 @@ func writeSRTSidecar(videoDst, lang string, cues []subtitleSRTCue) {
 	}
 }
 
-// parseWebVTTToSRT parses WebVTT caption payloads (such as TikTok subtitle
+// parseWebVTTToSRT parses WebVTT caption payloads (such as subtitle
 // tracks) into SubRip (.srt) cues.
 func parseWebVTTToSRT(raw []byte) []subtitleSRTCue {
 	text := strings.ReplaceAll(string(raw), "\r\n", "\n")

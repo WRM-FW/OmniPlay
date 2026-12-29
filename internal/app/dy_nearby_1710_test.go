@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"douyin/internal/dy"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,7 +11,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"douyin/internal/dy"
 )
 
 // 同城 in the sidebar shows the IP address's city; another, found by its
