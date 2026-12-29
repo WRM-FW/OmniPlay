@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"douyin/internal/companion"
 	"douyin/internal/davsync"
 	"douyin/internal/davsync/davtest"
 	"douyin/internal/yt"
@@ -32,7 +30,7 @@ func TestWebDAVLoginsRoundTrip(t *testing.T) {
 	for name, data := range map[string]string{
 		"settings.json":         `{"autoNext":true}`,
 		"bilibili-session.json": "bili-desktop",
-		"renren-session.json":   "rr-desktop",
+		"cookies.json":          "dy-desktop",
 	} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
@@ -73,11 +71,11 @@ func TestWebDAVLoginsRoundTrip(t *testing.T) {
 		}
 	}
 
-	// The phone uploads its Hongguo login and a newer Renren one.
+	// The phone uploads its TikTok login and a newer Douyin one.
 	phone := davsync.Client{Config: davsync.Config{URL: cfg.URL, Dir: cfg.Dir, User: cfg.User, Password: cfg.Password}, HTTP: srv.Client()}
 	if _, err := phone.UploadAccounts(t.Context(), []davsync.File{
-		{Path: "Douyin/hongguo-session.json", Data: []byte("hg-phone")},
-		{Path: "Douyin/renren-session.json", Data: []byte("rr-phone")},
+		{Path: "TikTok/cookies.json", Data: []byte("tt-phone")},
+		{Path: "Douyin/cookies.json", Data: []byte("dy-phone")},
 	}, "android", pass, time.Now()); err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +83,7 @@ func TestWebDAVLoginsRoundTrip(t *testing.T) {
 	to := settingsApp(t, `{"autoNext":false}`)
 	toDir := filepath.Dir(to.settingsFile)
 	os.WriteFile(filepath.Join(toDir, "youtube-session.json"), []byte("yt-own"), 0o600)
-	got, err := davClient{cfg: cfg, http: srv.Client()}.downloadAll(t.Context(), true, pass)
+	got, err := davClient{cfg: cfg, http: srv.Client()}.downloadAll(t.Context(), pass)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,8 +95,7 @@ func TestWebDAVLoginsRoundTrip(t *testing.T) {
 	}
 	for name, want := range map[string]string{
 		"bilibili-session.json": "bili-desktop",
-		"hongguo-session.json":  "hg-phone",
-		"renren-session.json":   "rr-phone",
+		"cookies.json":          "dy-phone",
 		"youtube-session.json":  "yt-own", // not in the backup: this computer's stays
 	} {
 		if b, _ := os.ReadFile(filepath.Join(toDir, name)); string(b) != want {
@@ -107,33 +104,37 @@ func TestWebDAVLoginsRoundTrip(t *testing.T) {
 	}
 
 	// Without the passphrase the settings come back and the logins wait.
-	locked, err := davClient{cfg: webdavConfig{URL: cfg.URL, Dir: cfg.Dir, User: cfg.User, Password: cfg.Password}, http: srv.Client()}.downloadAll(t.Context(), true, "")
+	locked, err := davClient{cfg: webdavConfig{URL: cfg.URL, Dir: cfg.Dir, User: cfg.User, Password: cfg.Password}, http: srv.Client()}.downloadAll(t.Context(), "")
 	if err != nil || !locked.loginsLocked || len(locked.logins) > 0 || len(locked.settings) == 0 {
 		t.Fatalf("without a passphrase: locked=%v logins=%d settings=%d err=%v", locked.loginsLocked, len(locked.logins), len(locked.settings), err)
 	}
 
+	if b, _ := os.ReadFile(filepath.Join(filepath.Dir(toDir), "TikTok", "cookies.json")); string(b) != "tt-phone" {
+		t.Errorf("TikTok cookies = %q, want tt-phone", b)
+	}
+
 	// A folder only a phone uploaded to restores its logins alone.
 	phone.Dir = "phone"
-	if _, err := phone.UploadAccounts(t.Context(), []davsync.File{{Path: "Douyin/ximalaya-session.json", Data: []byte("xm-phone")}}, "android", pass, time.Now()); err != nil {
+	if _, err := phone.UploadAccounts(t.Context(), []davsync.File{{Path: "Douyin/youtube-session.json", Data: []byte("yt-phone")}}, "android", pass, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	only := cfg
 	only.Dir = "phone"
-	got, err = davClient{cfg: only, http: srv.Client()}.downloadAll(t.Context(), true, pass)
+	got, err = davClient{cfg: only, http: srv.Client()}.downloadAll(t.Context(), pass)
 	if err != nil || len(got.settings) != 0 {
 		t.Fatalf("logins alone: settings=%d err=%v", len(got.settings), err)
 	}
 	if _, _, err := to.restoreWebDAVBundle(got); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(toDir, "ximalaya-session.json")); string(b) != "xm-phone" || !to.current().AutoNext {
+	if b, _ := os.ReadFile(filepath.Join(toDir, "youtube-session.json")); string(b) != "yt-phone" || !to.current().AutoNext {
 		t.Fatalf("logins-only restore: %q autoNext=%v", b, to.current().AutoNext)
 	}
 }
 
 // Every account of a platform signed in to more than once goes up, comes down
-// beside this computer's own, and rides in the companion's export and the
-// encrypted session file too (#758).
+// beside this computer's own, and rides in the encrypted session file
+// too (#758).
 func TestWebDAVLoginsKeepEveryAccount(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -163,9 +164,10 @@ func TestWebDAVLoginsKeepEveryAccount(t *testing.T) {
 	dir := filepath.Join(root, "Douyin")
 	writeVaultKV(t, dir, "youtube-session.json", session("alice"), "youtube-accounts.json", list("alice", "bob"))
 
-	exp, err := companionExport(t.Context(), []string{companion.PartSessions})
-	if err != nil {
-		t.Fatal(err)
+	from := &app{settingsFile: filepath.Join(dir, "settings.json")}
+	expFiles := from.collectSessionFiles()
+	if len(expFiles) == 0 {
+		t.Fatal("no session files collected")
 	}
 	restore := map[string]func(to *app) error{
 		"WebDAV": func(to *app) error {
@@ -173,10 +175,10 @@ func TestWebDAVLoginsKeepEveryAccount(t *testing.T) {
 			defer dav.Close()
 			cfg := webdavConfig{URL: dav.URL + "/dav/", Dir: "home", User: davtest.User, Password: davtest.Password, Passphrase: "correct horse"}
 			d := davClient{cfg: cfg, http: dav.Client()}
-			if _, err := d.dav().UploadAccounts(t.Context(), exp.Files, "darwin/arm64", cfg.Passphrase, time.Now()); err != nil {
+			if _, err := d.dav().UploadAccounts(t.Context(), expFiles, "darwin/arm64", cfg.Passphrase, time.Now()); err != nil {
 				return err
 			}
-			got, err := d.downloadAll(t.Context(), true, cfg.Passphrase)
+			got, err := d.downloadAll(t.Context(), cfg.Passphrase)
 			if err == nil {
 				_, _, err = to.restoreWebDAVBundle(got)
 			}

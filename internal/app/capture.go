@@ -8,7 +8,6 @@ import (
 	"image/draw"
 	"image/png"
 	"math"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	scaledraw "golang.org/x/image/draw"

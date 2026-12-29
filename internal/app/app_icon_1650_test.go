@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -26,8 +25,9 @@ func shotTo(t *testing.T, tt *ui.Tester, name string) {
 	}
 }
 
-// 应用图标 puts a mode's icon on the windows and the tray at once, says which is
-// in use after a restart too, and 抖音 goes back to the app's own (#1650).
+// 应用图标 puts a platform's icon on the windows and the tray at once, says
+// which is in use after a restart too, and OmniPlay 深色 goes back to the
+// app's own (#1650).
 func TestAppIconPresets(t *testing.T) {
 	factory, trays := fakeTrayFactory()
 	pip := &fakeTitledPip{}
@@ -48,7 +48,7 @@ func TestAppIconPresets(t *testing.T) {
 		return a, tt
 	}
 	a, tt := open()
-	clickScrolled(t, tt, "人人视频图标")
+	clickScrolled(t, tt, "哔哩哔哩图标")
 	tt.Frame()
 	shotTo(t, tt, "app-icon")
 	if a.taskMgrIcon == nil || string(pip.icon) != string(a.taskMgrIcon.png) || string((*trays)[0].icon) != string(a.taskMgrIcon.tray) {
@@ -56,11 +56,11 @@ func TestAppIconPresets(t *testing.T) {
 	}
 
 	a, tt = open()
-	if a.taskMgrIcon == nil || appIcons[a.taskMgrIcon.preset].name != "人人视频" {
+	if a.taskMgrIcon == nil || appIcons[a.taskMgrIcon.preset].name != "哔哩哔哩" {
 		t.Fatalf("after a restart the icon is %+v", a.taskMgrIcon)
 	}
-	clickScrolled(t, tt, "抖音图标")
+	clickScrolled(t, tt, "OmniPlay 深色图标")
 	if _, err := os.Stat(taskMgrIconFile(file)); a.taskMgrIcon != nil || !os.IsNotExist(err) {
-		t.Fatalf("抖音 left the icon: %v", err)
+		t.Fatalf("OmniPlay 深色 left the icon: %v", err)
 	}
 }

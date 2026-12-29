@@ -25,8 +25,6 @@ func init() {
 		"B站 b:":       "Bilibili b:",
 		"YouTube yt:": "YouTube yt:",
 		"抖音 dy:":      "Douyin dy:",
-		"红果 hg:":      "Hongguo hg:",
-		"番茄 fq:":      "Fanqie fq:",
 		"快速启动":        "Quick Launch",
 		"中键点击可在后台新标签页打开": "Middle-click to open in a background tab",
 		"在当前标签页打开":       "Open in Current Tab",

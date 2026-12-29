@@ -3,7 +3,6 @@ package app
 import (
 	"testing"
 	"time"
-
 	"douyin/internal/hub"
 )
 
@@ -56,9 +55,9 @@ func TestIndependentSearchHistory(t *testing.T) {
 
 func TestIndependentSearchSettingsRoundTrip(t *testing.T) {
 	a := newHubApp(t)
-	a.hub.RecordSearch("剧集", hub.TVBox)
+	a.hub.RecordSearch("剧集", hub.Bili)
 	a.hub.RecordSearch("视频", hub.Douyin)
-	a.toggleSearchIsolation(hub.TVBox)
+	a.toggleSearchIsolation(hub.Bili)
 	if err := a.flushSettings(); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +73,7 @@ func TestIndependentSearchSettingsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.toggleSearchIsolation(hub.TVBox)
+	a.toggleSearchIsolation(hub.Bili)
 	if got := a.searchHistory(hub.Douyin).Searches(0); len(got) != 2 {
 		t.Fatalf("sharing not restored: %+v", got)
 	}

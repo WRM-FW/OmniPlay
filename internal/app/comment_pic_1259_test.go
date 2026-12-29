@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
 	"douyin/internal/dy"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"

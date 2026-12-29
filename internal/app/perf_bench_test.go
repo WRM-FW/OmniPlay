@@ -9,7 +9,6 @@ import (
 	"runtime"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
 	"github.com/egoist/mygo/ui"
 )
@@ -118,7 +117,7 @@ func BenchmarkViewFrames(b *testing.B) {
 		p := stub("推荐", 1)
 		s := p.list[0]
 		s.v = dy.Video{ID: "v1", Author: "作者", Desc: "测试视频", Duration: time.Minute, Likes: 100, Comments: comments * 10}
-		s.vp = &fakeHGVideoPlayer{playing: !rebuild, dur: s.v.Duration}
+		s.vp = &fakeVideoPlayer{playing: !rebuild, dur: s.v.Duration}
 		s.danmaku = makePerfDanmaku(40)
 		s.resume = 4500 * time.Millisecond
 		if comments > 0 {

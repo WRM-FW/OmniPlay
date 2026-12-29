@@ -111,10 +111,10 @@ func TestGraphic(t *testing.T) {
 	}{
 		{Item{Source: "xhs", ContentKind: "gallery"}, true},
 		{Item{Source: "xhs"}, false}, // the plugin marks only picture notes
-		{Item{Source: "comic", ContentKind: "comic"}, true},
-		{Item{Source: "zhihu", ContentKind: "answer"}, true},
+		{Item{Source: "comic", ContentKind: "comic"}, false},
+		{Item{Source: "zhihu", ContentKind: "answer"}, false},
 		{Item{Source: "zhihu", ContentKind: "video"}, false},
-		{Item{Source: Fanqie}, true},
+		{Item{Source: Douyin, ContentKind: "gallery"}, true},
 		{Item{Source: Bili, Duration: time.Minute}, false},
 		{Item{Source: Bili}, false},
 		// Bookmarks from before the kind was kept: only a 图文 post has no length.

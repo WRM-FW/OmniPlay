@@ -1,95 +1,17 @@
 package app
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
-
-	"douyin/internal/hg"
-	livepkg "douyin/internal/live"
-
 	"github.com/egoist/mygo/ui"
 )
 
 func middleClickAt(tt *ui.Tester, x, y float32) {
 	tt.PressButton(2, x, y)
 	tt.ReleaseButton(2, x, y)
-}
-
-// #963: the right button set to 切换网页全屏 and the middle button to
-// 切换全屏 each do theirs on the picture, the bar's buttons keep their own
-// clicks, and a button set to 无 is left alone.
-func TestPictureRightTheaterMiddleFullScreen(t *testing.T) {
-	t.Parallel()
-	svc := &playerStubHGService{
-		resolveFn: func(_ context.Context, epID string) (hg.Playback, error) {
-			return hg.Playback{
-				EpisodeID: epID,
-				Duration:  time.Minute,
-				ExpiresAt: time.Now().Add(10 * time.Minute),
-				Streams:   []hg.Stream{{Definition: "720p", Codec: "h264", URL: "https://cdn.example/" + epID + ".mp4", Height: 720}},
-			}, nil
-		},
-	}
-	a, tt, _, _ := newHGPlayerTestEnv(t, svc, time.Minute)
-	a.switchMode(modeHongguo)
-	tt.Frame()
-	eps := []hg.Episode{{ID: "ep-1", Index: 1, Duration: time.Minute}, {ID: "ep-2", Index: 2, Duration: time.Minute}}
-	a.hgOpenPlayer(hg.Series{ID: "ser-963b", Title: "中键全屏剧", EpisodeCount: len(eps)}, eps, 0)
-	waitUntil(t, a, tt, "ep-1 ready", func() bool {
-		return a.hg.player != nil && a.hg.player.pl.vp != nil && !a.hg.player.loading
-	})
-	tt.Move(400, 300)
-	tt.Frame()
-	full, ok := tt.Find("全屏")
-	if !ok {
-		t.Fatalf("no 全屏 button: %q", tt.Texts())
-	}
-	px, py := full.X-200, full.Y-150
-
-	middleClickAt(tt, px, py)
-	tt.Frame()
-	if a.fullScreen() || a.theater {
-		t.Fatalf("middle click at 无: fullScreen %v theater %v", a.fullScreen(), a.theater)
-	}
-
-	a.setRightClick(pictureTheater)
-	a.middleClick = pictureFullScreen
-	tt.RightClickAt(px, py)
-	tt.Frame()
-	if !a.theater || a.fullScreen() || len(tt.Menu()) != 0 {
-		t.Fatalf("right click: theater %v fullScreen %v menu %q, want 网页全屏 alone", a.theater, a.fullScreen(), tt.Menu())
-	}
-	tt.RightClickAt(px, py)
-	tt.Frame()
-	if a.theater || a.fullScreen() {
-		t.Fatalf("second right click: theater %v fullScreen %v, want both off", a.theater, a.fullScreen())
-	}
-
-	middleClickAt(tt, px, py)
-	tt.Frame()
-	if !a.fullScreen() || a.autoScroll.on() {
-		t.Fatalf("middle click: fullScreen %v autoscroll %v", a.fullScreen(), a.autoScroll.on())
-	}
-	tt.Move(px, py)
-	tt.Frame()
-	next, ok := tt.Find("下一集")
-	if !ok {
-		t.Fatalf("no 下一集 button: %q", tt.Texts())
-	}
-	middleClickAt(tt, next.X+next.W/2, next.Y+next.H/2)
-	tt.Frame()
-	if !a.fullScreen() {
-		t.Fatal("a middle click on the bar's 下一集 left full screen")
-	}
-	middleClickAt(tt, px, py)
-	tt.Frame()
-	if a.fullScreen() {
-		t.Fatal("second middle click did not leave full screen")
-	}
 }
 
 // #963: on 抖音 the playing picture takes the right button's 网页全屏, while
@@ -144,29 +66,6 @@ func TestPictureMiddleClickWithBiliRightAction(t *testing.T) {
 	}
 }
 
-// #963: on 聚合直播 the right button's 网页全屏 fills the window with the
-// room and back.
-func TestPictureRightTheaterLiveCell(t *testing.T) {
-	t.Parallel()
-	env := newMyLiveTestEnv(t)
-	env.a.switchMode(modeLive)
-	env.a.liveSetLayout(liveLayout1x1)
-	env.a.liveOpenRoomInSlot(0, livepkg.PlatformHuya, "660964", "", "网页全屏直播", "虎牙主播", "")
-	env.settle()
-
-	env.a.setRightClick(pictureTheater)
-	env.tt.RightClickAt(640, 360)
-	env.tt.Frame()
-	if !env.a.theater || env.a.fullScreen() || len(env.tt.Menu()) != 0 {
-		t.Fatalf("right click: theater %v fullScreen %v menu %q", env.a.theater, env.a.fullScreen(), env.tt.Menu())
-	}
-	env.tt.RightClickAt(640, 360)
-	env.tt.Frame()
-	if env.a.theater {
-		t.Fatal("second right click did not leave 网页全屏")
-	}
-}
-
 // #963: a settings.json from before the choice, with rightClickFullScreen
 // on, keeps the right button at 切换全屏, and a choice made since wins.
 func TestPictureClickLegacySettingMigrates(t *testing.T) {
@@ -205,7 +104,7 @@ func TestPictureClickSettingsPersist(t *testing.T) {
 	tt := newTester(a)
 	a.openSettings(settingsWatch)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "鼠标右键切换全屏开关") // brings the rows near
+	clickScrolledDrain(t, a, tt, "鼠标右键切换全屏开关") // brings the rows near
 	tt.Frame()
 	var right, middle ui.Rect
 	for range 10 {
@@ -220,7 +119,7 @@ func TestPictureClickSettingsPersist(t *testing.T) {
 		}
 		tt.Scroll(550, 200, 0, 80)
 		tt.Advance(100 * time.Millisecond)
-		tvFrames(a, tt, 1)
+		drainFrames(a, tt, 1)
 	}
 	tt.ClickAt(right.X+right.W*0.8, right.Y+right.H/2) // 切换网页全屏, the last
 	tt.Frame()

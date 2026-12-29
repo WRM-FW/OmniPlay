@@ -5,9 +5,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 

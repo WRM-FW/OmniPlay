@@ -6,9 +6,7 @@ import (
 	"slices"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 
@@ -68,7 +66,7 @@ func TestBiliCollectionsWithoutService(t *testing.T) {
 	if !tt.HasText("Collections & Subscriptions") || !tt.HasText("No saved collections or subscriptions yet") {
 		t.Fatalf("missing empty state: %q", tt.Texts())
 	}
-	if btn, ok := tt.Access("Refresh"); !ok || btn.Bounds.X+btn.Bounds.W >= minWinW {
+	if btn, ok := tt.Access("Refresh"); !ok || btn.Bounds.X+btn.Bounds.W > minWinW { // flush with the edge is not clipped
 		t.Fatalf("missing or clipped refresh button: %+v", btn.Bounds)
 	}
 }

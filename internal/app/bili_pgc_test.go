@@ -7,9 +7,7 @@ import (
 	"sync"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 	"douyin/internal/hub"
 	"douyin/internal/media"
@@ -68,7 +66,7 @@ func newPGCResumeApp(t *testing.T, svc *stubBiliService) (*app, *ui.Tester, *bil
 	svc.pgcDetailFn = func(context.Context, int64, int64) (bili.PGCSeason, error) { return pgcTestSeason(), nil }
 	a, tt, opened := newBiliTestApp(t, svc)
 	a.openBiliStream = func(_ context.Context, rawURL string, opts media.StreamOptions, _ bool) (players, error) {
-		fp := &fakeHGVideoPlayer{url: rawURL, opts: opts, dur: 24 * time.Minute, volume: 1, speed: 1}
+		fp := &fakeVideoPlayer{url: rawURL, opts: opts, dur: 24 * time.Minute, volume: 1, speed: 1}
 		opened.add(fp)
 		return players{vp: fp}, nil
 	}
@@ -407,7 +405,7 @@ func TestBiliVideoOpensWhereLeft(t *testing.T) {
 	}
 	a, tt, opened := newPGCResumeApp(t, svc)
 	card := bili.Video{AID: 500, BVID: "BV1long00001", CID: 5001, Title: "三集长片"}
-	open := func(what string) *fakeHGVideoPlayer {
+	open := func(what string) *fakeVideoPlayer {
 		t.Helper()
 		n := opened.len()
 		a.biliOpenVideo(card)

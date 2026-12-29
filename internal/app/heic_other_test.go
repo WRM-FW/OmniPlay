@@ -7,7 +7,6 @@ import (
 	"image"
 	"image/color"
 	"testing"
-
 	"github.com/gen2brain/h265/heic"
 )
 

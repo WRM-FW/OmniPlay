@@ -11,9 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/aisub"
 	"douyin/internal/dy"
 	"douyin/internal/tiktok"
@@ -109,11 +107,11 @@ func TestAISubSettingsPresetPersistAndTestConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "AI 实时字幕接口")
+	clickScrolledDrain(t, a, tt, "AI 实时字幕接口")
 	tt.Frame()
 
 	// Clicking a preset fills BaseURL and Model without downloading anything.
-	tvClickScrolled(t, a, tt, "填入 Groq 模板")
+	clickScrolledDrain(t, a, tt, "填入 Groq 模板")
 	tt.Frame()
 	if a.aiSub.cfg.BaseURL != "https://api.groq.com/openai/v1" || a.aiSub.cfg.Model != "whisper-large-v3-turbo" {
 		t.Fatalf("preset not applied: %+v", a.aiSub.cfg)
@@ -123,12 +121,12 @@ func TestAISubSettingsPresetPersistAndTestConnection(t *testing.T) {
 	}
 
 	a.aiSub.cfg.APIKey = "sk-test-key"
-	tvClickScrolled(t, a, tt, "AI 字幕双语显示开关")
-	tvClickScrolled(t, a, tt, "无字幕时自动开启 AI 字幕")
+	clickScrolledDrain(t, a, tt, "AI 字幕双语显示开关")
+	clickScrolledDrain(t, a, tt, "无字幕时自动开启 AI 字幕")
 	tt.Frame()
 
 	// Switch to custom LLM translation and verify conditional LLM fields appear.
-	tvClickScrolled(t, a, tt, "字幕翻译方式")
+	clickScrolledDrain(t, a, tt, "字幕翻译方式")
 	tt.Frame()
 	if err := tt.Click("自定义 AI 翻译"); err != nil {
 		t.Fatal(err)
@@ -144,7 +142,7 @@ func TestAISubSettingsPresetPersistAndTestConnection(t *testing.T) {
 	tt.Scroll(550, 200, 0, -500)
 	tt.Advance(200 * time.Millisecond)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "测试连接")
+	clickScrolledDrain(t, a, tt, "测试连接")
 	waitUntil(t, a, tt, "test connection finished", func() bool {
 		return !a.aiSub.testBusy && tt.HasText("可用：Groq 接口正常")
 	})
@@ -357,7 +355,7 @@ func TestAISubWarningVisibleWithActiveCueAndVerticalOffset(t *testing.T) {
 	// Open AI subtitle settings and switch subtitle position to avoid burnt-in hard subtitles.
 	a.openAISubSettings()
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "AI 字幕位置")
+	clickScrolledDrain(t, a, tt, "AI 字幕位置")
 	tt.Frame()
 	if err := tt.Click("上移避让硬字幕"); err != nil {
 		t.Fatal(err)
@@ -401,6 +399,7 @@ func TestAISubManualToggleSurvivesFeedNavigation(t *testing.T) {
 	a := withRoots(&app{pages: []*page{p}, posted: make(chan func(), 16)})
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a.loadSettings(file)
+	a.mode = modeDouyin // loadSettings lands on the aggregate home; this is the Douyin feed
 	a.aiSub.cfg = aisub.Config{BaseURL: "http://localhost:8080/v1", Model: "whisper-1"}
 	eng := &fakeAISubEngine{hasCue: true, cue: aisub.Cue{Text: "测试字幕"}}
 	a.aiSub.engine = eng
@@ -441,7 +440,7 @@ func TestAISubManualToggleSurvivesFeedNavigation(t *testing.T) {
 		t.Helper()
 		a.openAISubSettings()
 		tt.Frame()
-		tvClickScrolled(t, a, tt, "无字幕时自动开启 AI 字幕")
+		clickScrolledDrain(t, a, tt, "无字幕时自动开启 AI 字幕")
 		tt.Frame()
 		a.settingsOpen = false
 		tt.Frame()
@@ -457,6 +456,7 @@ func TestAISubManualToggleSurvivesFeedNavigation(t *testing.T) {
 	flushTestSettings(t, a)
 	restarted := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 16)})
 	restarted.loadSettings(file)
+	restarted.mode = modeDouyin
 	restartedEngine := &fakeAISubEngine{}
 	restarted.aiSub.engine = restartedEngine
 	restartedSlot := restarted.pages[0].list[0]
@@ -549,15 +549,15 @@ func TestAISubDeepSeekTemplateTestsWithoutSpeechRecognition(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "AI 实时字幕接口")
+	clickScrolledDrain(t, a, tt, "AI 实时字幕接口")
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "字幕翻译方式")
+	clickScrolledDrain(t, a, tt, "字幕翻译方式")
 	tt.Frame()
 	if err := tt.Click("自定义 AI 翻译"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "填入 DeepSeek 模板")
+	clickScrolledDrain(t, a, tt, "填入 DeepSeek 模板")
 	tt.Frame()
 	if a.aiSub.cfg.LLMBaseURL != "https://api.deepseek.com/v1" || a.aiSub.cfg.LLMModel != "deepseek-chat" || a.aiSub.cfg.LLMAPIKey != "" {
 		t.Fatalf("DeepSeek template not applied: %+v", a.aiSub.cfg)
@@ -570,7 +570,7 @@ func TestAISubDeepSeekTemplateTestsWithoutSpeechRecognition(t *testing.T) {
 	tt.Scroll(550, 200, 0, -500)
 	tt.Advance(200 * time.Millisecond)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "测试连接")
+	clickScrolledDrain(t, a, tt, "测试连接")
 	waitUntil(t, a, tt, "translation-only test finished", func() bool {
 		return !a.aiSub.testBusy && tt.HasText("可用：AI 翻译接口连接成功")
 	})

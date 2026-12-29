@@ -9,7 +9,6 @@ import (
 
 	"douyin/internal/bili"
 	"douyin/internal/media"
-	"douyin/internal/rr"
 	"douyin/internal/yt"
 )
 
@@ -204,22 +203,4 @@ func TestBrowserTabsBiliAdvancesBehindBiliTab(t *testing.T) {
 	if b.player.lastAt != 12*time.Second {
 		t.Fatalf("after the seek the tab stays at %v, want 12s", b.player.lastAt)
 	}
-}
-
-func TestBrowserTabsRenrenAdvancesInBackground(t *testing.T) {
-	t.Parallel()
-	a, _, _ := newTestBrowserApp()
-	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
-	a.now = func() time.Time { return now }
-	a.setBrowserMode(true)
-	tab := a.openModeBrowserTab(modeRenren, false)
-	tab.rr.player = &rrPlayer{
-		drama:  rr.Drama{ID: "d"},
-		detail: rr.DramaDetail{Episodes: []rr.Episode{{SID: "1"}, {SID: "2"}}},
-		pl:     players{vp: &fakeHGVideoPlayer{playing: true, pos: 60 * time.Second, dur: 60 * time.Second, err: io.EOF}},
-	}
-	rp := tab.rr.player
-	a.openModeBrowserTab(modeRenren, false)
-	a.browserTickBackgroundTabs(now.Add(time.Second))
-	waitPosted(t, a, func() bool { return rp.epIdx == 1 })
 }

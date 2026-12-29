@@ -3,7 +3,6 @@ package app
 import (
 	"slices"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 )
 

@@ -9,9 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/aisub"
 	"douyin/internal/bili"
 	"douyin/internal/hub"

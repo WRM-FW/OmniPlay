@@ -8,9 +8,7 @@ import (
 	"io"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 
@@ -111,7 +109,7 @@ func TestBiliListenLive(t *testing.T) {
 			}
 			waitUntil(t, a, tt, "live switch", func() bool { return !lp.loading })
 			if !available {
-				if opened.len() != 1 || !opened.at(0).Playing() || lp.audioOnly || lp.errMsg != "" || !toasted(a, tt, "无法播放独立音轨，继续播放视频") {
+				if opened.len() != 1 || !opened.at(0).Playing() || lp.audioOnly || lp.errMsg != "" || (a.toast != "无法播放独立音轨，继续播放视频" && !tt.HasText("无法播放独立音轨，继续播放视频")) {
 					t.Fatal("unsupported room interrupted playback or gave no notice")
 				}
 				return

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -36,7 +35,8 @@ var orbitSources = []orbitSourceSpec{
 	{id: orbitHistory, label: "历史", needSignIn: true},
 }
 
-// orbitState holds all UI state for the Orbital Home (引力场).
+// orbitState holds the old 引力场 source state (kept for the 精选 stream
+// and the global theme choice) plus that theme.
 type orbitState struct {
 	source         orbitSource
 	userPicked     bool      // true once the user explicitly chooses a source pill
@@ -60,7 +60,6 @@ const orbitRing = 8
 var (
 	iconOrbit   = strokeIcon(`<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/>`)
 	iconRefresh = strokeIcon(`<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>`)
-	iconEye     = strokeIcon(`<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>`)
 	iconEyeOff  = strokeIcon(`<path d="M10.6 5.6A10.4 10.4 0 0 1 12 5.5c6.5 0 10 6.5 10 6.5a17 17 0 0 1-3.3 4.2"/><path d="M6.6 6.6A17.6 17.6 0 0 0 2 12s3.5 6.5 10 6.5c1.5 0 2.9-.3 4.1-.9"/><path d="m3 3 18 18"/>`)
 	iconShuffle = strokeIcon(`<path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h2a4 4 0 0 0 3.3-1.7l5.4-8.6A4 4 0 0 1 16 6h6"/><path d="M2 6h2a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6a4 4 0 0 1-3.3-1.8l-.4-.5"/>`)
 	iconTrend   = strokeIcon(`<path d="m21 7-7.5 7.5-4.5-4.5L3 16"/><path d="M16 7h5v5"/>`)
@@ -68,6 +67,9 @@ var (
 	iconMoon    = strokeIcon(`<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>`)
 )
 
+// isHome reports the old 引力场 placeholder page. It no longer renders:
+// view redirects it to 抖音's 推荐 feed (see content in ui.go), so the
+// placeholder only survives as a root other code still names.
 func (a *app) isHome(p *page) bool {
 	return a.home != nil && p == a.home && !p.plays()
 }
@@ -280,41 +282,6 @@ func (a *app) cycleOrbit() {
 	a.orbit.pendingAdvance = false
 }
 
-func (a *app) prevOrbit() {
-	if a.orbit.offset <= 0 {
-		return
-	}
-	a.orbit.offset = max(0, a.orbit.offset-orbitRing)
-	a.orbit.pendingAdvance = false
-}
-
-func (a *app) handleOrbitScroll(ev ui.InputEvent) bool {
-	if a.windowWheel(ev) {
-		return true
-	}
-	if ev.Kind != ui.InputScroll || ev.Momentum || ev.DY == 0 || a.orbit.hidden {
-		return false
-	}
-	if ev.Precise {
-		same := !a.orbit.swipeAt.IsZero() && ev.Time.Sub(a.orbit.swipeAt) < 200*time.Millisecond
-		a.orbit.swipeAt = ev.Time
-		if same {
-			return true
-		}
-	}
-	if !a.orbit.scrollAt.IsZero() && ev.Time.Sub(a.orbit.scrollAt) < 400*time.Millisecond {
-		return true
-	}
-	if ev.DY > 0 {
-		a.orbit.scrollAt = ev.Time
-		a.cycleOrbit()
-	} else if a.orbit.offset > 0 {
-		a.orbit.scrollAt = ev.Time
-		a.prevOrbit()
-	}
-	return true
-}
-
 // prefetchOrbitCovers warms visible (and upcoming) orbital covers as soon as
 // videos arrive so covers render without waiting for an extra frame cycle.
 func (a *app) prefetchOrbitCovers() {
@@ -422,10 +389,7 @@ func normalizeDockAwayMode(mode string, legacyBool bool) string {
 }
 
 func (a *app) dockAway() bool {
-	if a.mode == modeLive || a.split.on && !a.split.detached && a.split.zoomed {
-		return false
-	}
-	if a.mode == modeFanqie && (a.fqBeside() || a.fq != nil && a.fq.top() != nil && a.fq.top().kind == fqPageReader) {
+	if a.split.on && !a.split.detached && a.split.zoomed {
 		return false
 	}
 	return a.dockAwayMode == dockAwayAlways || a.dockAwayMode == dockAwayPlaying && a.showsPlayer()
@@ -434,91 +398,6 @@ func (a *app) dockAway() bool {
 // pageLeft is where a page's content starts: right of the dock at rest, or
 // near the window's edge while the dock is away.
 func (a *app) pageLeft() float32 { return onOff(a.dockAway(), dockAwayLeft, contentLeft) }
-
-// orbitFrame is the area 引力场's covers are drawn for: the window's at its
-// usual size, less the dock at rest on the left and as much on the right. A
-// larger or smaller area scales it.
-const orbitFrameW, orbitFrameH = 1080, 820
-
-// orbitScatter is the covers around the search field, in orbitFrame: of
-// different sizes, some upright, set off from each other, so they read as
-// thrown around it rather than laid out in a grid. Clockwise from the top left.
-var orbitScatter = [orbitRing]orbitCardRect{
-	{36, 92, 288, 162},   // top left
-	{356, 70, 168, 224},  // top, upright
-	{556, 120, 252, 142}, // top right
-	{842, 210, 200, 266}, // right, upright
-	{668, 508, 300, 169}, // bottom right
-	{446, 496, 176, 234}, // bottom, upright
-	{152, 522, 262, 147}, // bottom left
-	{52, 286, 168, 210},  // left, upright
-}
-
-// orbitScale is how much orbitFrame grows or shrinks to fit a window w by h.
-func orbitScale(w, h float32) float32 {
-	return min(max(min((w-2*contentLeft)/orbitFrameW, h/orbitFrameH), 0.6), 1.3)
-}
-
-// orbitHubRect returns the centered search hub rectangle that surrounding cards
-// must never overlap.
-func orbitHubRect(w, h float32) (x, y, rw, rh float32) {
-	rw = min(480, max(340, 480*orbitScale(w, h)))
-	rh = 96
-	return (w - rw) / 2, (h - rh) / 2, rw, rh
-}
-
-// orbitLayout is orbitScatter scaled to a window w by h and centered there.
-func orbitLayout(w, h float32) []orbitCardRect {
-	if w < 780 || h < 480 {
-		return nil
-	}
-	s := orbitScale(w, h)
-	ox, oy := (w-orbitFrameW*s)/2, (h-orbitFrameH*s)/2
-	rects := make([]orbitCardRect, 0, orbitRing)
-	for _, r := range orbitScatter {
-		rects = append(rects, orbitCardRect{ox + r.x*s, oy + r.y*s, r.w * s, r.h * s})
-	}
-	return rects
-}
-
-// orbitView renders the full-canvas Orbital Home (引力场). The dock and the
-// buttons at the top right are chrome's, over it as over every page.
-func (a *app) orbitView(c *ui.Context) {
-	w, h := a.roomSize(c)
-	ui.Box(c.Key("orbit-root")).Fill().Children(func() {
-		canvas := ui.Box(c.Key("orbit-canvas")).Fill().DragWindow().HandleInput(a.handleOrbitScroll)
-		switch {
-		case a.web.v != nil && a.web.layout, pal.dark:
-			canvas.Background(pal.bg)
-		default:
-			canvas.RadialGradient(ui.RadialGradient{Center: ui.Point{X: 0.5, Y: 0.46}, Oklab: true, Stops: pal.veil})
-		}
-		canvas.Children(func() {
-			if pal.dark && !(a.web.v != nil && a.web.layout) {
-				// A faint sheen ringing the black center.
-				ui.Box(c.Key("orbit-singularity")).Absolute().Top(0).Left(0).Right(0).Bottom(0).
-					RadialGradient(ui.RadialGradient{Center: ui.Point{X: 0.5, Y: 0.5}, Radius: min(w, h) * 0.62, Oklab: true, Stops: pal.veil}).
-					HitTest(func(float32, float32, ui.Rect) bool { return false })
-			}
-			if !a.orbit.hidden {
-				a.orbitCards(c, w, h)
-			}
-			ui.Box(c.Key("orbit-brand")).Absolute().Top(11).Left(brandBarLeft()).ZIndex(30).Children(func() {
-				a.brandSwitcher(c)
-			})
-			a.orbitCenterHub(c, w, h)
-		})
-		if a.notes != nil || a.dms != nil {
-			ui.Box(c.Key("orbit-side-panel")).Absolute().Top(60).Right(18).Bottom(18).ZIndex(40).Children(func() {
-				if a.notes != nil {
-					a.notePanel(c, a.notes)
-				} else if a.dms != nil {
-					a.dmPanel(c, a.dms)
-				}
-			})
-		}
-	})
-}
 
 // chrome is what every page shares, over it: the dock down the left and the
 // buttons at the top right (including the update pill when a release is found).
@@ -594,7 +473,7 @@ func (a *app) accountCard(c *ui.Context, anchor ui.Element) {
 	if hover {
 		target = 1
 	}
-	card := ui.Column(c.Key("account-card")).Absolute().Top(42).Right(0).Width(accountCardW).Padding(accountCardPad).Gap(9).Radius(14).
+	card := ui.Column(c.Key("account-card")).Absolute().Top(42).Right(0).Width(accountCardW).Padding(accountCardPad).Gap(9).Radius(8).
 		Clip().Background(pal.popover).Border(1, pal.popoverBd).Shadow(0, 18, 44, -10, pal.cardShadow).ZIndex(80)
 	o := card.AnimateTo("card-fade", target, fade)
 	if !hover && o <= 0.01 { // gone: no box left to cross into, no clicks taken
@@ -757,7 +636,7 @@ func (a *app) relationsDialog(c *ui.Context) {
 	}
 	ui.DialogBase(c.Key("relations"), &d.open, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.45))
-		panel.Width(400).Height(560).Padding(14, 0, 0, 0).Gap(4).Radius(14).Background(pal.raised).Label(tl("关注和粉丝"))
+		panel.Width(400).Height(560).Padding(14, 0, 0, 0).Gap(4).Radius(8).Background(pal.raised).Label(tl("关注和粉丝"))
 		ui.Row(c).Height(40).PaddingX(22).Gap(26).AlignItems(ui.Center).Children(func() {
 			for tab, name := range relationNames {
 				tab := relationTab(tab)
@@ -792,7 +671,7 @@ func (a *app) relationsDialog(c *ui.Context) {
 				fallback = max(fallback, 1) // followed, whatever the list says
 			}
 			ui.Row(c.Key("rel:"+u.ID)).Padding(6, 18, 6, 14).Gap(10).AlignItems(ui.Center).Children(func() {
-				b := ui.ButtonBase(c.Key("open")).Row().Gap(12).Padding(6, 8).Radius(10).Grow(1).Shrink(1).MinWidth(0).
+				b := ui.ButtonBase(c.Key("open")).Row().Gap(12).Padding(6, 8).Radius(8).Grow(1).Shrink(1).MinWidth(0).
 					AlignItems(ui.Center).FocusRing(false).Label(rawStr(tl(u.Name) + a.remark(u.ID))).Cursor(ui.CursorPointer)
 				if b.Hovered() {
 					b.Background(pal.hover)
@@ -858,7 +737,7 @@ func (a *app) warmLikes() {
 // accountCard asks for as the card opens (warmLikes), not only once 主页-喜欢
 // has been entered.
 func (a *app) accountLikeBlock(c *ui.Context, p *page) {
-	b := ui.ButtonBase(c.Key("acc:喜欢")).Column().Gap(8).Padding(8).Radius(10).
+	b := ui.ButtonBase(c.Key("acc:喜欢")).Column().Gap(8).Padding(8).Radius(8).
 		AlignItems(ui.Stretch).FocusRing(false).Label(tl("我的喜欢")).Cursor(ui.CursorPointer)
 	if b.Hovered() {
 		b.Background(pal.hover)
@@ -943,7 +822,7 @@ func (a *app) windowTopControls(c *ui.Context, compact bool) {
 		if iconButton(c.Key("settings"), iconSettings, 16, onOff(a.settingsOpen, pal.strong, pal.muted), "设置").Clicked() {
 			a.settingsOpen = true
 		}
-		if (a.upd.found != nil && (a.upd.dismissed || compact) && !a.upd.busy) || a.pluginUpdateCount() > 0 {
+		if a.upd.found != nil && (a.upd.dismissed || compact) && !a.upd.busy {
 			ui.Box(c).Absolute().Top(5).Right(5).Size(7, 7).Radius(4).Background(pal.accent).
 				HitTest(func(float32, float32, ui.Rect) bool { return false })
 		}
@@ -1004,12 +883,6 @@ func (a *app) topRight(c *ui.Context) {
 				a.toggleAlwaysOnTop()
 			}
 		}
-		if a.mode == modeHongguo && a.hg != nil && a.hg.showsGrid() {
-			// Smaller cards, about twice the dramas to a screen (#199).
-			if iconButton(c.Key("hg-dense"), iconGridDense, 16, onOff(a.hgDenseGrid, pal.strong, pal.muted), onOff(a.hgDenseGrid, "标准排列", "紧凑排列")).Clicked() {
-				a.hgDenseGrid = !a.hgDenseGrid
-			}
-		}
 		if a.isShortVideo() {
 			if !a.isTikTok() {
 				ui.Box(c.Key("dm-wrap")).Children(func() {
@@ -1037,7 +910,7 @@ func (a *app) topRight(c *ui.Context) {
 			case a.signedIn || a.me.Name != "":
 				mine := a.mine[a.mineTab]
 				on := a.isMine(a.pages[0])
-				b := ui.ButtonBase(c.Key("account")).Height(32).Padding(0, onOff(nameW > 0, float32(11), 5), 0, 5).Gap(7).Radius(16).
+				b := ui.ButtonBase(c.Key("account")).Height(32).Padding(0, onOff(nameW > 0, float32(11), 5), 0, 5).Gap(7).Radius(8).
 					AlignItems(ui.Center).FocusRing(false).Label(tl(onOff(mine != nil, "我的", a.me.Name))) // 我的 once it can open
 				b.Background(onOff(on || b.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, onOff(on, pal.tabActiveBd, pal.pillBorder)).Children(func() {
 					a.avatar(c, pal, a.me.Avatar, a.me.Name, 22)
@@ -1054,7 +927,7 @@ func (a *app) topRight(c *ui.Context) {
 					a.accountCard(c, b)
 				}
 			case a.c != nil || a.isTikTok():
-				b := ui.ButtonBase(c.Key("login")).Height(32).PaddingX(12).Gap(6).Radius(16).
+				b := ui.ButtonBase(c.Key("login")).Height(32).PaddingX(12).Gap(6).Radius(8).
 					AlignItems(ui.Center).FocusRing(false).Label(tl("登录"))
 				b.Background(onOff(b.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder).Children(func() {
 					ui.Icon(c, iconUser).Size(14, 14).TextColor(pal.text)
@@ -1064,123 +937,73 @@ func (a *app) topRight(c *ui.Context) {
 					a.openActiveLogin()
 				}
 			}
-		} else if a.mode == modeHongguo && a.hg != nil {
-			a.hgAccountCapsule(c, nameW)
-		} else if a.mode == modeBili && a.bili != nil {
-			b := a.bili
-			if b.signedIn {
-				btn := ui.ButtonBase(c.Key("bili-account")).Height(32).Padding(0, onOff(nameW > 0, float32(11), 5), 0, 5).Gap(7).Radius(16).
-					AlignItems(ui.Center).FocusRing(false).Label(tl(biliFirstNonEmpty(b.account.Name, "B站账号")))
-				on := b.accountOpen
-				btn.Background(onOff(on || btn.Hovered(), pal.pillHoverBg, pal.pillBg)).
-					Border(1, onOff(on || b.account.IsVIP(), pal.accent.Alpha(0.5), pal.pillBorder)).Children(func() {
-					a.biliAvatar(c, b, b.account.Avatar, b.account.Name, 22)
-					if nameW > 0 {
-						ui.Text(c, tl(biliFirstNonEmpty(b.account.Name, "已登录"))).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(pal.text).SingleLine().MaxWidth(nameW)
-					}
-				})
-				if btn.Clicked() {
-					b.accountOpen = !b.accountOpen
-				}
-			} else if b.svc != nil {
-				btn := ui.ButtonBase(c.Key("bili-login")).Height(32).PaddingX(12).Gap(6).Radius(16).
-					AlignItems(ui.Center).FocusRing(false).Label(tl("登录"))
-				btn.Background(onOff(btn.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder).Children(func() {
-					ui.Icon(c, iconUser).Size(14, 14).TextColor(pal.text)
-					ui.Text(c, tl("登录")).FontSize(12.5).FontWeight(500).TextColor(pal.text)
-				})
-				if btn.Clicked() {
-					a.biliOpenLogin()
-				}
-			}
-		} else if a.mode == modeYouTube && a.yt != nil {
-			y := a.yt
-			if y.signedIn {
-				btn := ui.ButtonBase(c.Key("yt-account")).Height(32).Padding(0, onOff(nameW > 0, float32(11), 5), 0, 5).Gap(7).Radius(16).
-					AlignItems(ui.Center).FocusRing(false).Label(tl(ytFirstNonEmpty(y.account.Name, "YouTube 账号")))
-				on := y.accountOpen
-				btn.Background(onOff(on || btn.Hovered(), pal.pillHoverBg, pal.pillBg)).
-					Border(1, onOff(on, pal.accent.Alpha(0.5), pal.pillBorder)).Children(func() {
-					a.ytAvatar(c, y, y.account.Avatar, y.account.Name, 22)
-					if nameW > 0 {
-						ui.Text(c, tl(ytFirstNonEmpty(y.account.Name, "已登录"))).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(pal.text).SingleLine().MaxWidth(nameW)
-					}
-				})
-				if btn.Clicked() {
-					y.accountOpen = !y.accountOpen
-				}
-			} else if y.svc != nil {
-				btn := ui.ButtonBase(c.Key("yt-login")).Height(32).PaddingX(12).Gap(6).Radius(16).
-					AlignItems(ui.Center).FocusRing(false).Label(tl("登录"))
-				btn.Background(onOff(btn.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder).Children(func() {
-					ui.Icon(c, iconUser).Size(14, 14).TextColor(pal.text)
-					ui.Text(c, tl("登录")).FontSize(12.5).FontWeight(500).TextColor(pal.text)
-				})
-				if btn.Clicked() {
-					a.ytOpenLogin()
-				}
-			}
-		} else if a.mode == modeRenren && a.rr != nil {
-			r := a.rr
-			if r.signedIn {
-				btn := ui.ButtonBase(c.Key("rr-account")).Height(32).Padding(0, onOff(nameW > 0, float32(11), 5), 0, 5).Gap(7).Radius(16).
-					AlignItems(ui.Center).FocusRing(false).Label(tl(rrFirstNonEmpty(r.account.Nickname, "人人视频账号")))
-				on := r.accountOpen
-				btn.Background(onOff(on || btn.Hovered(), pal.pillHoverBg, pal.pillBg)).
-					Border(1, onOff(on || r.account.IsVIP, pal.accent.Alpha(0.5), pal.pillBorder)).Children(func() {
-					a.rrAvatar(c, r, r.account.Avatar, r.account.Nickname, 22)
-					if nameW > 0 {
-						ui.Text(c, tl(rrFirstNonEmpty(r.account.Nickname, "已登录"))).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(pal.text).SingleLine().MaxWidth(nameW)
-					}
-				})
-				if btn.Clicked() {
-					r.accountOpen = !r.accountOpen
-				}
-			} else if r.svc != nil {
-				btn := ui.ButtonBase(c.Key("rr-login")).Height(32).PaddingX(12).Gap(6).Radius(16).
-					AlignItems(ui.Center).FocusRing(false).Label(tl("登录"))
-				btn.Background(onOff(btn.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder).Children(func() {
-					ui.Icon(c, iconUser).Size(14, 14).TextColor(pal.text)
-					ui.Text(c, tl("登录")).FontSize(12.5).FontWeight(500).TextColor(pal.text)
-				})
-				if btn.Clicked() {
-					a.rrOpenLogin()
-				}
-			}
-		} else if a.mode == modeTVBox && a.tv != nil {
-			t := a.tv
-			btn := ui.ButtonBase(c.Key("tv-subs")).Height(32).PaddingX(12).Gap(6).Radius(16).
-				AlignItems(ui.Center).FocusRing(false).Label(tl("片源"))
-			on := t.subDialogOpen
-			btn.Background(onOff(on || btn.Hovered(), pal.pillHoverBg, pal.pillBg)).
-				Border(1, onOff(on, pal.accent.Alpha(0.5), pal.pillBorder)).Children(func() {
-				ui.Icon(c, iconLayers).Size(14, 14).TextColor(onOff(on, pal.accent, pal.text))
-				ui.Text(c, tl("片源")).FontSize(12.5).FontWeight(500).TextColor(pal.text).SingleLine()
-			})
-			if btn.Clicked() {
-				a.tvOpenSubDialog()
-			}
-		} else if a.mode == modeFanqie && a.fq != nil {
-			a.fqTopRight(c)
-		} else if a.mode == modeLive && a.ml != nil {
-			a.liveTopRight(c)
-		} else if a.mode == modeXimalaya && a.xm != nil {
-			a.xmTopRight(c, nameW)
-		} else if a.mode.isPlugin() && a.activePlugin() != nil {
-			a.pluginTopRight(c, nameW)
+		}
+		if !horizSplit && (a.mode == modeBili || a.mode == modeYouTube) {
+			a.longVideoAccountButton(c, nameW)
 		}
 		if !horizSplit {
 			ui.Box(c.Key("settings-wrap")).Children(func() {
 				if iconButton(c.Key("settings"), iconSettings, 16, onOff(a.settingsOpen, pal.strong, pal.muted), "设置").Clicked() {
 					a.settingsOpen = true
 				}
-				if (a.upd.found != nil && a.upd.dismissed && !a.upd.busy) || a.pluginUpdateCount() > 0 {
+				if a.upd.found != nil && a.upd.dismissed && !a.upd.busy {
 					ui.Box(c).Absolute().Top(5).Right(5).Size(7, 7).Radius(4).Background(pal.accent).
 						HitTest(func(float32, float32, ui.Rect) bool { return false })
 				}
 			})
 		}
 	})
+}
+
+// longVideoAccountButton is the top-right account entry for the long-video
+// modes (哔哩哔哩 / YouTube): signed in it opens the platform account dialog
+// (multi-account switch, add account, logout); signed out it opens login.
+// The short-video modes have their own account card in topRight.
+func (a *app) longVideoAccountButton(c *ui.Context, nameW float32) {
+	signedIn := false
+	name := ""
+	var avatar func()
+	switch a.mode {
+	case modeBili:
+		if a.bili != nil && a.bili.signedIn {
+			signedIn = true
+			name = biliFirstNonEmpty(a.bili.account.Name, "B 站用户")
+			b := a.bili
+			avatar = func() { a.biliAvatar(c, b, b.account.Avatar, b.account.Name, 22) }
+		}
+	case modeYouTube:
+		if a.yt != nil && a.yt.signedIn {
+			signedIn = true
+			name = ytFirstNonEmpty(a.yt.account.Name, a.yt.account.Handle, "YouTube 账号")
+			y := a.yt
+			avatar = func() { a.ytAvatar(c, y, y.account.Avatar, y.account.Name, 22) }
+		}
+	}
+	label := onOff(signedIn, name, "登录")
+	b := ui.ButtonBase(c.Key("account-long")).Height(32).Padding(0, onOff(nameW > 0 || !signedIn, float32(11), 5), 0, 5).Gap(7).Radius(8).
+		AlignItems(ui.Center).FocusRing(false).Label(tl(label))
+	b.Background(onOff(b.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder).Children(func() {
+		if avatar != nil {
+			avatar()
+		} else {
+			ui.Icon(c, iconUser).Size(14, 14).TextColor(pal.text)
+		}
+		if nameW > 0 || !signedIn {
+			ui.Text(c, tl(label)).FontSize(12.5).FontWeight(500).TextColor(pal.text).SingleLine().MaxWidth(onOff(nameW > 0, nameW, 56))
+		}
+	})
+	if b.Clicked() {
+		switch {
+		case a.mode == modeBili && signedIn:
+			a.ensureBili().accountOpen = true
+		case a.mode == modeBili:
+			a.biliOpenLogin()
+		case a.mode == modeYouTube && signedIn:
+			a.ensureYT().accountOpen = true
+		case a.mode == modeYouTube:
+			a.ytOpenLogin()
+		}
+	}
 }
 
 // dockLook is how a dock's entries show their names: beside the icons as the
@@ -1281,9 +1104,6 @@ func (a *app) dockFrame(c *ui.Context, key string, winH float32, rows, divs int)
 	if a.dockBackToTopKey == key && a.dockBackToTopVisible {
 		bottomReserve += dockBackToTopGap + dockBackToTopSize
 	}
-	if a.edgeModesOffered() {
-		bottomReserve += dockBackToTopGap + edgeModesH
-	}
 	maxH := max(rowH+16, winH-dockMinTop-bottomReserve)
 	overflow := estH > maxH
 	dockH := min(estH, maxH)
@@ -1303,14 +1123,13 @@ func (a *app) dockFrame(c *ui.Context, key string, winH float32, rows, divs int)
 		dock = ui.Column(c.Key(key))
 	}
 	dock.Absolute().Left(dockLeft).Top(top).
-		Padding(9, onOff(look.stacked, dockStackedPadX, 8)).Gap(5).Radius(22).Clip().AlignItems(ui.Stretch).
+		Padding(9, onOff(look.stacked, dockStackedPadX, 8)).Gap(5).Radius(8).Clip().AlignItems(ui.Stretch).
 		Material(glassLook()).Shadow(0, 16, 38, -8, pal.dockShadow).ZIndex(35)
 	if a.dockFrameRect.atEdge {
 		// Away, it waits past the window's left edge: the pointer at that edge
 		// brings it out over the page, until it leaves the dock.
 		edge := ui.Box(c.Key(key + "-edge")).Absolute().Left(0).Top(topBarHeight).Bottom(0).ZIndex(34)
-		modesHovered, drawModes := a.edgeModes(c, key, top+dockH, winH)
-		out := edge.Hovered() || dock.Hovered() || modesHovered
+		out := edge.Hovered() || dock.Hovered()
 		edge.Width(onOff(out, dockLeft+dockExpandedW, dockEdgeW))
 		shown := dock.AnimateTo("away", onOff(out, float32(1), 0), ui.Snappy)
 		dx := -(dockLeft + dockExpandedW + 40) * (1 - shown)
@@ -1321,7 +1140,6 @@ func (a *app) dockFrame(c *ui.Context, key string, winH float32, rows, divs int)
 			// focus nor the pointer, as 全屏 had no dock before (#285).
 			dock.Invisible()
 		}
-		drawModes(dx, away, out, dock.Hovered())
 	}
 	if look.stacked {
 		return dock.Width(dockCollapsedW), look
@@ -1330,100 +1148,6 @@ func (a *app) dockFrame(c *ui.Context, key string, winH float32, rows, divs int)
 	look.labelAlpha = min(max((progress-0.2)/0.8, 0), 1)
 	open := onOff(uiEnglish.Load(), dockExpandedW+36, dockExpandedW) // room for New releases, Watch history
 	return dock.Width(dockCollapsedW + (open-dockCollapsedW)*progress), look
-}
-
-// edgeModesH is 其他模式's height: one stacked dock entry and its frame.
-const edgeModesH = dockStackedH + 16
-
-// edgeModesOffered tells whether a dock at the left edge comes with 其他模式.
-func (a *app) edgeModesOffered() bool {
-	return a.pageDockAtEdge() && a.theater && a.showsPlayer() && !a.dockOff
-}
-
-// edgeModes is 其他模式, under a mode's dock come out of the left edge over
-// a video in 网页全屏 or 全屏 (#890): resting on it lists the other modes
-// beside it, so one edge gives the page's navigation and the switch to
-// another mode without leaving the video first. 边缘浮窗 off leaves it out.
-// hovered is whether the pointer is on the entry or its list; draw lays
-// them out dx along with the dock, given whether the dock is put away, out,
-// and under the pointer.
-func (a *app) edgeModes(c *ui.Context, key string, dockBottom, winH float32) (hovered bool, draw func(dx float32, away, out, onDock bool)) {
-	if !a.edgeModesOffered() {
-		a.edgeModesOpen = false
-		return false, func(float32, bool, bool, bool) {}
-	}
-	entryTop := max(dockMinTop, min(dockBottom+dockBackToTopGap, winH-dockBottomClear-edgeModesH))
-	entry := ui.Column(c.Key(key+"-modes")).Absolute().Left(dockLeft).Top(entryTop).Width(dockCollapsedW).
-		Padding(9, dockStackedPadX).Radius(22).Clip().AlignItems(ui.Stretch).
-		Material(glassLook()).Shadow(0, 16, 38, -8, pal.dockShadow).ZIndex(35)
-	var modes []appMode
-	for _, g := range a.visibleModeGroups() {
-		modes = append(modes, g.modes...)
-	}
-	var list ui.Element
-	listed, onList := a.edgeModesOpen, false
-	if listed {
-		listH := float32(len(modes))*38 + 10
-		listTop := max(dockMinTop, min(entryTop+edgeModesH-listH, winH-dockBottomClear-listH))
-		list = ui.Scroll(c.Key(key+"-mode-list")).Absolute().Left(dockLeft+dockCollapsedW+6).Top(listTop).
-			MaxHeight(winH-listTop-dockBottomClear).Padding(5).Gap(4).Radius(14).
-			Background(pal.popover).Border(1, pal.popoverBd).Shadow(0, 10, 28, -8, pal.cardShadow).
-			ZIndex(66).Transition(dockMotion).Label(tl("切换到其他模式"))
-		onList = list.Hovered()
-	}
-	onEntry := entry.Hovered()
-	return onEntry || onList, func(dx float32, away, out, onDock bool) {
-		was := a.edgeModesOpen
-		switch {
-		case !out || onDock: // put away, or back on the page's navigation
-			a.edgeModesOpen = false
-		case onEntry:
-			a.edgeModesOpen = true
-		}
-		if a.edgeModesOpen != was {
-			c.Invalidate() // the list comes or goes next frame
-		}
-		if away {
-			entry.Invisible()
-		}
-		entry.Translate(dx, 0).Children(func() {
-			if dockRow(c, key+"-modes-open", iconGrid, "其他模式", a.edgeModesOpen, pal.strong, dockLook{stacked: true}, "") {
-				a.edgeModesOpen = true
-			}
-		})
-		if !listed {
-			return
-		}
-		list.Children(func() {
-			for _, m := range modes {
-				active := m == a.mode
-				name := a.modeAboutOf(m).short
-				if a.split.on && m == a.split.side {
-					name = name + "·副" // as edgeDock marks the side pane's
-				}
-				b := ui.ButtonBase(c.Key(key+"-mode:"+m.String())).Row().Height(34).Padding(0, 12, 0, 8).Gap(8).Radius(8).
-					AlignItems(ui.Center).FocusRing(false).Label(tl("切换到 " + a.modeTitle(m))).
-					Tooltip(tl(a.modeTitle(m) + keyNote(a.modeKeyName(m))))
-				switch {
-				case b.Hovered():
-					b.Background(pal.hover)
-				case active:
-					b.Background(pal.press)
-				}
-				b.Children(func() {
-					ui.Image(c, a.modeLogo(m)).Size(22, 22)
-					ui.Text(c, tl(name)).FontSize(12.5).FontWeight(boldWeight(onOff(active, 600, 500))).
-						TextColor(onOff(active, pal.strong, pal.text)).SingleLine()
-				})
-				if b.Clicked() {
-					a.edgeModesOpen = false
-					if !active {
-						a.switchMode(m)
-					}
-				}
-			}
-		})
-	}
 }
 
 // renderDockBackToTop renders the standalone circular "回到顶部" button below
@@ -1478,7 +1202,7 @@ func backToTopButton(c *ui.Context, key string, place func(b ui.Element)) bool {
 // dockRow draws one entry of a mode's left dock and reports whether it was
 // clicked. A dot, when named, marks something new behind the entry.
 func dockRow(c *ui.Context, key string, icon *ui.SVG, label string, on bool, activeText ui.Color, look dockLook, dot string) bool {
-	b := ui.ButtonBase(c.Key(key)).Radius(14).AlignItems(ui.Center).FocusRing(false).Label(tl(label))
+	b := ui.ButtonBase(c.Key(key)).Radius(8).AlignItems(ui.Center).FocusRing(false).Label(tl(label))
 	if look.stacked {
 		b.Column().Height(dockStackedH).Gap(3).Justify(ui.Center)
 	} else {
@@ -1545,281 +1269,4 @@ func (a *app) ttDockState(sp dockSpec) dockState {
 		return dockState{}
 	}
 	return dockState{on: p == a.pages[0], click: func() { a.root(p) }}
-}
-
-func (a *app) orbitCenterHub(c *ui.Context, w, h float32) {
-	hx, hy, hw, _ := orbitHubRect(w, h)
-	q := strings.TrimSpace(a.query)
-	srcPage := a.orbitSourcePage(a.orbit.source)
-	spec := a.orbitSpec(a.orbit.source)
-
-	ui.Column(c.Key("orbit-hub")).Absolute().Left(hx).Top(hy).Width(hw).AlignItems(ui.Center).ZIndex(25).Children(func() {
-		focused := c.Focused(a.searchBox)
-		field := ui.Row(c.Key("orbit-search-bar")).Width(hw).Height(52).Radius(20).Padding(0, 10, 0, 18).Gap(8).
-			AlignItems(ui.Center).
-			Background(onOff(focused, pal.searchFocus, pal.searchTint)).
-			Border(1, onOff(focused, pal.focusBorder, pal.searchBorder)).
-			InsetShadow(0, 1, 0, 0, pal.searchInset)
-		if pal.dark {
-			field.Shadow(0, 0, 64, 4, pal.searchShadow)
-		} else {
-			field.Shadow(0, 14, 38, -6, pal.searchShadow)
-		}
-		field.Children(func() {
-			ui.Icon(c, iconSearch).Size(16, 16).TextColor(onOff(focused, pal.text, pal.muted))
-			in := ui.TextInputBase(c.Key("orbit-search"), &a.query).Bind(&a.searchBox).Grow(1).
-				Placeholder(tl("搜索…")).FontSize(15).Label(tl("搜索"))
-			if searchEntered(c, in, a.query) {
-				a.orbit.hotOpen = false
-				a.search(a.query)
-			} else if in.Changed() {
-				a.suggest()
-			}
-			if a.query != "" {
-				if iconButton(c.Key("orbit-clear"), iconClose, 13, pal.muted, "清空搜索").Clicked() {
-					a.cancelSuggestions()
-					a.query, a.sugFor, a.sugs = "", "", nil
-				}
-				return
-			}
-			if srcPage != nil && len(srcPage.list) > 0 && !a.orbit.hidden {
-				btn := refreshIconButton(c.Key("orbit-cycle"), 14, onOff(a.orbit.pendingAdvance, pal.accent, pal.faint), "换一批")
-				if a.orbit.pendingAdvance {
-					btn.Opacity(0.6)
-				} else if btn.Clicked() {
-					a.cycleOrbit()
-				}
-			}
-			eyeIcon := onOff(a.orbit.hidden, iconEye, iconEyeOff)
-			eyeLabel := onOff(a.orbit.hidden, "显示周围画面", "收起周围画面")
-			if iconButton(c.Key("orbit-hide"), eyeIcon, 15, onOff(a.orbit.hidden, pal.text, pal.faint), eyeLabel).Clicked() {
-				a.orbit.hidden = !a.orbit.hidden
-			}
-			if len(a.hot) > 0 {
-				if iconButton(c.Key("orbit-hot-btn"), iconTrend, 15, onOff(a.orbit.hotOpen, pal.text, pal.faint), "热搜潜望").Clicked() {
-					a.orbit.hotOpen = !a.orbit.hotOpen
-				}
-			}
-		})
-
-		ui.Row(c.Key("orbit-sources")).Gap(6).Margin(14, 0, 0, 0).Justify(ui.Center).Children(func() {
-			for _, s := range orbitSources {
-				on := a.orbit.source == s.id
-				b := ui.ButtonBase(c.Key("src:" + s.label)).Height(27).PaddingX(12).Radius(14).
-					Center().FocusRing(false).Label(tl(s.label))
-				bg, tc := ui.Transparent, pal.muted
-				switch {
-				case on:
-					bg, tc = pal.tabActiveBg, pal.text
-					b.Border(1, pal.tabActiveBd)
-				case b.Hovered():
-					bg, tc = pal.tabHoverBg, pal.text
-				}
-				b.Background(bg).Children(func() {
-					ui.Text(c, tl(s.label)).FontSize(12.5).FontWeight(boldWeight(onOff(on, 600, 500))).TextColor(tc).SingleLine()
-				})
-				if b.Clicked() {
-					a.setOrbitSource(s.id)
-				}
-			}
-		})
-
-		if srcPage == nil && spec.needSignIn && a.c != nil {
-			b := ui.ButtonBase(c.Key("orbit-signin-cta")).Margin(12, 0, 0, 0).Height(30).PaddingX(14).Radius(15).
-				Center().Background(pal.pillBg).Border(1, pal.pillBorder).
-				FocusRing(false).Label(tl("扫码登录查看"))
-			b.Children(func() {
-				ui.Text(c, tl("登录查看"+spec.label)).FontSize(12).FontWeight(500).TextColor(pal.text)
-			})
-			if b.Clicked() {
-				a.openLogin()
-			}
-		}
-
-		a.orbitPopover(c, hw, q, focused)
-	})
-}
-
-func (a *app) orbitPopover(c *ui.Context, hw float32, q string, focused bool) {
-	var words []string
-	isHot := false
-	switch {
-	case focused && q != "" && q == a.sugFor && len(a.sugs) > 0:
-		words = a.sugs[:min(6, len(a.sugs))]
-	case a.orbit.hotOpen && len(a.hot) > 0:
-		isHot = true
-		for _, h := range a.hot[:min(6, len(a.hot))] {
-			words = append(words, h.Word)
-		}
-	}
-	// The hub's rows (every source, the recent searches) are for a box being
-	// typed in, as in every mode's dropdown; with neither them nor words,
-	// nothing shows under the tabs.
-	history := a.searchHistory(a.shortVideoSource())
-	showHub := focused && a.hub != nil && (q != "" || len(history.Searches(1)) > 0)
-	if len(words) == 0 && !showHub {
-		return
-	}
-
-	ui.Column(c.Key("orbit-popover")).Width(min(hw, 400)).Margin(12, 0, 0, 0).Padding(8, 6).Radius(14).
-		Background(pal.popover).Border(1, pal.popoverBd).Label(tl("搜索建议")).
-		Shadow(0, 20, 48, -8, pal.searchShadow).Children(func() {
-		if showHub && q == "" {
-			a.hubRecentRows(c, history, func(w string) {
-				a.query = w
-				a.orbit.hotOpen = false
-				a.search(w)
-			})
-		}
-		if isHot {
-			ui.Row(c).Padding(2, 10, 6, 10).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, tl("抖音热搜")).FontSize(11).FontWeight(boldWeight(600)).TextColor(pal.faint).Grow(1)
-				closeBtn := ui.ButtonBase(c.Key("hot-close")).FocusRing(false).Label(tl("收起热搜"))
-				closeBtn.Children(func() {
-					ui.Text(c, tl("收起")).FontSize(11).TextColor(onOff(closeBtn.Hovered(), pal.text, pal.muted))
-				})
-				if closeBtn.Clicked() {
-					a.orbit.hotOpen = false
-				}
-			})
-		}
-		for i, word := range words {
-			row := ui.Row(c.Key(fmt.Sprintf("pop:%d:%s", i, word))).Height(32).PaddingX(10).Gap(10).Radius(8).
-				AlignItems(ui.Center).Cursor(ui.CursorPointer).Label(tl(word))
-			row.HandleInput(func(ev ui.InputEvent) bool {
-				if ev.Kind == ui.InputPointerDown && ev.Button == 0 {
-					a.query = word
-					a.orbit.hotOpen = false
-					a.search(word)
-					return true
-				}
-				return false
-			})
-			if row.Hovered() {
-				row.Background(pal.popoverHover)
-			}
-			row.Children(func() {
-				if !isHot {
-					ui.Icon(c, iconSearch).Size(12, 12).TextColor(pal.faint)
-					ui.Text(c, tl(word)).FontSize(13).TextColor(pal.text).SingleLine().Grow(1).Shrink(1).MinWidth(0)
-					return
-				}
-				rank, col := fmt.Sprint(i+1), pal.faint
-				if i == 0 {
-					col = pal.accent
-				} else if i < 3 {
-					col = ui.Hex("#ff9f43")
-				}
-				ui.Text(c, tl(rank)).FontSize(12).FontWeight(boldWeight(700)).TextColor(col).Width(16)
-				ui.Text(c, tl(word)).FontSize(13).TextColor(pal.text).SingleLine().Grow(1).Shrink(1).MinWidth(0)
-				if v := a.hot[i].Value; v > 0 {
-					ui.Text(c, tl(count(v))).FontSize(11).TextColor(pal.faint)
-				}
-			})
-		}
-		if showHub {
-			a.hubEverywhereRow(c, q)
-		}
-	})
-}
-
-// orbitCardMotion brings a ring's covers in one after another, clockwise, as
-// the ring before fades: a card is a video's, so 换一批 replaces them.
-func orbitCardMotion(i int) ui.ElementTransition {
-	return ui.ElementTransition{
-		Position:     true,
-		Animation:    &ui.Animation{Spring: ui.Smooth.Spring, Delay: time.Duration(i) * 20 * time.Millisecond},
-		Enter:        &ui.Motion{Opacity: 0, Scale: 0.94, Y: 10},
-		Exit:         &ui.Motion{Opacity: 0, Scale: 0.97},
-		ExitDuration: 160 * time.Millisecond,
-	}
-}
-
-// coverFade fades a cover in once loaded, rather than popping over its card.
-var coverFade = ui.ElementTransition{Duration: 120 * time.Millisecond, Enter: &ui.Motion{Opacity: 0}}
-
-func (a *app) orbitCards(c *ui.Context, w, h float32) {
-	src := a.orbitSourcePage(a.orbit.source)
-	if src == nil || len(src.list) == 0 {
-		return
-	}
-	rects := orbitLayout(w, h)
-	if len(rects) == 0 {
-		return
-	}
-	q := strings.ToLower(strings.TrimSpace(a.query))
-	n := len(src.list)
-	start := a.orbit.offset % n
-
-	for i, r := range rects {
-		if i >= n {
-			break
-		}
-		slotIdx := (start + i) % n
-		v := src.list[slotIdx].v
-		matched := q == "" ||
-			strings.Contains(strings.ToLower(v.Desc), q) ||
-			strings.Contains(strings.ToLower(v.Author), q)
-
-		b := ui.ButtonBase(c.Key(fmt.Sprintf("orbit-card:%d:%s", slotIdx, v.ID))).Absolute().Left(r.x).Top(r.y).Size(r.w, r.h).
-			Radius(18).Clip().Background(pal.well).FocusRing(false).Label(tl(v.Desc)).Transition(orbitCardMotion(i))
-		hovered := b.Hovered()
-		if hovered {
-			a.img.get(v.Poster) // what the stage shows until the video does, there as it is clicked
-		}
-		bd, z, pose := pal.cardBorder, 10, ui.Pose{}
-		switch {
-		case q != "" && !matched:
-			pose = ui.Pose{Scale: 0.97, Fade: 0.8}
-		case hovered:
-			bd, z, pose = pal.cardHoverBd, 24, ui.Pose{Scale: 1.03, Y: -3}
-		case q != "":
-			bd, z = pal.accent.Alpha(0.55), 18
-		}
-		b.Border(1, bd).ZIndex(z).Shadow(0, 18, 40, -12, pal.cardShadow).AnimatePose(pose, ui.Smooth)
-
-		small := r.w < 200 // a little card, its text smaller
-		b.Children(func() {
-			if bmp := a.img.getSized(v.Cover, coverEdge); bmp != nil {
-				ui.Image(c.Key("cover"), bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Cover).Transition(coverFadeFor(bmp))
-			}
-			if v.Live != nil {
-				liveBadge(c)
-			} else if v.Duration > 0 || v.IsAlbum() {
-				ui.Row(c).Absolute().Top(10).Left(10).Height(20).PaddingX(7).Radius(6).
-					AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.52)).Children(func() {
-					ui.Text(c, tl(lengthLabel(v))).FontSize(11).FontWeight(boldWeight(600)).TextColor(ui.RGBA(255, 255, 255, 0.92))
-				})
-			}
-			ui.Box(c.Key("play")).Absolute().Top(10).Right(10).Size(28, 28).Radius(14).
-				Background(pal.accent).Center().
-				AnimatePose(ui.Pose{Scale: onOff(hovered, float32(1), 0.6), Fade: onOff(hovered, float32(0), 1)}, ui.Snappy).
-				Children(func() { ui.Icon(c, iconPlay).Size(11, 11).TextColor(white) })
-			ui.Column(c).Absolute().Left(0).Right(0).Bottom(0).
-				Padding(onOff(small, float32(28), 40), onOff(small, float32(10), 14), onOff(small, float32(9), 12), onOff(small, float32(10), 14)).Gap(3).
-				Gradient(ui.RGBA(8, 10, 16, 0), ui.RGBA(8, 10, 16, 0.86), 180).
-				Children(func() {
-					title := strings.TrimSpace(v.Desc)
-					if title == "" {
-						title = "@" + v.Author
-					}
-					ui.Text(c, tl(title)).FontSize(onOff(small, float32(12), 13.5)).FontWeight(boldWeight(600)).TextColor(ui.RGBA(255, 255, 255, 0.96)).MaxLines(2)
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, tl("@"+v.Author)).FontSize(onOff(small, float32(10.5), 11.5)).TextColor(ui.RGBA(255, 255, 255, 0.74)).SingleLine().Grow(1).Shrink(1).MinWidth(0)
-						if when := ago(v.Created, time.Now()); when != "" {
-							ui.Text(c, tl(when)).FontSize(onOff(small, float32(10.5), 11.5)).TextColor(ui.RGBA(255, 255, 255, 0.56)).SingleLine()
-						}
-					})
-				})
-		})
-		if b.Clicked() {
-			a.playFromOrbit(src, slotIdx)
-		}
-	}
-	// The next ring's covers load now, so 换一批 shows them at once.
-	if n > orbitRing {
-		for i := range orbitRing {
-			a.img.getSized(src.list[(start+orbitRing+i)%n].v.Cover, coverEdge)
-		}
-	}
 }

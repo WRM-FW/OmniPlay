@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
-
 	"douyin/internal/bili"
 )
 
@@ -24,7 +23,7 @@ func TestBiliDanmakuPaintsFallbackInBothLayouts1495(t *testing.T) {
 	a.now = tt.Now
 	bp := a.bili.player
 	waitUntil(t, a, tt, "video and danmaku", func() bool { return bp.pl.vp != nil && bp.dmLoaded })
-	fp := bp.pl.vp.(*fakeHGVideoPlayer)
+	fp := bp.pl.vp.(*fakeVideoPlayer)
 	fp.mu.Lock()
 	fp.pos, fp.playing = 10*time.Second, true
 	fp.mu.Unlock()

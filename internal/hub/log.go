@@ -36,10 +36,10 @@ type Query struct {
 // file for both. Writes coalesce on a timer so the UI thread never waits on
 // the disk; Flush on the way out.
 type Log struct {
-	path     string
-	baseDir  string
-	mu       sync.Mutex
-	saveMu   sync.Mutex
+	path      string
+	baseDir   string
+	mu        sync.Mutex
+	saveMu    sync.Mutex
 	watched   map[string]Item
 	bookmarks map[string]Item
 	folders   []Folder // of bookmarks, oldest first
@@ -260,7 +260,7 @@ func (l *Log) recordLocked(it Item, synced bool) bool {
 		}
 	}
 	if old, ok := l.watched[key]; ok {
-		if synced && it.Source == Hongguo {
+		if synced {
 			it = mergeItem(old, it)
 		} else {
 			it = mergeRecord(old, it)

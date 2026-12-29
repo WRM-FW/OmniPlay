@@ -2,7 +2,6 @@ package app
 
 import (
 	"testing"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )

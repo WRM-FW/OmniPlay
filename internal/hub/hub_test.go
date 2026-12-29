@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -75,7 +74,7 @@ func TestRecentNewestFirst(t *testing.T) {
 	l, _ := OpenLog("")
 	l.Record(Item{Source: Douyin, ID: "a", WatchedAt: at(1)})
 	l.Record(Item{Source: Bili, ID: "b", WatchedAt: at(3)})
-	l.Record(Item{Source: Hongguo, ID: "c", WatchedAt: at(2)})
+	l.Record(Item{Source: Bili, ID: "c", WatchedAt: at(2)})
 	got := l.Recent(0)
 	want := []string{"b", "c", "a"}
 	for i, id := range want {
@@ -118,7 +117,7 @@ func TestMergeKeepsBothSides(t *testing.T) {
 // time away, and they keep the order the site gave them.
 func TestMergeUndatedServerGoesLast(t *testing.T) {
 	local := []Item{
-		{Source: Hongguo, ID: "h", WatchedAt: at(9)},
+		{Source: Bili, ID: "h", WatchedAt: at(9)},
 		{Source: Douyin, ID: "seen", WatchedAt: at(3)},
 	}
 	server := []Item{
@@ -146,8 +145,8 @@ func TestMergeUndatedServerGoesLast(t *testing.T) {
 // the further one of the episode before.
 func TestRecordNextEpisodeTakesItsProgress(t *testing.T) {
 	l, _ := OpenLog("")
-	l.Record(Item{Source: Hongguo, ID: "s", Episode: 4, Progress: 5 * time.Minute, Duration: 6 * time.Minute, WatchedAt: at(1)})
-	l.Record(Item{Source: Hongguo, ID: "s", Episode: 5, Progress: 10 * time.Second, WatchedAt: at(2)})
+	l.Record(Item{Source: Bili, ID: "s", Episode: 4, Progress: 5 * time.Minute, Duration: 6 * time.Minute, WatchedAt: at(1)})
+	l.Record(Item{Source: Bili, ID: "s", Episode: 5, Progress: 10 * time.Second, WatchedAt: at(2)})
 	got := l.Recent(0)[0]
 	if got.Episode != 5 || got.Progress != 10*time.Second || got.Duration != 0 {
 		t.Fatalf("got %+v", got)
@@ -167,7 +166,7 @@ func TestRecordSearchDedupesAndCaps(t *testing.T) {
 	if got := l.Searches(0); len(got) != maxSearches {
 		t.Fatalf("cap = %d, want %d", len(got), maxSearches)
 	}
-	l.RecordSearch("   ", Hongguo) // blank ignored
+	l.RecordSearch("   ", Bili) // blank ignored
 	if got := l.Searches(0); len(got) != maxSearches {
 		t.Fatalf("blank search stored")
 	}
@@ -491,7 +490,7 @@ func TestItemUnfinishedAndFinished(t *testing.T) {
 		},
 		{
 			name:       "unknown duration with progress",
-			it:         Item{Source: Hongguo, ID: "nodur", Progress: 15 * time.Second},
+			it:         Item{Source: Bili, ID: "nodur", Progress: 15 * time.Second},
 			unfinished: true,
 			finished:   false,
 		},
@@ -608,226 +607,10 @@ func TestForgetIgnoresUnchangedCheckpointUntilProgressChanges(t *testing.T) {
 	}
 }
 
-func TestFanqieSourceAndMerge(t *testing.T) {
-	found := false
-	for _, s := range Sources() {
-		if s == Fanqie {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("Sources() missing Fanqie: %v", Sources())
-	}
-	if got := Fanqie.Label(); got != "番茄" {
-		t.Fatalf("Fanqie.Label() = %q, want %q", got, "番茄")
-	}
 
-	older := Item{
-		Source:    Fanqie,
-		ID:        "7143038691944959011",
-		Episode:   3,
-		Ref:       7143038691944959003,
-		Title:     "十日终焉",
-		Author:    "杀虫队队员",
-		Cover:     "https://example.com/c.jpg",
-		WatchedAt: at(1),
-	}
-	newer := Item{
-		Source:    Fanqie,
-		ID:        "7143038691944959011",
-		Episode:   5,
-		Ref:       7143038691944959005,
-		WatchedAt: at(5),
-	}
-	merged := Merge([]Item{older}, []Item{newer})
-	if len(merged) != 1 {
-		t.Fatalf("want 1 merged Fanqie item, got %d: %+v", len(merged), merged)
-	}
-	got := merged[0]
-	if got.Episode != 5 || got.Ref != 7143038691944959005 {
-		t.Fatalf("chapter not advanced: %+v", got)
-	}
-	if got.Duration != 0 || got.Progress != 0 {
-		t.Fatalf("expected zero video clock fields, got dur=%v pos=%v", got.Duration, got.Progress)
-	}
-	if got.Title != "十日终焉" || got.Author != "杀虫队队员" || got.Cover != "https://example.com/c.jpg" {
-		t.Fatalf("metadata lost on merge: %+v", got)
-	}
-	if got.Finished() || got.Unfinished() {
-		t.Fatalf("Fanqie zero-clock item should be neither finished nor unfinished: %+v", got)
-	}
-}
 
-func TestLiveSourceAndMerge(t *testing.T) {
-	srcs := Sources()
-	if !slices.Contains(srcs, Live) {
-		t.Fatalf("Sources() missing Live: %v", srcs)
-	}
-	if got := Live.Label(); got != "直播" {
-		t.Fatalf("Live.Label() = %q, want %q", got, "直播")
-	}
 
-	older := Item{
-		Source:    Live,
-		ID:        "huya:660000",
-		Title:     "LPL 夏季赛",
-		Author:    "英雄联盟赛事",
-		Cover:     "https://example.com/huya.jpg",
-		Live:      true,
-		WatchedAt: at(2),
-	}
-	newer := Item{
-		Source:    Live,
-		ID:        "huya:660000",
-		Title:     "LPL 决赛",
-		Live:      true,
-		WatchedAt: at(6),
-	}
-	merged := Merge([]Item{older}, []Item{newer})
-	if len(merged) != 1 {
-		t.Fatalf("want 1 merged Live item, got %d: %+v", len(merged), merged)
-	}
-	got := merged[0]
-	if got.Title != "LPL 决赛" || got.Author != "英雄联盟赛事" || !got.Live {
-		t.Fatalf("unexpected merged Live item: %+v", got)
-	}
-	if got.Finished() || got.Unfinished() {
-		t.Fatalf("Live item must not report Finished or Unfinished: %+v", got)
-	}
-}
 
-func TestXimalayaSourceAndMerge(t *testing.T) {
-	srcs := Sources()
-	if !slices.Contains(srcs, Ximalaya) {
-		t.Fatalf("Sources() missing Ximalaya: %v", srcs)
-	}
-	if got := Ximalaya.Label(); got != "喜马拉雅" {
-		t.Fatalf("Ximalaya.Label() = %q, want %q", got, "喜马拉雅")
-	}
-
-	older := Item{
-		Source:    Ximalaya,
-		ID:        "12580785",
-		Episode:   1,
-		Ref:       98765431,
-		Title:     "三体（全集）",
-		Author:    "729声工场",
-		Cover:     "https://imagev2.xmcdn.com/group1/c.jpg",
-		Duration:  20 * time.Minute,
-		Progress:  5 * time.Minute,
-		WatchedAt: at(2),
-	}
-	newer := Item{
-		Source:    Ximalaya,
-		ID:        "12580785",
-		Episode:   2,
-		Ref:       98765432,
-		Duration:  22 * time.Minute,
-		Progress:  8 * time.Minute,
-		WatchedAt: at(7),
-	}
-	merged := Merge([]Item{older}, []Item{newer})
-	if len(merged) != 1 {
-		t.Fatalf("want 1 merged Ximalaya item, got %d: %+v", len(merged), merged)
-	}
-	got := merged[0]
-	if got.Episode != 2 || got.Ref != 98765432 || got.Progress != 8*time.Minute {
-		t.Fatalf("track progress not advanced: %+v", got)
-	}
-	if got.Title != "三体（全集）" || got.Author != "729声工场" || !got.Unfinished() {
-		t.Fatalf("unexpected merged Ximalaya item: %+v", got)
-	}
-}
-
-func TestDongpianSourceAndMerge(t *testing.T) {
-	srcs := Sources()
-	if !slices.Contains(srcs, Dongpian) {
-		t.Fatalf("Sources() missing Dongpian: %v", srcs)
-	}
-	if got := Dongpian.Label(); got != "懂片帝" {
-		t.Fatalf("Dongpian.Label() = %q, want %q", got, "懂片帝")
-	}
-
-	older := Item{
-		Source:    Dongpian,
-		ID:        "av_Rc6xUdcbw0rx-EQBfp6FDpIgOdJrTqYt",
-		Episode:   1,
-		Title:     "凡人修仙传",
-		Author:    "伍镇焯",
-		Cover:     "https://gimg0.baidu.com/gimg/app=2001&src=img.baipiaozhe.com/fanren.jpg",
-		Duration:  24 * time.Minute,
-		Progress:  6 * time.Minute,
-		WatchedAt: at(3),
-	}
-	newer := Item{
-		Source:    Dongpian,
-		ID:        "av_Rc6xUdcbw0rx-EQBfp6FDpIgOdJrTqYt",
-		Episode:   2,
-		Duration:  25 * time.Minute,
-		Progress:  11 * time.Minute,
-		WatchedAt: at(8),
-	}
-	merged := Merge([]Item{older}, []Item{newer})
-	if len(merged) != 1 {
-		t.Fatalf("want 1 merged Dongpian item, got %d: %+v", len(merged), merged)
-	}
-	got := merged[0]
-	if got.Episode != 2 || got.Progress != 11*time.Minute {
-		t.Fatalf("episode progress not advanced: %+v", got)
-	}
-	if got.Title != "凡人修仙传" || got.Author != "伍镇焯" || !got.Unfinished() {
-		t.Fatalf("unexpected merged Dongpian item: %+v", got)
-	}
-}
-
-func TestDynamicPluginSourceRegistry(t *testing.T) {
-	const nova Source = "novavod"
-	t.Cleanup(func() { UnregisterSource(nova) })
-
-	UnregisterSource(nova)
-	baseCount := len(Sources())
-
-	RegisterSource(nova, "新影视")
-	srcs := Sources()
-	if len(srcs) != baseCount+1 || srcs[len(srcs)-1] != nova {
-		t.Fatalf("Sources() after RegisterSource = %v, want %q appended", srcs, nova)
-	}
-	if got := nova.Label(); got != "新影视" {
-		t.Fatalf("nova.Label() = %q, want %q", got, "新影视")
-	}
-
-	// Idempotent re-registration updates label without duplicating source.
-	RegisterSource(nova, "新影视 Pro")
-	RegisterSource(Dongpian, "懂片帝")
-	if got := len(Sources()); got != baseCount+1 {
-		t.Fatalf("Sources() len after idempotent RegisterSource = %d, want %d", got, baseCount+1)
-	}
-	if got := nova.Label(); got != "新影视 Pro" {
-		t.Fatalf("updated nova.Label() = %q, want %q", got, "新影视 Pro")
-	}
-
-	// Log Record, Merge, and Clear work seamlessly for dynamic plugin sources.
-	l, err := OpenLog("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	l.Record(Item{Source: nova, ID: "nv_1001", Episode: 3, Title: "星河长明", Duration: 40 * time.Minute, Progress: 12 * time.Minute, WatchedAt: at(5)})
-	if rec := l.Recent(0); len(rec) != 1 || rec[0].Source != nova || !rec[0].Unfinished() {
-		t.Fatalf("unexpected dynamic source recent items: %+v", rec)
-	}
-	l.Clear(nova)
-	if rec := l.Recent(0); len(rec) != 0 {
-		t.Fatalf("expected dynamic source cleared, got %+v", rec)
-	}
-
-	UnregisterSource(nova)
-	if slices.Contains(Sources(), nova) {
-		t.Fatalf("Sources() still contains unregistered %q: %v", nova, Sources())
-	}
-	if got := nova.Label(); got != "novavod" {
-		t.Fatalf("unregistered source fallback Label() = %q, want %q", got, "novavod")
-	}
-}
 
 func TestLogTimerDoesNotRecreateRemovedDir(t *testing.T) {
 	origDelay := hubSaveDelay
@@ -852,5 +635,21 @@ func TestLogTimerDoesNotRecreateRemovedDir(t *testing.T) {
 
 	if _, err := os.Stat(root); !os.IsNotExist(err) {
 		t.Fatalf("debounced hub save recreated removed directory %s (stat err=%v)", root, err)
+	}
+}
+
+func TestSourcesAreTheFourPlatforms(t *testing.T) {
+	want := []Source{Bili, YouTube, Douyin, TikTok}
+	got := Sources()
+	if len(got) != len(want) {
+		t.Fatalf("Sources() = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] || !got[i].Valid() {
+			t.Fatalf("Sources() = %v, want %v", got, want)
+		}
+	}
+	if Source("hongguo").Valid() || Source("tvbox").Valid() {
+		t.Fatal("removed modes must not be valid sources")
 	}
 }

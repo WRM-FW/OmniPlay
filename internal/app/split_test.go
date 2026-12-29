@@ -1,51 +1,28 @@
 package app
 
 import (
-	"context"
 	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
-
 	"github.com/egoist/mygo/ui"
-
-	"douyin/internal/hg"
 )
 
-// #166: 分屏 in the player's bar moves the drama playing in 红果 beside 抖音, where it plays on
-// with its own mute, pause and episodes; opening 红果 in the main pane swaps
+// #166: 分屏 in the player's bar moves the video playing in B站 beside 抖音, where it plays on
+// with its own mute, pause and parts; opening B站 in the main pane swaps
 // them, 固定到分屏 puts it back, and 关闭分屏 lets its stream go. The player
 // is never opened again on the way.
-func TestSplitKeepsHongguoPlayingBesideDouyin(t *testing.T) {
+func TestSplitKeepsBiliPlayingBesideDouyin(t *testing.T) {
 	t.Parallel()
-	svc := &playerStubHGService{
-		resolveFn: func(_ context.Context, epID string) (hg.Playback, error) {
-			return hg.Playback{
-				EpisodeID: epID, Duration: 120 * time.Second, ExpiresAt: time.Now().Add(10 * time.Minute),
-				Streams: []hg.Stream{{Definition: "720p", Codec: "h264", URL: "https://cdn.example/" + epID + ".mp4", Height: 720}},
-			}, nil
-		},
-	}
-	a, tt, opened, mu := newHGPlayerTestEnv(t, svc, 120*time.Second)
-	streams := func() []openedStreamRecord {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]openedStreamRecord(nil), *opened...)
-	}
-	a.switchMode(modeHongguo)
+	s := newSideBili(t, false)
+	a, tt := s.a, s.tt
+	// Bring B站 to the main pane, as before 分屏 is opened from its bar.
+	a.splitClose()
+	a.switchMode(modeBili)
 	tt.Frame()
-	a.hgOpenPlayer(hg.Series{ID: "ser-s", Title: "分屏短剧", EpisodeCount: 3}, []hg.Episode{
-		{ID: "ep-1", Index: 1, Duration: 120 * time.Second},
-		{ID: "ep-2", Index: 2, Duration: 120 * time.Second},
-		{ID: "ep-3", Index: 3, Duration: 120 * time.Second},
-	}, 0)
-	waitUntil(t, a, tt, "episode 1 playing", func() bool {
-		return a.hg.player != nil && a.hg.player.pl.vp != nil && !a.hg.player.loading
-	})
-	ep1 := streams()[0].player
+	ep1 := s.opened.at(0)
 
 	click := func(label string) {
 		t.Helper()
@@ -56,15 +33,15 @@ func TestSplitKeepsHongguoPlayingBesideDouyin(t *testing.T) {
 	}
 	tt.Move(400, 400)
 	tt.Frame()
-	shot(t, tt, "hg-single.png")
+	shot(t, tt, "bili-single.png")
 	click("分屏") // in the player's bar
-	if !a.split.on || a.split.side != modeHongguo || a.mode != modeDouyin {
+	if !a.split.on || a.split.side != modeBili || a.mode != modeDouyin {
 		t.Fatalf("分屏: on %v, side %v, main %v", a.split.on, a.split.side, a.mode)
 	}
-	if n := len(streams()); n != 1 || ep1.closed || !ep1.Playing() {
-		t.Fatalf("the drama moving beside 抖音: %d streams opened, closed %v, playing %v", n, ep1.closed, ep1.Playing())
+	if n := s.opened.len(); n != 1 || ep1.closed || !ep1.Playing() {
+		t.Fatalf("the video moving beside 抖音: %d streams opened, closed %v, playing %v", n, ep1.closed, ep1.Playing())
 	}
-	if !tt.HasText("分屏短剧 · 第1集") || !tt.HasText("MyHongguo") {
+	if !tt.HasText("副栏视频") {
 		t.Fatalf("the side pane shows %q", tt.Texts())
 	}
 	if _, ok := tt.Find("分屏分隔条"); !ok {
@@ -84,18 +61,18 @@ func TestSplitKeepsHongguoPlayingBesideDouyin(t *testing.T) {
 	}
 	a.setVolume(a.volume, false)
 
-	// The side's episodes and pause are its own; the main pane stays 抖音.
+	// The side's parts and pause are its own; the main pane stays 抖音.
 	click("副栏下一集")
-	waitUntil(t, a, tt, "episode 2 playing beside", func() bool {
-		return len(streams()) == 2 && a.hg.player.pl.vp != nil && !a.hg.player.loading
+	waitUntil(t, a, tt, "part 2 playing beside", func() bool {
+		return s.opened.len() == 2 && a.bili.player.pl.vp != nil && !a.bili.player.loading
 	})
-	if !ep1.closed || a.hg.player.epIdx != 1 || a.mode != modeDouyin || !tt.HasText("分屏短剧 · 第2集") {
-		t.Fatalf("副栏下一集: episode 1 closed %v, episode %d, main %v, texts %q", ep1.closed, a.hg.player.epIdx, a.mode, tt.Texts())
+	if !ep1.closed || a.bili.player.partIdx != 1 || a.mode != modeDouyin {
+		t.Fatalf("副栏下一集: part 1 closed %v, part %d, main %v, texts %q", ep1.closed, a.bili.player.partIdx, a.mode, tt.Texts())
 	}
-	ep2 := streams()[1].player
+	ep2 := s.opened.at(1)
 	click("副栏暂停")
-	if !a.hg.player.paused || ep2.Playing() {
-		t.Fatalf("副栏暂停: paused %v, playing %v", a.hg.player.paused, ep2.Playing())
+	if !a.bili.player.paused || ep2.Playing() {
+		t.Fatalf("副栏暂停: paused %v, playing %v", a.bili.player.paused, ep2.Playing())
 	}
 	click("副栏播放")
 
@@ -111,7 +88,7 @@ func TestSplitKeepsHongguoPlayingBesideDouyin(t *testing.T) {
 
 	// 副栏全屏 shows the side alone until Escape.
 	click("副栏全屏")
-	if _, ok := tt.Find("分屏分隔条"); ok || !tt.HasText("分屏短剧 · 第2集") {
+	if _, ok := tt.Find("分屏分隔条"); ok {
 		t.Fatalf("副栏全屏 shows %q", tt.Texts())
 	}
 	a.escape()
@@ -120,53 +97,45 @@ func TestSplitKeepsHongguoPlayingBesideDouyin(t *testing.T) {
 		t.Fatal("Escape left the side pane filling the window")
 	}
 
-	// 红果 in the main pane plays on there; 抖音 stays out of the side.
-	click("切换模式")
-	click("切换到 MyHongguo")
-	if a.mode != modeHongguo || a.split.side != modeNone || len(streams()) != 2 || ep2.closed {
-		t.Fatalf("红果 to the main pane: main %v, side %v, %d streams, closed %v", a.mode, a.split.side, len(streams()), ep2.closed)
+	// B站 in the main pane plays on there; 抖音 stays out of the side.
+	click("哔哩哔哩")
+	if a.mode != modeBili || a.split.side != modeNone || s.opened.len() != 2 || ep2.closed {
+		t.Fatalf("B站 to the main pane: main %v, side %v, %d streams, closed %v", a.mode, a.split.side, s.opened.len(), ep2.closed)
 	}
-	shot(t, tt, "split-hg-main.png")
+	shot(t, tt, "split-bili-main.png")
 	tt.Move(250, 400) // the bar shows under the pointer
 	tt.Frame()
 	click("固定到分屏") // in the player's bar
-	if a.mode != modeDouyin || a.split.side != modeHongguo || len(streams()) != 2 || ep2.closed {
-		t.Fatalf("固定到分屏: main %v, side %v, %d streams, closed %v", a.mode, a.split.side, len(streams()), ep2.closed)
+	if a.mode != modeDouyin || a.split.side != modeBili || s.opened.len() != 2 || ep2.closed {
+		t.Fatalf("固定到分屏: main %v, side %v, %d streams, closed %v", a.mode, a.split.side, s.opened.len(), ep2.closed)
 	}
 
 	click("关闭分屏")
-	if a.split.on || !ep2.closed || a.hg.player.pl.vp != nil {
-		t.Fatalf("关闭分屏: on %v, stream closed %v, player %v", a.split.on, ep2.closed, a.hg.player.pl.vp)
+	if a.split.on || !ep2.closed || a.bili.player.pl.vp != nil {
+		t.Fatalf("关闭分屏: on %v, stream closed %v, player %v", a.split.on, ep2.closed, a.bili.player.pl.vp)
 	}
-	if _, ok := tt.Find("分屏分隔条"); ok || tt.HasText("分屏短剧 · 第2集") {
+	if _, ok := tt.Find("分屏分隔条"); ok {
 		t.Fatalf("after 关闭分屏 the window shows %q", tt.Texts())
 	}
 }
 
-// #217: in 红果 with nothing playing, the menu's 分屏 and 固定到分屏 leave
-// 红果 in the main pane, where a drama can be opened; moving it beside left
-// the side saying 红果 plays nothing and the main pane back on 抖音.
+// #217: in B站 with nothing playing, 分屏 and 固定到分屏 leave B站 in the
+// main pane, where a video can be opened; moving it beside left the side
+// saying B站 plays nothing and the main pane back on 抖音.
 func TestSplitLeavesAnIdleModeInTheMainPane(t *testing.T) {
 	t.Parallel()
-	a, tt, _, _ := newHGPlayerTestEnv(t, &playerStubHGService{}, time.Minute)
-	a.switchMode(modeHongguo)
+	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
+	a.switchMode(modeBili)
 	tt.Frame()
-	menu := func(label string) {
-		t.Helper()
-		a.brandMenuOpen = true
-		tt.Frame()
-		if err := tt.Click(label); err != nil {
-			t.Fatalf("%s: %v; texts %q", label, err, tt.Texts())
-		}
-		tt.Frame()
+	a.splitOpen()
+	tt.Frame()
+	if !a.split.on || a.mode != modeBili || a.split.side == modeBili {
+		t.Fatalf("分屏 from an idle B站: on %v, side %v, main %v", a.split.on, a.split.side, a.mode)
 	}
-	menu("分屏")
-	if !a.split.on || a.mode != modeHongguo || a.split.side == modeHongguo {
-		t.Fatalf("分屏 from an idle 红果: on %v, side %v, main %v", a.split.on, a.split.side, a.mode)
-	}
-	menu("固定到分屏")
-	if a.mode != modeHongguo || a.split.side == modeHongguo {
-		t.Fatalf("固定到分屏 from an idle 红果: side %v, main %v", a.split.side, a.mode)
+	a.splitPin()
+	tt.Frame()
+	if a.mode != modeBili || a.split.side == modeBili {
+		t.Fatalf("固定到分屏 from an idle B站: side %v, main %v", a.split.side, a.mode)
 	}
 	if !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.Contains(s, "先在这里打开视频") }) {
 		t.Fatalf("固定到分屏 with nothing playing said nothing: %q", tt.Texts())
@@ -180,11 +149,11 @@ func TestSplitLeavesAnIdleModeInTheMainPane(t *testing.T) {
 // bottom pane of 上下 is nowhere near them and keeps its place.
 func TestSplitSideBarClearsWindowButtons(t *testing.T) {
 	t.Parallel()
-	a, tt, _, _ := newHGPlayerTestEnv(t, &playerStubHGService{}, time.Minute)
+	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
 	const winW = 1100
 	tt.Frame()
 	a.splitOpen()
-	labels := []string{"MyHongguo", "副栏搜索", "副栏静音", "交换主副栏", "副栏全屏", "退出副栏全屏", "改为上下分屏", "关闭主栏", "关闭分屏", "切换浅色主题", "切换深色主题", "窗口置顶", "设置"}
+	labels := []string{"哔哩哔哩", "副栏搜索", "副栏静音", "交换主副栏", "副栏全屏", "退出副栏全屏", "改为上下分屏", "关闭主栏", "关闭分屏", "切换浅色主题", "切换深色主题", "窗口置顶", "设置"}
 	clearOf := func(name string, bar ui.TitleBar) {
 		t.Helper()
 		tt.SetTitleBar(bar)
@@ -257,29 +226,17 @@ func shot(t *testing.T, tt *ui.Tester, name string) {
 	}
 }
 
-// #217: each mode keeps its own speed. 红果 at 2x stays at 2x beside 抖音 at
+// #217: each mode keeps its own speed. B站 at 2x stays at 2x beside 抖音 at
 // 1.5x in 分屏 and across launches; a settings file from before keeps its
 // one speed for every mode.
 func TestEachModeKeepsItsOwnSpeed(t *testing.T) {
 	t.Parallel()
-	svc := &playerStubHGService{
-		resolveFn: func(_ context.Context, epID string) (hg.Playback, error) {
-			return hg.Playback{
-				EpisodeID: epID, Duration: 120 * time.Second, ExpiresAt: time.Now().Add(10 * time.Minute),
-				Streams: []hg.Stream{{Definition: "720p", Codec: "h264", URL: "https://cdn.example/" + epID + ".mp4", Height: 720}},
-			}, nil
-		},
-	}
-	a, tt, opened, mu := newHGPlayerTestEnv(t, svc, 120*time.Second)
-	a.switchMode(modeHongguo)
+	s := newSideBili(t, false)
+	a, tt := s.a, s.tt
+	a.splitClose()
+	a.switchMode(modeBili)
 	tt.Frame()
-	a.hgOpenPlayer(hg.Series{ID: "ser-sp", Title: "倍速短剧", EpisodeCount: 1}, []hg.Episode{{ID: "ep-1", Index: 1, Duration: 120 * time.Second}}, 0)
-	waitUntil(t, a, tt, "episode playing", func() bool {
-		return a.hg.player != nil && a.hg.player.pl.vp != nil && !a.hg.player.loading
-	})
-	mu.Lock()
-	ep := (*opened)[0].player
-	mu.Unlock()
+	ep := s.opened.at(0)
 	speedOf := func() float64 {
 		ep.mu.Lock()
 		defer ep.mu.Unlock()
@@ -297,23 +254,23 @@ func TestEachModeKeepsItsOwnSpeed(t *testing.T) {
 	click("倍速：倍速")
 	click("2x")
 	if speedOf() != 2 {
-		t.Fatalf("红果 at 2x plays at %v", speedOf())
+		t.Fatalf("B站 at 2x plays at %v", speedOf())
 	}
 
 	click("分屏")
-	if a.mode != modeDouyin || a.split.side != modeHongguo || a.playSpeed() != 1 {
-		t.Fatalf("抖音 beside 红果: main %v, side %v, 抖音 at %v", a.mode, a.split.side, a.playSpeed())
+	if a.mode != modeDouyin || a.split.side != modeBili || a.playSpeed() != 1 {
+		t.Fatalf("抖音 beside B站: main %v, side %v, 抖音 at %v", a.mode, a.split.side, a.playSpeed())
 	}
 	a.setSpeed(a.mode, 1.5) // 抖音's own bar
 	if speedOf() != 2 || a.playSpeed() != 1.5 {
-		t.Fatalf("抖音 at 1.5x: 红果 beside plays at %v, 抖音 at %v", speedOf(), a.playSpeed())
+		t.Fatalf("抖音 at 1.5x: B站 beside plays at %v, 抖音 at %v", speedOf(), a.playSpeed())
 	}
 
 	flushTestSettings(t, a)
 	next := &app{}
 	next.loadSettings(a.settingsFile)
-	if next.speedOf(modeHongguo) != 2 || next.speedOf(modeDouyin) != 1.5 || next.speedOf(modeBili) != 1 {
-		t.Fatalf("read back: 红果 %v, 抖音 %v, B站 %v", next.speedOf(modeHongguo), next.speedOf(modeDouyin), next.speedOf(modeBili))
+	if next.speedOf(modeBili) != 2 || next.speedOf(modeDouyin) != 1.5 || next.speedOf(modeYouTube) != 1 {
+		t.Fatalf("read back: B站 %v, 抖音 %v, YouTube %v", next.speedOf(modeBili), next.speedOf(modeDouyin), next.speedOf(modeYouTube))
 	}
 
 	old := filepath.Join(t.TempDir(), "settings.json")
@@ -350,9 +307,8 @@ func TestSplitYouTubeWebViewIdleTimeout(t *testing.T) {
 
 	// Switching the side pane away from YouTube also shortens idle timeout.
 	a.split = splitState{on: true, side: modeYouTube}
-	a.hg = &hgApp{}
 	genBefore = a.ytWeb.idleGen
-	a.splitSetSide(modeHongguo)
+	a.splitSetSide(modeBili)
 	if a.ytWeb.idleGen == genBefore {
 		t.Fatal("splitSetSide did not reschedule ytWeb idle timer")
 	}
@@ -361,7 +317,7 @@ func TestSplitYouTubeWebViewIdleTimeout(t *testing.T) {
 	}
 }
 
-// #288: with 红果 beside and a B 站 video playing in the main pane, as the
+// #288: with YouTube beside and a B 站 video playing in the main pane, as the
 // report's screenshot has it, the player page has no mode menu at its top
 // left. The empty side pane offers to take the video and names 分屏's key,
 // which moves it beside, and closes 分屏 once the main pane plays nothing.
@@ -370,17 +326,17 @@ func TestSplitTakesTheMainPanesBiliVideo(t *testing.T) {
 	a, tt := newBiliPlayingApp(t, &stubBiliService{})
 	a.switchMode(modeDouyin)
 	a.splitOpen()
-	a.splitSetSide(modeHongguo)
+	a.splitSetSide(modeYouTube)
 	a.switchMode(modeBili)
 	tt.Frame()
-	if !a.split.on || a.split.side != modeHongguo || a.mode != modeBili || !a.biliPlaying() {
+	if !a.split.on || a.split.side != modeYouTube || a.mode != modeBili || !a.biliPlaying() {
 		t.Fatalf("setup: on %v, side %v, main %v, B 站 playing %v", a.split.on, a.split.side, a.mode, a.biliPlaying())
 	}
 	shot(t, tt, "split-bili-main.png")
 	if !tt.HasText("分屏快捷键：T") {
 		t.Fatalf("the empty side names no key: %q", tt.Texts())
 	}
-	if err := tt.Click("把主栏的 MyBili 放到副栏"); err != nil {
+	if err := tt.Click("把主栏的 哔哩哔哩 放到副栏"); err != nil {
 		t.Fatalf("no way to move the B 站 video beside: %v; texts %q", err, tt.Texts())
 	}
 	tt.Frame()
@@ -405,7 +361,7 @@ func TestSplitTakesTheMainPanesBiliVideo(t *testing.T) {
 
 func TestSplitTopBarLayoutAndOpaqueTheme(t *testing.T) {
 	t.Parallel()
-	a, tt, _, _ := newHGPlayerTestEnv(t, &playerStubHGService{}, time.Minute)
+	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
 	const winW = 1100
 	windows := ui.TitleBar{Height: 56, Right: 138, Bottom: 56}
 	tt.SetTitleBar(windows)
@@ -458,20 +414,20 @@ func TestSplitTopBarLayoutAndOpaqueTheme(t *testing.T) {
 	shot(t, tt, "split-topbar-dark.png")
 }
 
-func TestSplitOpenFromIdleHongguoPicksAnotherMode(t *testing.T) {
+func TestSplitOpenFromIdleBiliPicksAnotherMode(t *testing.T) {
 	t.Parallel()
-	a, tt, _, _ := newHGPlayerTestEnv(t, &playerStubHGService{}, time.Minute)
-	a.switchMode(modeHongguo) // prev is modeDouyin (not sideable)
+	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
+	a.switchMode(modeBili)
 	tt.Frame()
 	a.splitOpen()
 	tt.Frame()
-	if !a.split.on || a.mode != modeHongguo || !sideable(a.split.side) || a.split.side == modeHongguo {
-		t.Fatalf("splitOpen from idle 红果: on=%v main=%v side=%v", a.split.on, a.mode, a.split.side)
+	if !a.split.on || a.mode != modeBili || !sideable(a.split.side) || a.split.side == modeBili {
+		t.Fatalf("splitOpen from idle B站: on=%v main=%v side=%v", a.split.on, a.mode, a.split.side)
 	}
 }
 
 // #339: the side's picture sits above the window's web views, so a dialog of
-// the main pane's mode, 红果's login say, hides it while open.
+// the main pane's mode hides it while open.
 func TestSplitSideHidesUnderMainPaneDialogs(t *testing.T) {
 	t.Parallel()
 	a, tt := newBiliPlayingApp(t, &stubBiliService{})
@@ -480,19 +436,18 @@ func TestSplitSideHidesUnderMainPaneDialogs(t *testing.T) {
 	if !a.split.on || a.split.side != modeBili {
 		t.Fatalf("setup: on %v, side %v, main %v", a.split.on, a.split.side, a.mode)
 	}
-	a.switchMode(modeHongguo)
 	tt.Frame()
 	if a.splitVideo.off {
 		t.Fatal("the side's picture is hidden with no dialog over it")
 	}
-	a.hg.auth.loginOpen = true
+	a.openSettings(settingsChannels)
 	tt.Frame()
 	if !a.splitVideo.off {
-		t.Fatal("红果's login over the main pane left the side's picture showing")
+		t.Fatal("设置 over the main pane left the side's picture showing")
 	}
-	a.hgCloseLogin()
+	a.settingsOpen = false
 	tt.Frame()
 	if a.splitVideo.off {
-		t.Fatal("the side's picture stayed hidden after the login closed")
+		t.Fatal("the side's picture stayed hidden after 设置 closed")
 	}
 }

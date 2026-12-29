@@ -2,8 +2,6 @@ package app
 
 import (
 	"bytes"
-	"context"
-	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -12,9 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
-	"douyin/internal/hg"
 )
 
 func TestOrbitFastCacheSavesUnseenRingAndRestoresInstantly(t *testing.T) {
@@ -58,126 +54,6 @@ func TestOrbitFastCacheSavesUnseenRingAndRestoresInstantly(t *testing.T) {
 	}
 	if !next.orbitPicks.list[0].cached {
 		t.Fatal("cached slot must be marked cached=true for PlayURL refresh")
-	}
-}
-
-func TestHGDiscoverStaleWhileRevalidateCache(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-
-	// Seed disk cache as a previous session would.
-	snap := hgDiscoverSnapshot{
-		SavedAt: time.Now(),
-		Channel: hgDiscoverChannels[0],
-		Items: []hg.Series{
-			{ID: "c1", Title: "缓存短剧一"},
-			{ID: "c2", Title: "缓存短剧二"},
-		},
-	}
-	writeJSONAtomic(filepath.Join(dir, "hg-discover.json"), snap)
-
-	gate := make(chan struct{})
-	svc := &stubHGService{
-		discoverFn: func(ctx context.Context, channel, cursor string) (hg.Page[hg.Series], error) {
-			<-gate
-			return hg.Page[hg.Series]{
-				Items: []hg.Series{
-					{ID: "f1", Title: "最新短剧一"},
-					{ID: "f2", Title: "最新短剧二"},
-				},
-				Cursor:  "next-cur",
-				HasMore: true,
-			}, nil
-		},
-	}
-	a := withRoots(&app{
-		pages:    []*page{stub("推荐", 1)},
-		cacheDir: dir,
-		mode:     modeHongguo,
-		posted:   make(chan func(), 32),
-		newHGService: func(cfg hg.Config) (hg.Service, error) {
-			return svc, nil
-		},
-	})
-
-	h := a.ensureHG()
-	h.root = hgRootDiscover
-	l := h.discoverList(hgDiscoverChannels[0])
-	if len(l.items) != 2 || l.items[0].ID != "c1" || !l.stale {
-		t.Fatalf("expected stale cached items on ensureHG: items=%+v stale=%v", l.items, l.stale)
-	}
-
-	// Triggering initial load refreshes in background WITHOUT wiping cached items.
-	a.hgEnsureActiveLoaded()
-	if !l.loading || len(l.items) != 2 || l.items[0].ID != "c1" {
-		t.Fatalf("background refresh cleared cached items while loading: loading=%v items=%+v", l.loading, l.items)
-	}
-
-	// Release live Discover response -> replaces cached items cleanly.
-	close(gate)
-	deadline := time.After(2 * time.Second)
-	for l.loading {
-		select {
-		case fn := <-a.posted:
-			fn()
-		case <-deadline:
-			t.Fatal("timed out waiting for background Discover refresh")
-		}
-	}
-	if l.stale || !l.loaded || len(l.items) != 2 || l.items[0].ID != "f1" {
-		t.Fatalf("after background refresh: stale=%v loaded=%v items=%+v", l.stale, l.loaded, l.items)
-	}
-	// Wait for the async cache update to finish before TempDir cleanup.
-	writeDeadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(writeDeadline) {
-		if raw, err := os.ReadFile(a.hgDiscoverCachePath(hgDiscoverChannels[0])); err == nil && bytes.Contains(raw, []byte(`"f1"`)) {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-}
-
-func TestHGDiscoverStaleCacheKeptOnRefreshError(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	writeJSONAtomic(filepath.Join(dir, "hg-discover.json"), hgDiscoverSnapshot{
-		SavedAt: time.Now(),
-		Channel: hgDiscoverChannels[0],
-		Items:   []hg.Series{{ID: "c1", Title: "离线兜底短剧"}},
-	})
-
-	svc := &stubHGService{
-		discoverFn: func(ctx context.Context, channel, cursor string) (hg.Page[hg.Series], error) {
-			return hg.Page[hg.Series]{}, errors.New("network down")
-		},
-	}
-	a := withRoots(&app{
-		pages:    []*page{stub("推荐", 1)},
-		cacheDir: dir,
-		mode:     modeHongguo,
-		posted:   make(chan func(), 32),
-		newHGService: func(cfg hg.Config) (hg.Service, error) {
-			return svc, nil
-		},
-	})
-	h := a.ensureHG()
-	h.root = hgRootDiscover
-	l := h.discoverList(hgDiscoverChannels[0])
-	a.hgEnsureActiveLoaded()
-	deadline := time.After(2 * time.Second)
-	for l.loading {
-		select {
-		case fn := <-a.posted:
-			fn()
-		case <-deadline:
-			t.Fatal("timed out waiting for failed Discover refresh")
-		}
-	}
-	if len(l.items) != 1 || l.items[0].ID != "c1" {
-		t.Fatalf("failed background refresh dropped cached items: %+v", l.items)
-	}
-	if l.err.Kind == hg.ErrKindNone {
-		t.Fatal("expected error info recorded for retry")
 	}
 }
 

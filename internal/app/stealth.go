@@ -4,7 +4,6 @@ import (
 	"log"
 	"runtime"
 	"time"
-
 	"github.com/egoist/mygo"
 )
 

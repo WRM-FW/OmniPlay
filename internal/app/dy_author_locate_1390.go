@@ -2,7 +2,6 @@ package app
 
 import (
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
 )
 

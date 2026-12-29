@@ -1,8 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"douyin/internal/media"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"io"
 	"math"
@@ -17,11 +20,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/egoist/mygo/ui"
-
-	"douyin/internal/dy"
-	"douyin/internal/media"
 )
 
 // stub is a page that loads nothing: its list is done and its slots count as loading.
@@ -51,6 +49,9 @@ const giveUp = 30 * time.Second
 // withRoots gives a the roots, its first page standing for 推荐, 精选 a grid
 // of n videos, and 引力场, the 默认首页 unless the settings pick another.
 func withRoots(a *app) *app {
+	if a.mode == modeHome { // zero value: these fixtures are the Douyin feed
+		a.mode = modeDouyin
+	}
 	a.feed = a.pages[0]
 	a.picks = stub("精选", 3)
 	a.picks.grid = true

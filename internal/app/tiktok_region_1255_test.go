@@ -53,7 +53,7 @@ func TestTikTokRegionCustomCodeUIPersistenceAndValidation(t *testing.T) {
 	tt.Frame()
 
 	// Select a newly added preset with Chinese label ("HK - 中国香港").
-	tvClickScrolled(t, a, tt, "TikTok 区域选择")
+	clickScrolledDrain(t, a, tt, "TikTok 区域选择")
 	tt.Frame()
 	if !tt.HasText("HK") || !tt.HasText("中国香港") || !tt.HasText("DE") || !tt.HasText("德国") {
 		t.Fatalf("expanded TikTok region presets missing from popup: %q", tt.Texts())
@@ -67,7 +67,7 @@ func TestTikTokRegionCustomCodeUIPersistenceAndValidation(t *testing.T) {
 	}
 
 	// Switch to custom region code entry.
-	tvClickScrolled(t, a, tt, "TikTok 区域选择")
+	clickScrolledDrain(t, a, tt, "TikTok 区域选择")
 	tt.Frame()
 	if r, ok := tt.Find("DE - 德国"); ok { // the list's last choice may be below its edge
 		tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 0, 2000)
@@ -84,7 +84,7 @@ func TestTikTokRegionCustomCodeUIPersistenceAndValidation(t *testing.T) {
 	// Invalid code rejected with toast and leaves region unchanged.
 	a.ttRegionDraft = "123"
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "应用")
+	clickScrolledDrain(t, a, tt, "应用")
 	tt.Frame()
 	if a.ttRegion != "HK" {
 		t.Fatalf("invalid custom code changed a.ttRegion to %q", a.ttRegion)
@@ -96,7 +96,7 @@ func TestTikTokRegionCustomCodeUIPersistenceAndValidation(t *testing.T) {
 	// Lowercase custom ISO code "nl" is normalized to "NL", applied, and persisted.
 	a.ttRegionDraft = " nl "
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "应用")
+	clickScrolledDrain(t, a, tt, "应用")
 	tt.Frame()
 	if a.ttRegion != "NL" {
 		t.Fatalf("a.ttRegion = %q, want NL", a.ttRegion)

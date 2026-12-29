@@ -5,9 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 	"douyin/internal/hub"
 )
@@ -829,13 +827,13 @@ func (a *app) biliPGCFilterRows(c *ui.Context, b *biliApp) {
 			ui.ScrollHorizontal(c.Key("bili-pgc-options:" + g.Key)).Grow(1).MinWidth(0).Height(30 + barGutter).PaddingBottom(barGutter).Gap(4).AlignItems(ui.Center).Children(func() {
 				for i, o := range g.Options {
 					selected := *v == o.Value || (*v == "" && i == 0)
-					if tvFilterChip(c, "bili-pgc:"+g.Key+":"+o.Value, o.Label, selected) && *v != o.Value {
+					if filterChip(c, "bili-pgc:"+g.Key+":"+o.Value, o.Label, selected) && *v != o.Value {
 						*v = o.Value
 						a.biliLoadPGCIndex(b.pgcType, true)
 					}
 				}
 			})
-			if g.Key == "order" && len(l.conditions) > 1 && tvFilterChip(c, "bili-pgc-toggle", onOff(a.pgcFilterOpen, "收起筛选", "筛选"), a.pgcFilterOpen || active) {
+			if g.Key == "order" && len(l.conditions) > 1 && filterChip(c, "bili-pgc-toggle", onOff(a.pgcFilterOpen, "收起筛选", "筛选"), a.pgcFilterOpen || active) {
 				a.pgcFilterOpen = !a.pgcFilterOpen
 			}
 		})

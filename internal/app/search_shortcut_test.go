@@ -4,13 +4,12 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 )
 
 func TestFocusSearchShortcut(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []appMode{modeDouyin, modeTikTok, modeHongguo, modeBili, modeYouTube, modeRenren, modeTVBox, modeFanqie, modeLive, modeXimalaya, pluginMode("dongpian")} {
+	for _, mode := range []appMode{modeDouyin, modeTikTok, modeBili, modeYouTube} {
 		t.Run(mode.String(), func(t *testing.T) {
 			var a *app
 			var tt *ui.Tester
@@ -20,27 +19,10 @@ func TestFocusSearchShortcut(t *testing.T) {
 				ready(t, p.list[0])
 				a = withRoots(&app{mode: mode, pages: []*page{p}})
 				tt = newTester(a)
-			case modeHongguo:
-				a, tt = newHGTestApp(t, &stubHGService{})
 			case modeBili:
 				a, tt, _ = newBiliTestApp(t, &stubBiliService{})
 			case modeYouTube:
 				a, tt, _ = ytPlayerHarness(t, filepath.Join(t.TempDir(), "settings.json"), nil, nil)
-			case modeRenren:
-				a, tt, _ = newRRTestApp(t, &stubRRService{}, nil)
-			case modeTVBox:
-				a, tt, _ = newTVTestApp(t, &fakeTVService{})
-			case modeFanqie:
-				a, tt = newFQTestApp(t, nil)
-			case modeLive:
-				env := newMyLiveTestEnv(t)
-				a, tt = env.a, env.tt
-			case modeXimalaya:
-				a, tt, _, _ = newXMTestApp(t, nil)
-			default:
-				env := newPluginTestEnv(t)
-				a, tt = env.a, env.tt
-				t.Cleanup(a.pluginsClose)
 			}
 			if a.mode != mode {
 				a.switchMode(mode)
@@ -50,14 +32,8 @@ func TestFocusSearchShortcut(t *testing.T) {
 				t.Fatalf("opened mode %v", a.mode)
 			}
 			query := &a.query
-			switch {
-			case a.isShortVideo():
+			if a.isShortVideo() {
 				a.setFullScreen(true)
-			case mode == modeLive:
-				a.ml.sidebarCollapsed = true
-				query = &a.ml.rawInput
-			case mode.isPlugin():
-				query = &a.activePlugin().searchQuery
 			}
 			*query = "旧关键词 abc"
 			tt.Frame()

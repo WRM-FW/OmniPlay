@@ -5,14 +5,11 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-
 	"github.com/egoist/mygo"
-
-	"douyin/internal/companion"
 	"douyin/internal/dy"
 )
 
-// A login synced from another computer, or pasted, takes the place of the one
+// A login pasted from elsewhere takes the place of the one
 // the page holds. Left there, the old one came back over it (#1590).
 func TestALoginFromElsewhereReplacesThePages(t *testing.T) {
 	dir := t.TempDir()
@@ -51,8 +48,8 @@ func TestALoginFromElsewhereReplacesThePages(t *testing.T) {
 	}
 
 	a := &app{c: c, settingsFile: filepath.Join(dir, "settings.json")}
-	files := []companion.File{{Path: "Douyin/cookies.json", Data: []byte(`[{"name":"sessionid","value":"synced","domain":".douyin.com","path":"/"}]`)}}
-	if _, _, _, _, err := a.importPCCompanionFilesWithCleanup(files, pcCompanionSettings{}, nil, false, false); err != nil {
+	synced := []mygo.Cookie{{Name: "sessionid", Value: "synced", Domain: ".douyin.com", Path: "/"}}
+	if err := dyPasteWriteWebCookiesFn(a, "", synced); err != nil {
 		t.Fatal(err)
 	}
 	got := dyCookies(jar)

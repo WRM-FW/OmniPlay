@@ -7,9 +7,7 @@ import (
 	"sync"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo"
-
 	"douyin/internal/bili"
 )
 
@@ -108,6 +106,18 @@ func newTestBiliMultiAccountServer(t *testing.T) (*httptest.Server, *bili.Client
 	return srv, c
 }
 
+// openBiliAccountDialog opens the saved-accounts dialog directly: the
+// top bar carries no Bilibili account button to press (topRight's account
+// entry is short-video only), so the dialog has no UI opener yet.
+func openBiliAccountDialog(t *testing.T, tt interface{ Frame() }, b *biliApp) {
+	t.Helper()
+	b.accountOpen = true
+	tt.Frame()
+	if !b.accountOpen {
+		t.Fatal("account dialog did not open")
+	}
+}
+
 func TestBiliAccountPanelSwitchAddRemoveAndVIPHint(t *testing.T) {
 	t.Parallel()
 	_, client := newTestBiliMultiAccountServer(t)
@@ -118,14 +128,11 @@ func TestBiliAccountPanelSwitchAddRemoveAndVIPHint(t *testing.T) {
 	tt.Frame()
 
 	waitUntil(t, a, tt, "active normal account shown", func() bool {
-		return b.signedIn && b.account.Name == "日常小号" && tt.HasText("日常小号")
+		return b.signedIn && b.account.Name == "日常小号"
 	})
 
-	// Open account dialog from the top-bar account button.
-	if err := tt.Click("日常小号"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	// Open the account dialog.
+	openBiliAccountDialog(t, tt, b)
 	if !b.accountOpen {
 		t.Fatal("account dialog did not open")
 	}
@@ -156,10 +163,7 @@ func TestBiliAccountPanelSwitchAddRemoveAndVIPHint(t *testing.T) {
 	})
 
 	// Open account dialog again and switch to 大会员大号.
-	if err := tt.Click("三号测试"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	openBiliAccountDialog(t, tt, b)
 	if err := tt.Click("切换 大会员大号"); err != nil {
 		t.Fatal(err)
 	}
@@ -172,10 +176,7 @@ func TestBiliAccountPanelSwitchAddRemoveAndVIPHint(t *testing.T) {
 	}
 
 	// Re-open dialog as VIP account: VIP borrowing hint should NOT appear; remove 三号测试.
-	if err := tt.Click("大会员大号"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	openBiliAccountDialog(t, tt, b)
 	if tt.HasText("高清视频流将自动优先使用大会员账号") {
 		t.Fatal("VIP account should not show borrowed VIP hint")
 	}
@@ -254,14 +255,11 @@ func TestBiliLoginDialogCookieImportAndMultiAccount(t *testing.T) {
 	tt.Frame()
 
 	waitUntil(t, a, tt, "active normal account shown", func() bool {
-		return b.signedIn && b.account.MID == 1001 && tt.HasText("日常小号")
+		return b.signedIn && b.account.MID == 1001
 	})
 
-	// Open account dialog and trigger "+ 添加账号".
-	if err := tt.Click("日常小号"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	// Open the account dialog and trigger "+ 添加账号".
+	openBiliAccountDialog(t, tt, b)
 	if err := tt.Click("+ 添加账号"); err != nil {
 		t.Fatal(err)
 	}

@@ -9,9 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
 	"douyin/internal/media"
-	"douyin/internal/plugin"
 	"douyin/internal/yt"
 )
 
@@ -67,7 +65,7 @@ func TestYTCommentsTranslateAllAndBilingual(t *testing.T) {
 			return ws.ServerABRURL, nil, nil
 		},
 		openYTStream: func(context.Context, string, media.StreamOptions, bool) (players, error) {
-			return players{vp: &fakeHGVideoPlayer{dur: 120e9, volume: 1, speed: 1}}, nil
+			return players{vp: &fakeVideoPlayer{dur: 120e9, volume: 1, speed: 1}}, nil
 		},
 	})
 	tt := newTester(a)
@@ -149,67 +147,3 @@ func TestYTCommentsTranslateAllAndBilingual(t *testing.T) {
 	}
 }
 
-// X's replies: the same two, through X's own translation, two at a time.
-func TestTimelineRepliesTranslateAllAndBilingual(t *testing.T) {
-	t.Parallel()
-	env := newPluginTestEnv(t)
-	post := plugin.CatalogCard{ID: "p1", Title: "Big news", Description: "Big news", ContentKind: plugin.ContentKindGallery, Actors: []string{"OpenAI"}, AuthorID: "openai"}
-	reply := func(id, text string) plugin.CommentItem {
-		return plugin.CommentItem{ID: id, Author: id, AuthorID: id, Text: text}
-	}
-	first := reply("r1", "This is wonderful")
-	first.Replies = []plugin.CommentReplyItem{{CommentItem: reply("r2", "I agree with you")}}
-	inline := reply("r4", "Feels instant")
-	inline.Translation = &plugin.PostTranslation{Text: "感觉瞬间完成", SourceLang: "en", Provider: "Grok"}
-	fake := &fakeTimelinePlugin{
-		signedIn:   true,
-		cardsByKey: map[string][]plugin.CatalogCard{"home:home": {post}},
-		details:    map[string]plugin.WorkDetail{"p1": {Card: post, Description: "Big news"}},
-		comments:   map[string]plugin.CommentsPage{"p1": {Comments: []plugin.CommentItem{first, reply("r3", "这条是中文回复"), inline}}},
-		translations: map[string]plugin.PostTranslation{
-			"r1": {Text: "太棒了", SourceLang: "en", Provider: "Google"},
-			"r2": {Text: "我同意你", SourceLang: "en", Provider: "Google"},
-		},
-	}
-	registerFakeTimelineTwitter(t, env.a, fake)
-	env.tt.SetSize(1280, 1400)
-	env.a.switchMode(pluginMode("twitter"))
-	p := env.a.activePlugin()
-	env.wait(t, "the timeline", func() bool { return env.tt.HasText("Big news") })
-	env.a.pluginOpenCardFor(p, post)
-	env.wait(t, "the replies", func() bool { return env.tt.HasText("这条是中文回复") })
-	calls := func() []string {
-		fake.mu.Lock()
-		defer fake.mu.Unlock()
-		out := slices.Clone(fake.transCalls)
-		slices.Sort(out)
-		return out
-	}
-	click := func(label string) {
-		t.Helper()
-		if err := env.tt.Click(label); err != nil {
-			t.Fatal(err)
-		}
-		env.tt.Frame()
-	}
-
-	if len(calls()) != 0 || env.tt.HasText("Feels instant") {
-		t.Fatalf("before asking: calls %q, texts %q", calls(), env.tt.Texts())
-	}
-	click("自动双语：关")
-	env.wait(t, "both languages", func() bool {
-		return env.tt.HasText("太棒了") && env.tt.HasText("我同意你") && env.tt.HasText("感觉瞬间完成") &&
-			env.tt.HasText("This is wonderful") && env.tt.HasText("I agree with you") && env.tt.HasText("Feels instant")
-	})
-	if want := []string{"r1->zh", "r2->zh"}; !slices.Equal(calls(), want) {
-		t.Fatalf("asked %q, want %q", calls(), want)
-	}
-	click("自动双语：开")
-	if env.tt.HasText("太棒了") || !env.tt.HasText("This is wonderful") {
-		t.Fatalf("off should put the originals back: %q", env.tt.Texts())
-	}
-	click("一键翻译")
-	if !env.tt.HasText("太棒了") || env.tt.HasText("This is wonderful") || len(calls()) != 2 {
-		t.Fatalf("一键翻译 should show the translations it has, without asking again: %q", env.tt.Texts())
-	}
-}

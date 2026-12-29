@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"douyin/internal/yt"
 )
 
@@ -47,7 +46,7 @@ func TestSubtitleSwitchesAreEachPlatformsOwn(t *testing.T) {
 			a.openModeSettings(tc.mode)
 			tt.Frame()
 			for _, label := range tc.clicks {
-				tvClickScrolled(t, a, tt, label)
+				clickScrolledDrain(t, a, tt, label)
 				tt.Frame()
 			}
 			if got := of(a); got != tc.then {

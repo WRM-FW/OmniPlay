@@ -2,7 +2,6 @@ package app
 
 import (
 	"strings"
-
 	"github.com/egoist/mygo/ui"
 )
 

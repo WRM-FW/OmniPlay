@@ -3,9 +3,7 @@ package app
 import (
 	"fmt"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
 )
 
@@ -59,7 +57,7 @@ func (a *app) searchFilterPanel(c *ui.Context, p *page) {
 			ui.Row(c.Key(r.Key)).Gap(4).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, tl(r.Label)).FontSize(12).TextColor(pal.faint).Width(64).Shrink(0).SingleLine()
 				for j, o := range r.Options {
-					if tvFilterChip(c, fmt.Sprint(j), o[0], p.searchFilter[i] == j) && p.searchFilter[i] != j {
+					if filterChip(c, fmt.Sprint(j), o[0], p.searchFilter[i] == j) && p.searchFilter[i] != j {
 						p.searchFilter[i] = j
 						a.refresh(p)
 					}

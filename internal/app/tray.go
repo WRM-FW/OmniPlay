@@ -63,16 +63,13 @@ func (a *app) keepInTray() bool {
 
 // pauseForTray pauses what plays as the window goes to the tray, unless
 // 缩到托盘时继续播放 keeps it playing, as for music (#362): the player
-// showing, every MyLive room and the split's other side (#1191). Background
+// showing and the split's other side (#1191). Background
 // tabs fall silent while there (trayHushed). 小窗, still in sight, plays on.
 func (a *app) pauseForTray() {
 	a.leaveHoverPreviews()
 	a.blurAutoPause, a.blurResume = false, nil
 	if !a.trayKeepsPlaying && !a.pipOn {
 		a.pausePlayback()
-		if pause := a.livePlayToggle(); pause != nil {
-			pause()
-		}
 		if sp, ok := a.sidePlayback(); ok && !sp.paused && sp.vp != nil && sp.vp.Playing() {
 			sp.toggle()
 		}
@@ -153,10 +150,6 @@ func (a *app) playToggle() func() {
 		if !a.paused {
 			toggle = a.flipPlayback
 		}
-	case a.hgPlaying():
-		if hp := a.hg.player; hp != nil && !hp.paused && !hp.finished {
-			toggle = a.hgTogglePlay
-		}
 	case a.biliPlaying():
 		if bp := a.bili.player; bp != nil && !bp.paused && !bp.finished {
 			toggle = a.biliTogglePlay
@@ -169,27 +162,6 @@ func (a *app) playToggle() func() {
 		if yp := a.yt.player; yp != nil && !yp.paused && !yp.finished {
 			toggle = a.ytTogglePlay
 		}
-	case a.rrPlaying():
-		if rp := a.rr.player; rp != nil && !rp.paused && !rp.finished {
-			toggle = a.rrTogglePlay
-		}
-	case a.tvPlaying() || a.tvLivePlaying():
-		if tp := a.tv.player; tp != nil && !tp.paused && !tp.finished {
-			toggle = a.tvTogglePlay
-		}
-	case a.pluginPlaying():
-		if p := a.activePlugin(); p != nil && p.player != nil && !p.player.paused && !p.player.finished {
-			toggle = a.pluginTogglePlay
-		}
-	case a.mode == modeLive:
-		toggle = a.livePlayToggle()
-	}
-	book := a.bookPlayToggle()
-	switch {
-	case toggle == nil:
-		return book
-	case book != nil && a.bookOverlap && !a.browser.on: // both play, and pause together
-		return func() { toggle(); book() }
 	}
 	return toggle
 }
@@ -339,7 +311,7 @@ func (a *app) isAppActive() bool {
 // leftApp runs as the user goes to another app (#220): with 自动暂停 it
 // pauses what plays, with 自动小窗播放 it plays it on in 小窗, where
 // there is one. 小窗 open already, 老板键 and a quit are left alone.
-// MyBili's video windows pause with 自动暂停 whatever the main window
+// Bilibili's video windows pause with 自动暂停 whatever the main window
 // shows (#1165).
 func (a *app) leftApp() {
 	a.clearHeldPlayerKey()
@@ -365,7 +337,7 @@ func (a *app) leaveAs(action string) {
 			a.blurResume = a.pausePlayback()
 		}
 	case blurPip:
-		pip := a.isShortVideo() && a.cur().plays() || a.hgPlaying() || a.biliPlaying() || a.biliLivePlaying() // what 小窗 plays
+		pip := a.isShortVideo() && a.cur().plays() || a.biliPlaying() || a.biliLivePlaying() // what 小窗 plays
 		if pip && a.playToggle() != nil {
 			a.setPip(true)
 			a.blurPip = a.pipOn
@@ -384,10 +356,8 @@ func (a *app) mainPlaybackLive() bool {
 		return s != nil && s.v.Live != nil
 	case a.ytPlaying():
 		return a.yt.player.isLive()
-	case a.pluginPlaying():
-		return a.activePlugin().player.isLive()
 	default:
-		return a.mode == modeLive || a.biliLivePlaying() || a.tvLivePlaying()
+		return a.biliLivePlaying()
 	}
 }
 
@@ -421,9 +391,6 @@ func (a *app) cameBack() {
 		}
 	}
 	a.syncFollowAway()
-	if a.mode.isPlugin() { // back from reading on the phone, perhaps
-		a.pluginCameBack(a.activePlugin())
-	}
 }
 
 func (a *app) pauseOnScreenLock() {
@@ -557,17 +524,11 @@ func unregisterAccelerators(gs globalShortcutHost, accs string) {
 }
 
 func (a *app) mainPlayControl() (toggle func(), playing bool) {
-	if ls, lcell := a.livePipCell(); lcell != nil {
-		return func() { a.liveToggleCellPlay(ls) }, !lcell.paused
-	}
 	switch {
 	case a.isShortVideo():
 		if p := a.cur(); p != nil && p.plays() {
 			return a.toggle, !a.paused
 		}
-	case a.hgPlaying():
-		hp := a.hg.player
-		return a.hgTogglePlay, hp != nil && !hp.paused && !hp.finished
 	case a.biliPlaying():
 		bp := a.bili.player
 		return a.biliTogglePlay, bp != nil && !bp.paused && !bp.finished
@@ -577,34 +538,6 @@ func (a *app) mainPlayControl() (toggle func(), playing bool) {
 	case a.ytPlaying():
 		yp := a.yt.player
 		return a.ytTogglePlay, yp != nil && !yp.paused && !yp.finished
-	case a.rrPlaying():
-		rp := a.rr.player
-		return a.rrTogglePlay, rp != nil && !rp.paused && !rp.finished
-	case a.tvPlaying() || a.tvLivePlaying():
-		tp := a.tv.player
-		return a.tvTogglePlay, tp != nil && !tp.paused && !tp.finished
-	case a.pluginPlaying():
-		p := a.activePlugin()
-		return a.pluginTogglePlay, p != nil && p.player != nil && !p.player.paused && !p.player.finished
-	case a.mode == modeLive && a.livePlaying():
-		playing := false
-		if a.ml != nil {
-			if idx := a.ml.focusedPlaySlot(); idx >= 0 && idx < len(a.ml.cells) {
-				playing = !a.ml.cells[idx].paused
-			}
-		}
-		return a.liveToggleFocusedPlay, playing
-	case a.mode == modeXimalaya && a.xmPlaying():
-		return a.xmTogglePlay, !a.xm.player.paused
-	}
-	if m, book, ok := a.backgroundBook(); ok && m == modeFanqie {
-		return book.toggle, book.playing
-	}
-	if a.xmPlaying() {
-		return a.xmTogglePlay, !a.xm.player.paused
-	}
-	if a.fq != nil && a.fq.tts.engine != nil && a.fq.tts.state.Active {
-		return a.fq.tts.engine.Toggle, !a.fq.tts.state.Paused
 	}
 	return nil, false
 }
@@ -740,7 +673,7 @@ type indicatorTray struct {
 }
 
 func defaultNewTray() (trayHandle, error) {
-	opts := mygo.TrayOptions{Icon: trayPNG, ToolTip: "MyDouyin"}
+	opts := mygo.TrayOptions{Icon: trayPNG, ToolTip: "OmniPlay"}
 	if runtime.GOOS == "darwin" {
 		// Stable autosave name lets macOS preserve the icon's position and
 		// visibility across launches and Tray.Destroy (#1214).
@@ -842,7 +775,7 @@ func (a *app) setAlwaysShowTray(on bool) {
 	a.alwaysShowTray = on
 	a.syncTray()
 	if on && a.tray != nil && !a.trayReachable() {
-		a.toast = "菜单栏未显示托盘图标，请在系统设置 → 菜单栏允许 MyDouyin 或清理刘海区图标"
+		a.toast = "菜单栏未显示托盘图标，请在系统设置 → 菜单栏允许 OmniPlay 或清理刘海区图标"
 	}
 }
 
@@ -1004,54 +937,23 @@ func (a *app) trayPlayControl() (toggle func(), playing bool, ok bool) {
 }
 
 func (a *app) trayIsPlaying() bool {
-	if a.playToggle() != nil {
-		return true
-	}
-	if a.mode == modeLive && a.livePlaying() && a.ml != nil {
-		slotIdx := a.ml.focusedPlaySlot()
-		if slotIdx >= 0 && slotIdx < len(a.ml.cells) {
-			return !a.ml.cells[slotIdx].paused
-		}
-	}
-	return false
+	return a.playToggle() != nil
 }
 
 func (a *app) trayIsMuted() bool {
-	if a.mode == modeLive && a.livePlaying() && a.ml != nil {
-		slotIdx := a.ml.focusedPlaySlot()
-		if slotIdx >= 0 && slotIdx < len(a.ml.cells) {
-			return a.liveEffectiveCellMuted(a.ml, slotIdx)
-		}
-	}
 	return a.muted
 }
 
 type trayMenuState struct {
 	english, canHide, muted bool
 	canPlay, playing        bool
-	xm, fq, prev, next      bool // fq: 番茄听书 behind another mode
-	title, subtitle         string
 	tipBase                 string
 	unread                  int
 }
 
 func (a *app) trayState() trayMenuState {
-	s := trayMenuState{unread: a.trayDMUnread(), english: uiEnglish.Load(), canHide: !a.inTray && !a.bossHidden, muted: a.trayIsMuted(), xm: a.xmPlaying(), tipBase: a.trayToolTipBase()}
-	if m, book, ok := a.backgroundBook(); ok && m == modeFanqie {
-		s.xm, s.fq, s.prev, s.next = false, true, book.canPrev, book.canNext
-		s.title, s.subtitle = book.title, book.artist
-		s.canPlay, s.playing = true, book.playing
-	} else if s.xm {
-		pl := &a.xm.player
-		s.title = xmFirstNonEmpty(pl.track.Title, pl.album.Title, tl("喜马拉雅"))
-		if pl.track.Title != "" {
-			s.subtitle = xmFirstNonEmpty(pl.album.Title, pl.track.Author)
-		}
-		s.prev, s.next = pl.canStep(-1), pl.canStep(1)
-		s.canPlay, s.playing = true, a.xmActivelyPlaying()
-	} else {
-		_, s.playing, s.canPlay = a.trayPlayControl()
-	}
+	s := trayMenuState{unread: a.trayDMUnread(), english: uiEnglish.Load(), canHide: !a.inTray && !a.bossHidden, muted: a.trayIsMuted(), tipBase: a.trayToolTipBase()}
+	_, s.playing, s.canPlay = a.trayPlayControl()
 	return s
 }
 
@@ -1108,60 +1010,14 @@ func (s trayMenuState) items(a *app) []*mygo.MenuItem {
 			Click: func(*mygo.MenuItem, *mygo.Window) { a.openDMNotice(id) },
 		}, mygo.Separator())
 	}
-	step, stop := a.xmStepTrack, a.xmStopAudio
-	if s.fq {
-		step, stop = func(d int) {
-			if _, book, ok := a.backgroundBook(); ok {
-				book.step(d)
-			}
-		}, a.fqTTSStop
-	}
-	if s.xm || s.fq {
-		items = append(items, &mygo.MenuItem{
-			Label:    rawStr(s.title),
-			Subtitle: rawStr(s.subtitle),
-			Disabled: true,
-		})
-	}
 	if s.canPlay {
 		items = append(items, &mygo.MenuItem{
 			Label: tl(onOff(s.playing, "暂停", "播放")),
 			Click: func(*mygo.MenuItem, *mygo.Window) {
 				// The active player can change without changing the labels.
-				if s.fq {
-					a.fqTTSToggle()
-				} else if a.xmPlaying() {
-					a.xmTogglePlay()
-				} else if toggle, _, ok := a.trayPlayControl(); ok {
+				if toggle, _, ok := a.trayPlayControl(); ok {
 					toggle()
 				}
-				a.redraw()
-			},
-		})
-	}
-	if s.xm || s.fq {
-		if s.prev {
-			items = append(items, &mygo.MenuItem{
-				Label: tl(onOff(s.fq, "上一段", "上一集")),
-				Click: func(*mygo.MenuItem, *mygo.Window) {
-					step(-1)
-					a.redraw()
-				},
-			})
-		}
-		if s.next {
-			items = append(items, &mygo.MenuItem{
-				Label: tl(onOff(s.fq, "下一段", "下一集")),
-				Click: func(*mygo.MenuItem, *mygo.Window) {
-					step(1)
-					a.redraw()
-				},
-			})
-		}
-		items = append(items, &mygo.MenuItem{
-			Label: tl("停止"),
-			Click: func(*mygo.MenuItem, *mygo.Window) {
-				stop()
 				a.redraw()
 			},
 		})
@@ -1170,8 +1026,8 @@ func (s trayMenuState) items(a *app) []*mygo.MenuItem {
 	if s.muted {
 		muteLabel = "取消静音"
 	}
-	openLabel := tl("打开 MyDouyin")
-	if s.tipBase != "" && s.tipBase != "MyDouyin" {
+	openLabel := tl("打开 OmniPlay")
+	if s.tipBase != "" && s.tipBase != "OmniPlay" {
 		openLabel = tl("打开") + " " + s.tipBase
 	}
 	items = append(items,

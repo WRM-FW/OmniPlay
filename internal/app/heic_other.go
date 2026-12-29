@@ -7,12 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"image"
-
 	"github.com/gen2brain/h265/heic"
 	"golang.org/x/image/draw"
 )
 
-// decodeNativeImage decodes HEIC/HEIF images (such as Hongguo covers) in pure Go
+// decodeNativeImage decodes HEIC/HEIF images in pure Go
 // on non-Darwin platforms without requiring CGO or Windows Store codec packs.
 func decodeNativeImage(data []byte, maxEdge int) (*image.RGBA, error) {
 	if len(data) == 0 {

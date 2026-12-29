@@ -3,9 +3,7 @@ package app
 import (
 	"container/list"
 	"strings"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
 	"douyin/internal/tiktok"
 )

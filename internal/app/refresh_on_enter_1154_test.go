@@ -4,7 +4,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"douyin/internal/yt"
 )
 
@@ -56,20 +55,3 @@ func TestDouyinRefreshOnEnter1154(t *testing.T) {
 	}
 }
 
-// 红果 with 进入时刷新 on: the drama left playing closes as 红果 is switched
-// to again; off, it reopens (#1154, #905).
-func TestHongguoRefreshOnEnter1154(t *testing.T) {
-	t.Parallel()
-	a, tt := edgeHGPlaying(t)
-	a.switchMode(modeDouyin)
-	a.switchMode(modeHongguo)
-	waitUntil(t, a, tt, "the drama reopened", func() bool { return a.hg.player != nil && a.hg.player.pl.vp != nil })
-
-	a.refreshOnEnter = true
-	a.switchMode(modeDouyin)
-	a.switchMode(modeHongguo)
-	tt.Frame()
-	if a.hg.player != nil || len(a.hg.stack) != 0 {
-		t.Fatalf("on: player %v, stack %d; want the drama closed", a.hg.player != nil, len(a.hg.stack))
-	}
-}

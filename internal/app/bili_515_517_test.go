@@ -7,10 +7,8 @@ import (
 	"sync"
 	"testing"
 	"time"
-
 	"douyin/internal/bili"
 	"douyin/internal/media"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -175,7 +173,7 @@ func TestBiliDanmakuOverBarsTopEdge(t *testing.T) {
 	open := a.openBiliStream
 	a.openBiliStream = func(ctx context.Context, u string, o media.StreamOptions, f bool) (players, error) {
 		p, err := open(ctx, u, o, f)
-		p.vp = landscapePlayer{p.vp.(*fakeHGVideoPlayer)}
+		p.vp = landscapePlayer{p.vp.(*fakeVideoPlayer)}
 		return p, err
 	}
 	bp := a.bili.player
@@ -189,7 +187,7 @@ func TestBiliDanmakuOverBarsTopEdge(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 
-	fp := bp.pl.vp.(landscapePlayer).fakeHGVideoPlayer
+	fp := bp.pl.vp.(landscapePlayer).fakeVideoPlayer
 	fp.mu.Lock()
 	fp.pos, fp.playing = 10*time.Second, true
 	fp.mu.Unlock()

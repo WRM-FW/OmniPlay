@@ -2,7 +2,6 @@ package app
 
 import (
 	"testing"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -57,12 +56,12 @@ func TestVolumeBoostSettingsRow(t *testing.T) {
 	if !tt.HasText("超 100% 音量增益") || tt.HasText("音量上限选择") {
 		t.Fatalf("off: %q", tt.Texts())
 	}
-	tvClickScrolled(t, a, tt, "超 100% 音量增益开关")
+	clickScrolledDrain(t, a, tt, "超 100% 音量增益开关")
 	tt.Frame()
 	if !a.volumeBoost || a.maxVolume() != 3 || !tt.HasText("音量上限选择") {
 		t.Fatalf("on: boost %v max %v; %q", a.volumeBoost, a.maxVolume(), tt.Texts())
 	}
-	tvClickScrolled(t, a, tt, "500%")
+	clickScrolledDrain(t, a, tt, "500%")
 	tt.Frame()
 	if a.maxVolume() != 5 {
 		t.Fatalf("500%% picked: max %v", a.maxVolume())
@@ -84,7 +83,7 @@ func TestVolumeBoostReachesThePlayer(t *testing.T) {
 		bp := a.bili.player
 		return bp != nil && bp.detailLoaded && bp.pl.vp != nil && bp.pl.vp.Playing()
 	})
-	vp := a.bili.player.pl.vp.(*fakeHGVideoPlayer)
+	vp := a.bili.player.pl.vp.(*fakeVideoPlayer)
 	gain := func() float64 {
 		vp.mu.Lock()
 		defer vp.mu.Unlock()

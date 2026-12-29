@@ -113,7 +113,7 @@ func TestForgetSearchesOlderThanPersists1252(t *testing.T) {
 	}{
 		{"recent", Douyin, 3},
 		{"month-old", Bili, 40},
-		{"year-old", Hongguo, 400},
+		{"year-old", Bili, 400},
 	} {
 		l.now = func() time.Time { return now.AddDate(0, 0, -item.days) }
 		l.RecordSearch(item.text, item.src)

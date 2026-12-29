@@ -5,9 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 

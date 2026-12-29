@@ -8,7 +8,6 @@ import (
 	"image/draw"
 	"io"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/image/webp"
 )

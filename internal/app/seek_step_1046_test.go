@@ -7,20 +7,18 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 
 // biliSeekHarness is 哔哩哔哩 playing a 10-minute video from 2:00 on a
 // player that lands each seek at once.
-func biliSeekHarness(t *testing.T) (*app, *ui.Tester, *fakeHGVideoPlayer) {
+func biliSeekHarness(t *testing.T) (*app, *ui.Tester, *fakeVideoPlayer) {
 	t.Helper()
 	a, tt := newBiliPlayingApp(t, &stubBiliService{})
 	// Its own player first, so that it does not land over the one put in its place.
 	waitUntil(t, a, tt, "video ready", func() bool { bp := a.bili.player; return bp.pl.vp != nil && !bp.loading })
-	vp := &fakeHGVideoPlayer{dur: 10 * time.Minute, pos: 2 * time.Minute, playing: true}
+	vp := &fakeVideoPlayer{dur: 10 * time.Minute, pos: 2 * time.Minute, playing: true}
 	a.bili.player.pl.vp = vp
 	tt.Frame()
 	return a, tt, vp
@@ -85,7 +83,7 @@ func TestSeekStep1046BiliWindow(t *testing.T) {
 	child := newBiliWinTester(bw, 1180, 720)
 	child.Frame()
 	waitMultiWin(t, a, []*ui.Tester{main, child}, "window playing", func() bool { return bw.player != nil && bw.player.pl.vp != nil })
-	vp := bw.player.pl.vp.(*fakeHGVideoPlayer)
+	vp := bw.player.pl.vp.(*fakeVideoPlayer)
 	vp.setPos(time.Minute)
 	a.seekStepSec = 12
 
@@ -114,7 +112,7 @@ func TestSeekStep1046Setting(t *testing.T) {
 	tt := newTester(a)
 	a.openSettings(settingsWatch)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "快进快退快捷键步进")
+	clickScrolledDrain(t, a, tt, "快进快退快捷键步进")
 	tt.Key(0, ui.KeyHome)
 	tt.Frame()
 	if a.seekStep() != time.Second || !tt.HasText("1 秒") {

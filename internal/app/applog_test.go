@@ -308,7 +308,7 @@ func TestFeedbackIssueURLMatchesBugTemplateAndBoundsLength(t *testing.T) {
 			t.Errorf("feedbackPlatformLabel(%q, %q) = %q not found in bug.yml", plat[0], plat[1], lbl)
 		}
 	}
-	for _, m := range append(append([]appMode(nil), builtinModes...), modePlugin) {
+	for _, m := range builtinModes {
 		lbl := feedbackModeLabel(m)
 		if lbl == "" || !strings.Contains(bugTpl, "- "+lbl) {
 			t.Errorf("feedbackModeLabel(%v) = %q not found in bug.yml", m, lbl)
@@ -328,7 +328,7 @@ func TestFeedbackIssueURLMatchesBugTemplateAndBoundsLength(t *testing.T) {
 	}
 	q := parsed.Query()
 	if q.Get("template") != "bug.yml" || q.Get("version") != "0.3.12" || q.Get("platform") != "Windows 10 / 11" ||
-		q.Get("mode") != "哔哩哔哩（MyBili）" || q.Get("os-detail") != "Windows 11 24H2，RTX 4060" {
+		q.Get("mode") != "哔哩哔哩" || q.Get("os-detail") != "Windows 11 24H2，RTX 4060" {
 		t.Fatalf("unexpected prefill query: %v", q)
 	}
 	diagParam := q.Get("diagnostics")
@@ -363,7 +363,7 @@ func TestOpenFeedbackIssueButton(t *testing.T) {
 
 	a := withRoots(&app{
 		pages:           []*page{stub("推荐", 1)},
-		mode:            modeHongguo,
+		mode:            modeBili,
 		settingsOpen:    true,
 		settingsWasOpen: true,
 		settingsPage:    settingsAbout,
@@ -383,7 +383,7 @@ func TestOpenFeedbackIssueButton(t *testing.T) {
 	if len(opened) != 1 || !strings.HasPrefix(opened[0], feedbackIssueBaseURL+"?") {
 		t.Fatalf("opened URLs = %v", opened)
 	}
-	if !strings.Contains(opened[0], "template=bug.yml") || !strings.Contains(opened[0], url.QueryEscape("红果短剧（MyHongguo）")) {
+	if !strings.Contains(opened[0], "template=bug.yml") || !strings.Contains(opened[0], url.QueryEscape("哔哩哔哩")) {
 		t.Fatalf("prefilled URL missing expected params: %s", opened[0])
 	}
 

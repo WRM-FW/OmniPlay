@@ -19,7 +19,6 @@ const (
 	SessionVaultMaxIter    = 10_000_000
 	SessionVaultMinPass    = MinPassphrase
 	SessionVaultMaxBytes   = 32 << 20
-	SessionVaultTVPanPath  = "Douyin/tvbox/pan-cookies.json"
 )
 
 type SessionVaultEnvelope struct {
@@ -52,7 +51,7 @@ type SessionVaultPayload struct {
 }
 
 func IsSessionVaultAllowedPath(rel string) bool {
-	return IsAccountPath(rel) || rel == SessionVaultTVPanPath
+	return IsAccountPath(rel)
 }
 
 func filterSessionVaultItems(items []SessionVaultPlatform) []SessionVaultPlatform {

@@ -3,7 +3,6 @@ package app
 import (
 	"math"
 	"testing"
-
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 )
@@ -19,7 +18,7 @@ func TestTabVolumeKeptOnResume1615(t *testing.T) {
 
 	feed := a.openModeBrowserTab(modeDouyin, false)
 	music := &fakeMusic{}
-	a.pages = []*page{{list: []*slot{{v: dy.Video{ID: "v"}, players: players{vp: &fakeHGVideoPlayer{}, music: music}}}}}
+	a.pages = []*page{{list: []*slot{{v: dy.Video{ID: "v"}, players: players{vp: &fakeVideoPlayer{}, music: music}}}}}
 	a.paused = false
 	a.setBrowserTabVolumeScale(feed.id, 0.5)
 	resumeFeed := func() float64 {
@@ -36,7 +35,7 @@ func TestTabVolumeKeptOnResume1615(t *testing.T) {
 	}
 
 	tab := a.openModeBrowserTab(modeBili, false)
-	vp := &fakeHGVideoPlayer{playing: true}
+	vp := &fakeVideoPlayer{playing: true}
 	bp := &biliPlayer{video: bili.Video{BVID: "BV1"}, pl: players{vp: vp}}
 	a.bili.player = bp
 	a.setBrowserTabVolumeScale(tab.id, 0.25)

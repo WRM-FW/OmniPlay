@@ -10,7 +10,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/hub"
-	"douyin/internal/plugin"
 )
 
 func (a *app) isLocalBookmarked(src hub.Source, id string) bool {
@@ -335,108 +334,5 @@ func (a *app) localBookmarkPillIn(c *ui.Context, key string, it hub.Item, height
 	return false
 }
 
-func pluginPlayerBookmarkItem(p *pluginApp, pl *pluginPlayer) hub.Item {
-	if p == nil || pl == nil || strings.TrimSpace(pl.card.ID) == "" {
-		return hub.Item{}
-	}
-	card := pl.detail.Card
-	if card.Title == "" {
-		card = pl.card
-	}
-	isLive := pl.isLive()
-	title := pluginFirstNonEmpty(card.Title, pl.card.Title, pl.card.ID)
-	poster := pluginFirstNonEmpty(pl.detail.Card.PosterURL, pl.card.PosterURL)
-	kind := pluginFirstNonEmpty(pl.detail.Card.ContentKind, pl.card.ContentKind)
-	author := pluginFirstNonEmpty(pl.detail.EpisodeProgressText, pl.detail.Card.Remarks, pl.card.Remarks, card.Area, pl.card.Area)
-	it := hub.Item{
-		Source:      p.hubSource(),
-		ID:          strings.TrimSpace(pl.card.ID),
-		Title:       title,
-		Author:      author,
-		Cover:       poster,
-		ContentKind: kind,
-		Live:        isLive,
-	}
-	if !isLive {
-		it.Episode = pl.currentEpisodeNum()
-		it.EpisodeTitle = pl.currentEpisodeTitle()
-		it.Duration = pl.duration()
-		it.Progress = pl.currentPos()
-	}
-	return it
-}
 
-func pluginNoteBookmarkItem(p *pluginApp, card plugin.CatalogCard, detail *plugin.WorkDetail, st *pluginNoteState) hub.Item {
-	if p == nil || strings.TrimSpace(card.ID) == "" {
-		return hub.Item{}
-	}
-	title := card.Title
-	poster := card.PosterURL
-	kind := card.ContentKind
-	author := ""
-	if len(card.Actors) > 0 {
-		author = card.Actors[0]
-	}
-	if detail != nil {
-		title = pluginFirstNonEmpty(detail.Card.Title, title)
-		poster = pluginFirstNonEmpty(detail.Card.PosterURL, poster)
-		kind = pluginFirstNonEmpty(detail.Card.ContentKind, kind)
-		if author == "" && len(detail.Card.Actors) > 0 {
-			author = detail.Card.Actors[0]
-		}
-	}
-	if st != nil {
-		author = pluginFirstNonEmpty(st.social.AuthorName, author)
-	}
-	return hub.Item{
-		Source:      p.hubSource(),
-		ID:          strings.TrimSpace(card.ID),
-		Title:       pluginFirstNonEmpty(title, card.ID),
-		Author:      author,
-		Cover:       poster,
-		ContentKind: kind,
-	}
-}
 
-func (a *app) tvPlayerBookmarkItem(tp *tvPlayer) hub.Item {
-	if tp == nil {
-		return hub.Item{}
-	}
-	if tp.live {
-		name := strings.TrimSpace(tp.channel.Name)
-		if name == "" {
-			return hub.Item{}
-		}
-		id := tvHubEncodeLiveID(tp.channel.Group, name)
-		if a.tv != nil {
-			a.tv.rememberLiveChannel(id, tp.channel)
-		}
-		return hub.Item{
-			Source: hub.TVBox,
-			ID:     id,
-			Title:  name,
-			Author: tvJoin("直播", tp.channel.Group),
-			Cover:  tp.channel.Logo,
-			Live:   true,
-		}
-	}
-	if strings.TrimSpace(tp.site.Key) == "" || strings.TrimSpace(tp.vod.ID) == "" {
-		return hub.Item{}
-	}
-	ep, _ := tp.episode()
-	epIdx := tp.vodEpisodeIndex()
-	epNum := 0
-	if epIdx >= 0 {
-		epNum = epIdx + 1
-	}
-	return hub.Item{
-		Source:   hub.TVBox,
-		ID:       tvHubEncodeID(tp.site.Key, tp.vod.ID),
-		Episode:  epNum,
-		Title:    tp.title(),
-		Author:   tvJoin(tp.site.Name, ep.Name),
-		Cover:    tvFirst(tp.vod.CoverURL, tp.detail.Vod.CoverURL),
-		Duration: tp.duration(),
-		Progress: tp.currentPos(),
-	}
-}

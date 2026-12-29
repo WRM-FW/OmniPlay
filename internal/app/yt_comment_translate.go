@@ -5,9 +5,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/yt"
 )
 

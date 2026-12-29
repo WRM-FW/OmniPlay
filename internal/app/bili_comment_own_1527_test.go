@@ -7,9 +7,7 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 

@@ -16,12 +16,7 @@ func TestUIFontResolveAndFallback(t *testing.T) {
 		prefix string
 	}{
 		{"system-ui", systemUIFont},
-		{"HarmonyOS Sans SC", "HarmonyOS Sans SC, HarmonyOS Sans"},
-		{"harmonyos sans sc", "HarmonyOS Sans SC, HarmonyOS Sans"},
-		{"MiSans", "MiSans, MiSans VF, MiSans Normal"},
-		{"LXGW WenKai", "LXGW WenKai, 霞鹜文楷, LXGW WenKai Screen"},
-		{"Noto Sans SC", "Noto Sans SC, Noto Sans CJK SC, Source Han Sans SC, Source Han Sans CN, 思源黑体"},
-		{"PingFang SC", "PingFang SC, PingFang, PingFangSC, 苹方-简, Hiragino Sans GB"},
+		{"Segoe UI Variable Text", "Segoe UI Variable Text"},
 		{"Microsoft YaHei UI", "Microsoft YaHei UI, Microsoft YaHei"},
 		{"  Sarasa Gothic SC  ", "Sarasa Gothic SC"},
 		{"Maple Mono NF CN, Segoe UI", "Maple Mono NF CN, Segoe UI"},
@@ -30,13 +25,8 @@ func TestUIFontResolveAndFallback(t *testing.T) {
 		if !strings.HasPrefix(got, tc.prefix) {
 			t.Errorf("resolveUIFont(%q) = %q, want prefix %q", tc.choice, got, tc.prefix)
 		}
-		if !strings.Contains(got, "system-ui") {
-			t.Errorf("resolveUIFont(%q) = %q, missing system-ui fallback", tc.choice, got)
-		}
-		// #560: explicit presets and custom fonts fall back to systemUIFont,
-		// never silently hijacking into MiSans / HarmonyOS from appFont.
-		if !strings.EqualFold(tc.choice, "MiSans") && strings.Contains(got, "MiSans") {
-			t.Errorf("resolveUIFont(%q) = %q, must not fall back into MiSans", tc.choice, got)
+		if !strings.Contains(got, "Microsoft YaHei") {
+			t.Errorf("resolveUIFont(%q) = %q, missing system fallback", tc.choice, got)
 		}
 	}
 }
@@ -48,57 +38,16 @@ func TestUIFontInstalledDetectionAndVariants(t *testing.T) {
 	// Simulate Windows PC with MiSans + Microsoft YaHei UI installed, no HarmonyOS or PingFang.
 	winInstalled := []string{"Segoe UI", "Microsoft YaHei UI", "MiSans"}
 
-	if res := resolveUIFontWithInstalled("HarmonyOS Sans SC", winInstalled); !res.missing || res.matched != "" || strings.Contains(res.stack, "MiSans") {
-		t.Fatalf("missing HarmonyOS unexpected: %+v", res)
+	if res := resolveUIFontWithInstalled("Sarasa Gothic SC", winInstalled); !res.missing || res.matched != "" || strings.Contains(res.stack, "MiSans") {
+		t.Fatalf("missing custom font unexpected: %+v", res)
 	}
-	if res := resolveUIFontWithInstalled("PingFang SC", winInstalled); !res.missing || res.matched != "" || strings.Contains(res.stack, "MiSans") {
-		t.Fatalf("missing PingFang unexpected: %+v", res)
-	}
-	if res := resolveUIFontWithInstalled("MiSans", winInstalled); res.missing || res.matched != "MiSans" {
-		t.Fatalf("installed MiSans unexpected: %+v", res)
+	if res := resolveUIFontWithInstalled("Microsoft YaHei UI", winInstalled); res.missing || res.matched != "Microsoft YaHei UI" {
+		t.Fatalf("installed YaHei unexpected: %+v", res)
 	}
 	if res := resolveUIFontWithInstalled("system-ui", winInstalled); res.missing || strings.Contains(res.stack, "MiSans") {
 		t.Fatalf("system-ui preset unexpected: %+v", res)
 	}
 
-	// Single-weight Windows PingFang pack registered as "PingFang SC Regular" / "PingFang SC Bold".
-	variantInstalled := []string{"Segoe UI", "Microsoft YaHei UI", "PingFang SC Bold", "PingFang SC Regular", "MiSans"}
-	res := resolveUIFontWithInstalled("PingFang SC", variantInstalled)
-	if res.missing || res.matched != "PingFang SC Regular" || !strings.HasPrefix(res.stack, "PingFang SC Regular, ") {
-		t.Fatalf("PingFang variant discovery failed: %+v", res)
-	}
-
-	// Non-ASCII custom name (localized DirectWrite family) is not falsely flagged missing.
-	if res := resolveUIFontWithInstalled("苹方-简", winInstalled); res.missing {
-		t.Fatalf("localized custom font should not be flagged missing: %+v", res)
-	}
-
-	// Settings UI shows missing-font warning and toast when picking an uninstalled preset.
-	p := stub("推荐", 1)
-	a := withRoots(&app{
-		pages:        []*page{p},
-		settingsOpen: true,
-		uiFontListFn: func() []string { return winInstalled },
-	})
-	tt := newTester(a)
-	if err := tt.Click("外观与窗口"); err != nil {
-		t.Fatalf("open 外观与窗口: %v", err)
-	}
-	tt.Frame()
-	if err := tt.Click("界面字体选择"); err != nil {
-		t.Fatalf("open font select: %v", err)
-	}
-	tt.Frame()
-	if err := tt.Click("HarmonyOS Sans SC"); err != nil {
-		t.Fatalf("pick HarmonyOS Sans SC: %v; texts=%q", err, tt.Texts())
-	}
-	tt.Frame()
-	if !tt.HasText("系统未安装「HarmonyOS Sans SC」，已回退到系统默认字体") {
-		t.Fatalf("expected missing font toast, texts=%q", tt.Texts())
-	}
-	if !tt.HasText("未安装所选字体，暂用系统字体。安装后重启应用即可使用") {
-		t.Fatalf("expected missing font hint row description, texts=%q", tt.Texts())
-	}
 }
 
 func TestUIFontSettingsPersistence(t *testing.T) {
@@ -112,16 +61,16 @@ func TestUIFontSettingsPersistence(t *testing.T) {
 	}
 
 	// Preset round-trip
-	a.setUIFont("HarmonyOS Sans SC")
+	a.setUIFont("Microsoft YaHei UI")
 	if err := a.flushSettings(); err != nil {
 		t.Fatal(err)
 	}
 	b := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	b.loadSettings(file)
-	if b.uiFont != "HarmonyOS Sans SC" || b.uiFontCustom || b.uiFontSelectLabel() != "HarmonyOS Sans SC" {
+	if b.uiFont != "Microsoft YaHei UI" || b.uiFontCustom || b.uiFontSelectLabel() != "微软雅黑" {
 		t.Fatalf("reloaded preset = %q custom=%v label=%q", b.uiFont, b.uiFontCustom, b.uiFontSelectLabel())
 	}
-	if !strings.HasPrefix(b.effectiveUIFont(), "HarmonyOS Sans SC") {
+	if !strings.HasPrefix(b.effectiveUIFont(), "Microsoft YaHei UI") {
 		t.Fatalf("effectiveUIFont = %q", b.effectiveUIFont())
 	}
 
@@ -169,11 +118,11 @@ func TestUIFontSettingsUIAndCustomInput(t *testing.T) {
 		t.Fatalf("open font select: %v", err)
 	}
 	tt.Frame()
-	if err := tt.Click("霞鹜文楷"); err != nil {
-		t.Fatalf("pick 霞鹜文楷: %v; texts=%q", err, tt.Texts())
+	if err := tt.Click("微软雅黑"); err != nil {
+		t.Fatalf("pick 微软雅黑: %v; texts=%q", err, tt.Texts())
 	}
 	tt.Frame()
-	if a.uiFont != "LXGW WenKai" || a.uiFontCustom || !strings.HasPrefix(a.effectiveUIFont(), "LXGW WenKai") {
+	if a.uiFont != "Microsoft YaHei UI" || a.uiFontCustom || !strings.HasPrefix(a.effectiveUIFont(), "Microsoft YaHei UI") {
 		t.Fatalf("after preset pick: font=%q custom=%v eff=%q", a.uiFont, a.uiFontCustom, a.effectiveUIFont())
 	}
 

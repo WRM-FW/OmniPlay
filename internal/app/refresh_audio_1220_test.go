@@ -3,7 +3,6 @@ package app
 import (
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
 )
 
@@ -13,7 +12,7 @@ func TestRefreshHistoryStopsTheVideoPlaying1220(t *testing.T) {
 	t.Parallel()
 	p := &page{title: "推荐", done: true}
 	p.restart = func() dy.Pager[dy.Video] { return func() ([]dy.Video, error) { return nil, nil } }
-	fp := &fakeHGVideoPlayer{playing: true, pos: 33 * time.Second, dur: time.Minute}
+	fp := &fakeVideoPlayer{playing: true, pos: 33 * time.Second, dur: time.Minute}
 	playing := &slot{v: dy.Video{ID: "old"}, players: players{vp: fp}}
 	p.list, p.idx = []*slot{{v: dy.Video{ID: "first"}}, playing}, 1
 	a := withRoots(&app{pages: []*page{p}, mode: modeDouyin, refreshSavesProgress: true})

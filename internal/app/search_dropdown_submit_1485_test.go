@@ -6,9 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/hub"
 )
 
@@ -21,36 +19,29 @@ func TestSearchEnterClosesDropdown1485(t *testing.T) {
 		mode      appMode
 	}{
 		{"douyin", "搜索", modeDouyin},
-		{"hongguo", "搜索", modeHongguo},
 		{"bili", "搜索", modeBili},
 		{"youtube", "搜索 YouTube", modeYouTube},
-		{"renren", "搜索人人视频", modeRenren},
-		{"fanqie", "搜索番茄小说", modeFanqie},
-		{"ximalaya", "搜索喜马拉雅", modeXimalaya},
-		{"plugin", "搜索懂片帝", pluginMode("dongpian")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newHubApp(t)
 			a.c = guessClient(t, &guessWeb{})
-			t.Cleanup(func() {
-				a.pluginsClose()
-				a.fqClose()
-				a.hgClose()
-				a.biliClose()
-				a.rrClose()
-			})
+			t.Cleanup(a.biliClose)
 			a.hub.RecordSearch("狗狗", hub.Douyin) // without words, 抖音's dropdown needs a recent search to show
 			tt := newTester(a)
 			tt.SetSize(1280, 820)
 			a.switchMode(tc.mode)
 			tt.Frame()
-			if tc.mode == modeHongguo { // 引力场 has a popover of its own
-				a.hgSelectRoot(hgRootDiscover)
-				tt.Frame()
+			// Click the input itself: a wide Douyin field's 搜索 button also
+			// shows 搜索, and Click(box) lands on the button, not the input.
+			clickBox := func() {
+				t.Helper()
+				field, ok := tt.Access(tc.box)
+				if !ok {
+					t.Fatalf("no %q field: %q", tc.box, tt.Texts())
+				}
+				tt.ClickAt(field.Bounds.X+20, field.Bounds.Y+field.Bounds.H/2)
 			}
-			if err := tt.Click(tc.box); err != nil {
-				t.Fatalf("%v: %q", err, tt.Texts())
-			}
+			clickBox()
 			tt.Type("猫猫")
 			tt.Frame()
 			if !tt.HasText(everywhere) {
@@ -64,9 +55,7 @@ func TestSearchEnterClosesDropdown1485(t *testing.T) {
 			if tt.HasText(everywhere) || tt.Focused(tc.box) {
 				t.Fatalf("after Enter: dropdown %v, box focused %v", tt.HasText(everywhere), tt.Focused(tc.box))
 			}
-			if err := tt.Click(tc.box); err != nil {
-				t.Fatal(err)
-			}
+			clickBox()
 			tt.Frame()
 			if !tt.HasText(everywhere) {
 				t.Fatalf("a press on the box did not open the dropdown again: %q", tt.Texts())
@@ -124,26 +113,3 @@ func TestLateSuggestionsLeaveDropdownClosed1485(t *testing.T) {
 	}
 }
 
-// Picking one of 喜马拉雅's hot words closes the dropdown, as a pick does in
-// every other mode.
-func TestXMHotWordClosesDropdown1485(t *testing.T) {
-	a, tt, _, _ := newXMTestApp(t, nil)
-	a.switchMode(modeXimalaya)
-	tt.Frame()
-	a.xm.hotWords = []string{"三体广播剧"}
-	for _, typed := range []string{"", "三体"} {
-		a.query, a.xm.stack = typed, nil
-		tt.Frame()
-		if err := tt.Click("搜索喜马拉雅"); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
-		if err := tt.Click("三体广播剧"); err != nil {
-			t.Fatalf("typed %q: %v", typed, err)
-		}
-		tt.Frame()
-		if a.query != "三体广播剧" || tt.Focused("搜索喜马拉雅") {
-			t.Fatalf("typed %q: query %q, box still focused %v", typed, a.query, tt.Focused("搜索喜马拉雅"))
-		}
-	}
-}

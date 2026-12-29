@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -48,7 +47,7 @@ func TestPipSeeThrough1725(t *testing.T) {
 	}
 	a.openSettings(settingsLook)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "小窗透明度滑块")
+	clickScrolledDrain(t, a, tt, "小窗透明度滑块")
 	shot(t, tt, "pip-see-through-settings.png")
 	tt.Key(0, ui.KeyEnd)
 	tt.Frame()

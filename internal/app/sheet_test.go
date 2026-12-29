@@ -16,7 +16,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
 	"douyin/internal/tiktok"
 	"github.com/egoist/mygo/ui"

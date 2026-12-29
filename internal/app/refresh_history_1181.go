@@ -2,10 +2,8 @@ package app
 
 import (
 	"douyin/internal/bili"
-	"douyin/internal/hg"
 	"douyin/internal/yt"
 
-	"github.com/egoist/mygo/ui"
 )
 
 // Refresh history keeps the list state that a refresh replaced. It is attached
@@ -129,7 +127,6 @@ func (a *app) clearRefreshHistories() {
 	}
 	seenBili := map[*biliApp]bool{}
 	seenYT := map[*ytApp]bool{}
-	seenHG := map[*hgApp]bool{}
 	clearBili := func(b *biliApp) {
 		if b != nil && !seenBili[b] {
 			seenBili[b] = true
@@ -142,15 +139,8 @@ func (a *app) clearRefreshHistories() {
 			y.refreshBack, y.refreshForward = nil, nil
 		}
 	}
-	clearHG := func(h *hgApp) {
-		if h != nil && !seenHG[h] {
-			seenHG[h] = true
-			h.refreshBack, h.refreshForward = nil, nil
-		}
-	}
 	clearBili(a.bili)
 	clearYT(a.yt)
-	clearHG(a.hg)
 	for _, t := range a.browser.tabs {
 		if t == nil {
 			continue
@@ -168,7 +158,6 @@ func (a *app) clearRefreshHistories() {
 		}
 		clearBili(t.bili)
 		clearYT(t.yt)
-		clearHG(t.hg)
 	}
 }
 
@@ -470,163 +459,9 @@ func (a *app) ytRefreshHistoryGoForward() bool {
 	return true
 }
 
-type hgRefreshSnapshot struct {
-	root        hgRootKind
-	discChannel string
-	orbit       hgOrbitState
-	discover    *hgSeriesList
 
-	rankContent string
-	rankBoard   string
-	rankItems   []hg.RankItem
-	rankSeen    map[string]bool
-	rankCursor  string
-	rankHasMore bool
-	rankLoaded  bool
-	rankList    ui.ListState
 
-	filterGenre  string
-	filterResult *hgSeriesList
-	newDate      string
-	newResult    *hgSeriesList
 
-	trackList          ui.ListState
-	trackWaterfallList ui.ListState
-	resWaterfallList   ui.ListState
-}
 
-func cloneHGSeriesList(src *hgSeriesList) *hgSeriesList {
-	if src == nil {
-		return nil
-	}
-	copy := *src
-	copy.items = append([]hg.Series(nil), src.items...)
-	copy.seen = map[string]bool{}
-	for key, value := range src.seen {
-		copy.seen[key] = value
-	}
-	copy.ahead = append([]hg.Series(nil), src.ahead...)
-	return &copy
-}
 
-func captureHGRefreshSnapshot(h *hgApp) (hgRefreshSnapshot, bool) {
-	if h == nil || h.top() != nil {
-		return hgRefreshSnapshot{}, false
-	}
-	s := hgRefreshSnapshot{
-		root:               h.root,
-		discChannel:        h.discChannel,
-		orbit:              h.orbit,
-		rankContent:        h.rankContent,
-		rankBoard:          h.rankBoard,
-		rankItems:          append([]hg.RankItem(nil), h.rankItems...),
-		rankSeen:           map[string]bool{},
-		rankCursor:         h.rankCursor,
-		rankHasMore:        h.rankHasMore,
-		rankLoaded:         h.rankLoaded,
-		rankList:           h.rankList,
-		filterGenre:        h.filterGenre,
-		filterResult:       cloneHGSeriesList(h.filterResult),
-		newDate:            h.newDate,
-		newResult:          cloneHGSeriesList(h.newResult),
-		trackList:          h.trackList,
-		trackWaterfallList: h.trackWaterfallList,
-		resWaterfallList:   h.resWaterfallList,
-	}
-	for key, value := range h.rankSeen {
-		s.rankSeen[key] = value
-	}
-	if h.root == hgRootDiscover {
-		s.discover = cloneHGSeriesList(h.discoverList(h.discChannel))
-	}
-	return s, true
-}
 
-func (a *app) pushHGRefreshSnapshot(h *hgApp) {
-	if !a.refreshSavesProgress {
-		return
-	}
-	snapshot, ok := captureHGRefreshSnapshot(h)
-	if !ok {
-		return
-	}
-	h.refreshBack = append(h.refreshBack, snapshot)
-	h.refreshForward = nil
-	if len(h.refreshBack) > maxRefreshSnapshots {
-		h.refreshBack = h.refreshBack[1:]
-	}
-}
-
-func restoreHGRefreshSnapshot(h *hgApp, snapshot hgRefreshSnapshot) {
-	if h == nil {
-		return
-	}
-	h.root = snapshot.root
-	h.discChannel = snapshot.discChannel
-	h.orbit = snapshot.orbit
-	h.rankContent = snapshot.rankContent
-	h.rankBoard = snapshot.rankBoard
-	h.rankItems = append([]hg.RankItem(nil), snapshot.rankItems...)
-	h.rankSeen = map[string]bool{}
-	for key, value := range snapshot.rankSeen {
-		h.rankSeen[key] = value
-	}
-	h.rankCursor = snapshot.rankCursor
-	h.rankHasMore = snapshot.rankHasMore
-	h.rankLoaded = snapshot.rankLoaded
-	h.rankList = snapshot.rankList
-	h.filterGenre = snapshot.filterGenre
-	h.filterResult = cloneHGSeriesList(snapshot.filterResult)
-	h.newDate = snapshot.newDate
-	h.newResult = cloneHGSeriesList(snapshot.newResult)
-	h.trackList = snapshot.trackList
-	h.trackWaterfallList = snapshot.trackWaterfallList
-	h.resWaterfallList = snapshot.resWaterfallList
-	if snapshot.discover != nil {
-		if h.discPages == nil {
-			h.discPages = map[string]*hgSeriesList{}
-		}
-		h.discPages[snapshot.discChannel] = cloneHGSeriesList(snapshot.discover)
-	}
-}
-
-func (a *app) hgRefreshHistoryGoBack() bool {
-	h := a.hg
-	if !a.refreshSavesProgress || h == nil || h.top() != nil || len(h.refreshBack) == 0 {
-		return false
-	}
-	current, ok := captureHGRefreshSnapshot(h)
-	if !ok {
-		return false
-	}
-	last := len(h.refreshBack) - 1
-	restored := h.refreshBack[last]
-	h.refreshBack = h.refreshBack[:last]
-	h.refreshForward = append(h.refreshForward, current)
-	restoreHGRefreshSnapshot(h, restored)
-	a.hgEnsureActiveLoaded()
-	a.redraw()
-	return true
-}
-
-func (a *app) hgRefreshHistoryGoForward() bool {
-	h := a.hg
-	if !a.refreshSavesProgress || h == nil || h.top() != nil || len(h.refreshForward) == 0 {
-		return false
-	}
-	current, ok := captureHGRefreshSnapshot(h)
-	if !ok {
-		return false
-	}
-	last := len(h.refreshForward) - 1
-	restored := h.refreshForward[last]
-	h.refreshForward = h.refreshForward[:last]
-	h.refreshBack = append(h.refreshBack, current)
-	if len(h.refreshBack) > maxRefreshSnapshots {
-		h.refreshBack = h.refreshBack[1:]
-	}
-	restoreHGRefreshSnapshot(h, restored)
-	a.hgEnsureActiveLoaded()
-	a.redraw()
-	return true
-}

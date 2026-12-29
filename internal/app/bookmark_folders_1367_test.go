@@ -7,10 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
 	"douyin/internal/hub"
-	"douyin/internal/plugin"
 )
 
 func clickAll(t *testing.T, tt interface {
@@ -32,9 +30,8 @@ func clickAll(t *testing.T, tt interface {
 // bookmarks (#1367).
 func TestBookmarkFolders1367(t *testing.T) {
 	a := newHubApp(t)
-	hub.RegisterSource("xhs", "小红书")
 	a.hub.SaveBookmark(hub.Item{Source: hub.Bili, ID: "BV1", Title: "B站视频", Duration: time.Minute})
-	a.hub.SaveBookmark(hub.Item{Source: "xhs", ID: "n1", Title: "小红书图文", ContentKind: plugin.ContentKindGallery})
+	a.hub.SaveBookmark(hub.Item{Source: hub.TikTok, ID: "n1", Title: "TikTok图文", ContentKind: "gallery"})
 	a.hub.SaveBookmark(hub.Item{Source: hub.Douyin, ID: "1", Title: "抖音旧图文"})
 	a.hub.SaveBookmark(hub.Item{Source: hub.Douyin, ID: "2", Title: "抖音视频", Duration: time.Minute})
 	tt := newTester(a)
@@ -43,7 +40,7 @@ func TestBookmarkFolders1367(t *testing.T) {
 	tt.Frame()
 	shows := func(when string, want ...string) {
 		t.Helper()
-		for _, title := range []string{"B站视频", "小红书图文", "抖音旧图文", "抖音视频"} {
+		for _, title := range []string{"B站视频", "TikTok图文", "抖音旧图文", "抖音视频"} {
 			if in := strings.Contains(strings.Join(want, "\n"), title); tt.HasText(title) != in {
 				t.Fatalf("%s: %q shown = %v; texts=%q", when, title, !in, tt.Texts())
 			}
@@ -57,7 +54,7 @@ func TestBookmarkFolders1367(t *testing.T) {
 	if fs := a.hub.Folders(); len(fs) != 1 || fs[0].Name != "a" || len(fs[0].Items) != 1 {
 		t.Fatalf("folders = %+v", fs)
 	}
-	for _, title := range []string{"小红书图文", "抖音旧图文"} {
+	for _, title := range []string{"TikTok图文", "抖音旧图文"} {
 		clickAll(t, tt, "选择本地收藏夹 "+title)
 		id := a.hub.Folders()[0].ID
 		if a.bookmarkPick.selected[id] {
@@ -68,7 +65,7 @@ func TestBookmarkFolders1367(t *testing.T) {
 	}
 
 	clickAll(t, tt, "只看图文")
-	shows("图文", "小红书图文", "抖音旧图文")
+	shows("图文", "TikTok图文", "抖音旧图文")
 	clickAll(t, tt, "只看视频")
 	shows("视频", "B站视频", "抖音视频")
 	clickAll(t, tt, "a")
@@ -92,25 +89,7 @@ func TestBookmarkFolders1367(t *testing.T) {
 	if len(a.hub.Folders()) != 0 {
 		t.Fatal("folder not deleted")
 	}
-	shows("after deleting the folder", "B站视频", "小红书图文", "抖音旧图文", "抖音视频")
-}
-
-// A work of a plugin that is not installed says so and stays on the panel,
-// rather than being asked of 抖音.
-func TestBookmarkOfMissingPlugin1367(t *testing.T) {
-	a := newHubApp(t)
-	a.hub.SaveBookmark(hub.Item{Source: "gone-plugin", ID: "n1", Title: "没有插件的笔记"})
-	tt := newTester(a)
-	tt.SetSize(1280, 820)
-	a.openHubBookmarks()
-	tt.Frame()
-	clickAll(t, tt, "没有插件的笔记")
-	if !a.hubUI.open || a.mode != modeDouyin {
-		t.Fatalf("open=%v mode=%v", a.hubUI.open, a.mode)
-	}
-	if !tt.HasText("「gone-plugin」插件没有启用，在「设置 → 插件市场」安装后就能打开") {
-		t.Fatalf("no explanation: %q", tt.Texts())
-	}
+	shows("after deleting the folder", "B站视频", "TikTok图文", "抖音旧图文", "抖音视频")
 }
 
 func TestDouyinBookmarkKind1367(t *testing.T) {
@@ -120,7 +99,7 @@ func TestDouyinBookmarkKind1367(t *testing.T) {
 		want string
 	}{
 		{dy.Video{ID: "v", PlayURL: "https://x/v.mp4", Duration: time.Second}, "video"},
-		{dy.Video{ID: "p", AwemeType: 68, Album: &dy.PhotoAlbum{Photos: []dy.Photo{{URL: "https://x/1.jpg"}}}}, plugin.ContentKindGallery},
+		{dy.Video{ID: "p", AwemeType: 68, Album: &dy.PhotoAlbum{Photos: []dy.Photo{{URL: "https://x/1.jpg"}}}}, "gallery"},
 	} {
 		s := &slot{v: tc.v}
 		a.toggleDouyinLocalBookmark(s)
@@ -138,13 +117,12 @@ func TestBookmarkFoldersShot1367(t *testing.T) {
 		t.Skip("no DY_HUB_SHOT")
 	}
 	a := newHubApp(t)
-	hub.RegisterSource("xhs", "小红书")
 	items := []hub.Item{
 		{Source: hub.Douyin, ID: "d1", Title: "猫猫大战扫地机器人，全程高能", Author: "喵星日常", Cover: "tall:#e07a5f", Duration: 45 * time.Second},
 		{Source: hub.Bili, ID: "BV1", Title: "【4K】这可能是今年最好的动画短片，看完久久不能平静", Author: "动画研究所", Cover: "wide:#3d5a80", Duration: 12 * time.Minute, Progress: 3 * time.Minute},
-		{Source: "xhs", ID: "n1", Title: "京都赏樱攻略：三天两夜怎么走", Author: "旅行家", Cover: "poster:#ef476f", ContentKind: "gallery"},
+		{Source: hub.TikTok, ID: "n1", Title: "京都赏樱攻略：三天两夜怎么走", Author: "旅行家", Cover: "poster:#ef476f", ContentKind: "gallery"},
 		{Source: hub.Douyin, ID: "d2", Title: "胶片里的老城", Author: "旅行日记", Cover: "tall:#457b9d", ContentKind: "gallery"},
-		{Source: "gone-plugin", ID: "g1", Title: "插件卸载后留下的收藏", Author: "作者", Cover: "poster:#6d597a"},
+		{Source: hub.Bili, ID: "BV2", Title: "稍后再看的 B站视频", Author: "作者", Cover: "poster:#6d597a", Duration: 9 * time.Minute},
 		{Source: hub.YouTube, ID: "yt1", Title: "How CPUs work, explained simply", Author: "Tech Explained", Cover: "wide:#264653", Duration: 18 * time.Minute},
 	}
 	fa, _ := a.hub.CreateFolder("a")
@@ -226,6 +204,7 @@ func TestBiliPlayerLocalBookmark1367(t *testing.T) {
 	tt.Move(300, 300)
 	shot("narrow")
 	a.biliWatchLayout = "immersive"
+	a.biliOpenPanel(a.bili.player, true) // the drawer starts shut at the test width
 	tt.SetSize(1280, 800)
 	tt.Frame()
 	clickAll(t, tt, "详情")

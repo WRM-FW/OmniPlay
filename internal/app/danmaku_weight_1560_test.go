@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
 )
 
@@ -30,7 +29,7 @@ func TestDanmakuWeight1560(t *testing.T) {
 	tt.Frame()
 	a.openSettings(settingsWatch)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "较粗")
+	clickScrolledDrain(t, a, tt, "较粗")
 	tt.Frame()
 	if got := a.danmakuStyle().Weight; got != 600 {
 		t.Fatalf("较粗 in 设置: %d", got)

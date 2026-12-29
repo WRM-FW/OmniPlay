@@ -4,12 +4,8 @@ import (
 	"fmt"
 	"testing"
 	"time"
-
 	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/hg"
-	"douyin/internal/rr"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -103,106 +99,8 @@ func TestBiliLiveDanmakuTrimPrunesField(t *testing.T) {
 	}
 }
 
-func TestDanmakuClearCanvasesOnModeSwitchAndStop(t *testing.T) {
-	t.Parallel()
-	a, _, _ := newBiliTestApp(t, &stubBiliService{})
-	seedCaches := func() {
-		sh := a.danmakuText("测试弹幕画布释放")
-		if a.dmSprites.m == nil {
-			a.dmSprites.m = map[any]*dmSprite{}
-		}
-		a.dmSprites.m[sh] = &dmSprite{sh: sh}
-		a.danmakuBadge(2)
-		a.danmakuBadge(12)
-		if len(a.dmSprites.m) == 0 || len(a.dmBadges) == 0 {
-			t.Fatal("failed to seed dmSprites and dmBadges")
-		}
-	}
-	assertCleared := func(what string) {
-		t.Helper()
-		if len(a.dmSprites.m) != 0 {
-			t.Fatalf("%s left %d dmSprites retained", what, len(a.dmSprites.m))
-		}
-		if len(a.dmBadges) != 0 {
-			t.Fatalf("%s left %d dmBadges retained", what, len(a.dmBadges))
-		}
-	}
-
-	// Direct clearDanmakuCanvases clears both sprites and badges.
-	seedCaches()
-	a.clearDanmakuCanvases()
-	assertCleared("clearDanmakuCanvases")
-
-	// Switching modes clears both sprites and badges.
-	seedCaches()
-	a.switchMode(modeBili)
-	assertCleared("switchMode")
-
-	// Stopping players clears both sprites and badges.
-	seedCaches()
-	a.biliStopPlayer()
-	assertCleared("biliStopPlayer")
-
-	seedCaches()
-	a.biliStopLive()
-	assertCleared("biliStopLive")
-
-	seedCaches()
-	a.rrStopPlayer()
-	assertCleared("rrStopPlayer")
-
-	seedCaches()
-	a.hgStopPlayer()
-	assertCleared("hgStopPlayer")
-}
-
-func TestHGFeedReplacementReleasesDanmakuCanvases(t *testing.T) {
-	t.Parallel()
-	comments := []hg.Danmaku{
-		{At: time.Second, Text: "重叠弹幕"},
-		{At: 1100 * time.Millisecond, Text: "重叠弹幕"},
-	}
-	old := &hgPlayer{
-		series:   hg.Series{ID: "old"},
-		episodes: []hg.Episode{{ID: "old-ep"}},
-		feed:     true,
-		pl:       players{vp: &fakeHGVideoPlayer{dur: time.Minute, pos: 2 * time.Second}},
-		danmaku:  comments,
-	}
-	a := withRoots(&app{mode: modeHongguo, pages: []*page{stub("feed", 1)}, hg: &hgApp{player: old}})
-	now := time.Now()
-	a.now = func() time.Time { return now }
-	tt := ui.NewTesterWith(func(c *ui.Context) { a.hgStage(c, a.hg, a.hg.player) }, 640, 360, ui.TesterOptions{Now: now})
-	a.now = tt.Now
-	sh := a.danmakuText(comments[0].Text)
-	badgeKey := dmBadgeKey{n: 2, size: a.danmakuStyle().Size}
-	sprite, badge := a.dmSprites.m[sh], a.dmBadges[badgeKey]
-	if sprite == nil || sprite.cv == nil || badge == nil || badge.cv == nil {
-		t.Fatal("first drama did not paint sprite and badge canvases")
-	}
-
-	a.hgFeedOpen(hg.Series{ID: "next"})
-	next := a.hg.player
-	if next == old || next.series.ID != "next" || !next.feed {
-		t.Fatal("刷剧 did not replace the drama player")
-	}
-	if len(a.dmSprites.m) != 0 || len(a.dmBadges) != 0 {
-		t.Errorf("replacing the drama retained %d sprites and %d badges", len(a.dmSprites.m), len(a.dmBadges))
-	}
-
-	next.episodes = []hg.Episode{{ID: "next-ep"}}
-	next.pl.vp = &fakeHGVideoPlayer{dur: time.Minute, pos: 2 * time.Second}
-	next.danmaku = comments
-	tt.Frame()
-	newSprite, newBadge := a.dmSprites.m[sh], a.dmBadges[badgeKey]
-	if newSprite == nil || newSprite.cv == nil || newSprite.cv == sprite.cv ||
-		newBadge == nil || newBadge.cv == nil || newBadge.cv == badge.cv {
-		t.Fatal("the new drama did not paint with fresh sprite and badge canvases")
-	}
-}
-
 // delayedSeekPlayer keeps the pre-seek clock visible until the test completes the seek.
-type delayedSeekPlayer struct{ fakeHGVideoPlayer }
+type delayedSeekPlayer struct{ fakeVideoPlayer }
 
 func (p *delayedSeekPlayer) Seek(target time.Duration) {
 	p.mu.Lock()
@@ -216,96 +114,6 @@ func (p *delayedSeekPlayer) completeSeek() {
 	defer p.mu.Unlock()
 	p.pos = p.seeks[len(p.seeks)-1]
 	p.seeking = false
-}
-
-func TestLongVideoReplayResetsDanmakuLanes(t *testing.T) {
-	t.Parallel()
-	const end = 12 * time.Minute
-	opening := dy.Danmaku{At: time.Second, Text: "片头弹幕"}
-	comments := []dy.Danmaku{opening}
-	for i := range 24 { // more than the 640×360 layer's lanes
-		comments = append(comments, dy.Danmaku{At: end - time.Second, Text: fmt.Sprintf("片尾弹幕-%d", i)})
-	}
-
-	for _, name := range []string{"Bilibili", "Hongguo", "Renren"} {
-		t.Run(name, func(t *testing.T) {
-			vp := &delayedSeekPlayer{fakeHGVideoPlayer: fakeHGVideoPlayer{dur: end}}
-			a := withRoots(&app{pages: []*page{stub("feed", 1)}, dmMergeOff: true})
-			var dm *dmField
-			var replay func()
-			var stage func(*ui.Context)
-			switch name {
-			case "Bilibili":
-				bp := &biliPlayer{video: bili.Video{BVID: "BV1replay"}, pl: players{vp: vp}, finished: true, paused: true}
-				for _, d := range comments {
-					bp.danmaku = append(bp.danmaku, bili.Danmaku{At: d.At, Text: d.Text})
-				}
-				a.mode, a.bili = modeBili, &biliApp{player: bp}
-				dm, replay = &bp.dm, a.biliTogglePlay
-				stage = func(c *ui.Context) { a.biliStage(c, a.bili, bp, false) }
-			case "Hongguo":
-				hp := &hgPlayer{episodes: []hg.Episode{{ID: "ep1"}}, pl: players{vp: vp}, finished: true, paused: true}
-				for _, d := range comments {
-					hp.danmaku = append(hp.danmaku, hg.Danmaku{At: d.At, Text: d.Text})
-				}
-				a.mode, a.hg = modeHongguo, &hgApp{player: hp}
-				dm, replay = &hp.dm, a.hgTogglePlay
-				stage = func(c *ui.Context) { a.hgStage(c, a.hg, hp) }
-			case "Renren":
-				rp := &rrPlayer{drama: rr.Drama{ID: "rr1"}, pl: players{vp: vp}, finished: true, paused: true}
-				for _, d := range comments {
-					rp.danmaku = append(rp.danmaku, rr.Danmaku{At: d.At, Text: d.Text})
-				}
-				a.mode, a.rr = modeRenren, &rrApp{player: rp}
-				dm, replay = &rp.dm, a.rrTogglePlay
-				stage = func(c *ui.Context) { a.rrStage(c, a.rr, rp, false) }
-			}
-
-			now := time.Now()
-			a.now = func() time.Time { return now }
-			tt := ui.NewTesterWith(stage, 640, 360, ui.TesterOptions{Now: now})
-			a.now = tt.Now
-			vp.setPos(end)
-			tt.Frame()
-			if dm.lanes == 0 {
-				t.Fatal("ending danmaku never laid out")
-			}
-			for lane, tail := range dm.tail[:dm.lanes] {
-				if !tail.used || tail.at != end-time.Second {
-					t.Fatalf("closing comments did not fill lane %d", lane)
-				}
-			}
-
-			replay()
-			if !vp.Seeking() || vp.Position() != end || len(vp.seeks) != 1 || vp.seeks[0] != 0 {
-				t.Fatal("replay did not start a pending seek from the end to zero")
-			}
-			tt.Frame() // The old position is still visible when the overlay paints.
-			vp.completeSeek()
-			tt.Frame()
-			vp.setPos(2 * time.Second)
-			tt.Advance(2 * time.Second)
-
-			lane, placed := dm.lane[opening]
-			withDanmaku := tt.Image()
-			a.dmOff = true
-			tt.Frame()
-			withoutDanmaku := tt.Image()
-			pixels := 0
-			laneY := dmTop + max(0, lane)*a.dmLaneHeight()
-			for y := laneY; y < laneY+a.dmLaneHeight(); y++ {
-				for x := 0; x < withDanmaku.Bounds().Dx(); x++ {
-					if withDanmaku.RGBAAt(x, y) != withoutDanmaku.RGBAAt(x, y) {
-						pixels++
-					}
-				}
-			}
-			if !placed || lane < 0 || lane >= dm.lanes || pixels == 0 {
-				t.Fatalf("opening danmaku after replay: placed=%v lane=%d painted pixels=%d", placed, lane, pixels)
-			}
-			t.Logf("opening danmaku after replay: lane=%d painted pixels=%d", lane, pixels)
-		})
-	}
 }
 
 func TestDanmakuColorSpritesAndSameColorCount(t *testing.T) {
@@ -843,7 +651,7 @@ func TestDanmakuLayerSeekJumpRebuildsInPlace(t *testing.T) {
 // seamlessly once the seek completes.
 func TestBiliMidSeekDanmakuRendersTargetWithoutBlankFlash(t *testing.T) {
 	t.Parallel()
-	vp := &delayedSeekPlayer{fakeHGVideoPlayer: fakeHGVideoPlayer{dur: 2 * time.Minute, pos: 5 * time.Second}}
+	vp := &delayedSeekPlayer{fakeVideoPlayer: fakeVideoPlayer{dur: 2 * time.Minute, pos: 5 * time.Second}}
 	bp := &biliPlayer{
 		video: bili.Video{BVID: "BV1seek"},
 		pl:    players{vp: vp},

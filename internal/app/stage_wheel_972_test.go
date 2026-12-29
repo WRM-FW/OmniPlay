@@ -8,9 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -185,7 +183,7 @@ func TestStageWheel972SettingsPersist(t *testing.T) {
 	a.openSettings(settingsWatch)
 	tt.Frame()
 	for _, step := range stageWheels[1:] {
-		tvClickScrolled(t, a, tt, "播放画面鼠标滚轮选择")
+		clickScrolledDrain(t, a, tt, "播放画面鼠标滚轮选择")
 		tt.Frame()
 		if err := tt.Click(step.label); err != nil {
 			t.Fatalf("pick %s: %v", step.label, err)

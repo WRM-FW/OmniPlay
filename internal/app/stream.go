@@ -1,12 +1,12 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log"
 	"strings"
 	"time"
-
 	"douyin/internal/media"
 	"github.com/egoist/mygo/ui"
 )
@@ -109,6 +109,95 @@ type stallHintError struct {
 
 func (e *stallHintError) Error() string { return e.msg }
 func (e *stallHintError) Unwrap() error { return e.cause }
+
+// openStreamPlayers opens rawURL paused: natively where the platform can, a
+// VOD (seekable) or a live stream as vod says.
+func openStreamPlayers(ctx context.Context, rawURL string, opts media.StreamOptions, native, vod bool) (players, error) {
+	var pl players
+	var err error
+	opts.LoudnessNorm = loudnessNormNow.Load()
+	if native {
+		pl.live, err = media.OpenNativeWithOptions(ctx, rawURL, opts, vod)
+	} else if vod {
+		pl.live, err = media.OpenVideoWithOptions(ctx, rawURL, opts)
+	} else {
+		pl.live, err = media.OpenLiveWithOptions(ctx, rawURL, opts)
+	}
+	if err != nil {
+		return players{}, err
+	}
+	stream := pl.live
+	stop := context.AfterFunc(ctx, func() { stream.Close() })
+	newPlayer := newStreamPlayer
+	if native {
+		newPlayer = newNativePlayer
+	}
+	vp, err := newPlayer(stream, false)
+	stop()
+	if err == nil {
+		pl.vp = vp
+		err = ctx.Err()
+	} else if ctx.Err() != nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		pl.close()
+		return players{}, err
+	}
+	pl.vp.Pause()
+	stream.Pause()
+	return pl, nil
+}
+
+// openVODStreamDefault is the default opener for a seekable stream (Bilibili).
+func (a *app) openVODStreamDefault(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error) {
+	return openStreamPlayers(ctx, rawURL, opts, native, true)
+}
+
+// audioPlayer plays a stream's sound alone (仅音频), as a videoPlayer with
+// no picture.
+type audioPlayer struct {
+	m *media.Music
+}
+
+func (p *audioPlayer) Play()                   { p.m.Play() }
+func (p *audioPlayer) Pause()                  { p.m.Pause() }
+func (p *audioPlayer) Playing() bool           { return p.m.Playing() }
+func (p *audioPlayer) Close()                  { p.m.Close() }
+func (p *audioPlayer) Err() error              { return p.m.Err() }
+func (p *audioPlayer) Size() (int, int)        { return 0, 0 }
+func (p *audioPlayer) Position() time.Duration { return p.m.Position() }
+func (p *audioPlayer) Duration() time.Duration { return p.m.Duration() }
+func (p *audioPlayer) Seeking() bool           { return false }
+func (p *audioPlayer) Seek(d time.Duration)    { p.m.Seek(d) }
+func (p *audioPlayer) SetVolume(v float64)     { p.m.SetVolume(v) }
+func (p *audioPlayer) SetMuted(muted bool)     { p.m.SetMuted(muted) }
+func (p *audioPlayer) SetSpeed(rate float64)   { p.m.SetSpeed(rate) }
+func (p *audioPlayer) SetLoudnessNorm(on bool) { p.m.SetLoudnessNorm(on) }
+func (p *audioPlayer) Ended() bool             { return p.m.Ended() }
+
+// openAudioPlayers opens rawURL's sound alone, paused.
+func openAudioPlayers(ctx context.Context, rawURL string, live bool, opts media.StreamOptions) (players, error) {
+	opts.LoudnessNorm = loudnessNormNow.Load()
+	var (
+		m   *media.Music
+		err error
+	)
+	if live {
+		m, err = media.OpenLiveAudio(ctx, rawURL, opts)
+	} else {
+		m, err = media.OpenAudio(ctx, rawURL, opts)
+	}
+	if err != nil {
+		return players{}, err
+	}
+	if ctx.Err() != nil {
+		m.Close()
+		return players{}, ctx.Err()
+	}
+	m.Pause()
+	return players{vp: &audioPlayer{m: m}}, nil
+}
 
 func newStreamPlayer(live *media.Live, loop bool) (*streamPlayer, error) {
 	if vp := streamEngineFor(live); vp != nil {
@@ -214,7 +303,7 @@ func (p *streamPlayer) update() {
 	if p.engine != nil {
 		p.syncEngine()
 		if now := time.Now(); p.live != nil && now.Sub(p.lastUpdate) > time.Second { // no window draws it: watch does not run
-			live, ok := any(p.live).(hgEndReporter)
+			live, ok := any(p.live).(endReporter)
 			p.watchUnseen(now, p.live.Position(), p.engine.Ended() || ok && live.Ended())
 		}
 		return

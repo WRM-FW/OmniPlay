@@ -1,14 +1,9 @@
 package app
 
 import (
-	"bytes"
 	"context"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -22,206 +17,11 @@ import (
 
 	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/hg"
 	"douyin/internal/media"
-	"douyin/internal/rr"
-	"douyin/internal/tvbox"
 	"douyin/internal/yt"
 )
 
-// #185: 红果's 外部播放 hands the episode to mpv where the built-in player got
-// to, with the options 设置 holds (filled in by a preset),
-// through the loopback proxy that decrypts it, and pauses the built-in one.
-func TestHGHandoffOpensTheEpisodeInMpv(t *testing.T) {
-	t.Parallel()
-	const keyHex = "00112233445566778899aabbccddeeff"
-	svc := &playerStubHGService{
-		resolveFn: func(_ context.Context, epID string) (hg.Playback, error) {
-			return hg.Playback{
-				EpisodeID: epID, Protected: true, KeyHex: keyHex, Duration: 120 * time.Second, ExpiresAt: time.Now().Add(10 * time.Minute),
-				Streams: []hg.Stream{{Definition: "1080p", Codec: "h264", URL: "https://cdn.example/" + epID + ".mp4", Height: 1080}},
-			}, nil
-		},
-	}
-	a, tt, opened, mu := newHGPlayerTestEnv(t, svc, 120*time.Second)
-	var (
-		lmu      sync.Mutex
-		exposed  media.StreamOptions
-		source   string
-		launched []string
-	)
-	a.exposeStream = func(_ context.Context, src string, opts media.StreamOptions, vod bool) (string, func(), error) {
-		lmu.Lock()
-		defer lmu.Unlock()
-		source, exposed = src, opts
-		return "http://127.0.0.1:5000/s/tok/stream.mp4", func() {}, nil
-	}
-	a.launchExternalPlayer = func(p tvbox.ExternalPlayer, u, title string, _ map[string]string) error {
-		_, args, err := tvbox.BuildExternalPlayerArgs(p, u, title, nil)
-		lmu.Lock()
-		defer lmu.Unlock()
-		launched = args
-		return err
-	}
-	a.ext.players, a.ext.scanned = []tvbox.ExternalPlayer{{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"}}, true
 
-	a.switchMode(modeHongguo)
-	tt.Frame()
-	a.hgOpenPlayer(hg.Series{ID: "ser-x", Title: "漫剧", EpisodeCount: 1}, []hg.Episode{
-		{ID: "ep-1", Index: 1, Duration: 120 * time.Second},
-	}, 0)
-	waitUntil(t, a, tt, "episode playing", func() bool {
-		return a.hg.player != nil && a.hg.player.pl.vp != nil && !a.hg.player.loading
-	})
-	mu.Lock()
-	builtIn := (*opened)[0].player
-	mu.Unlock()
-	builtIn.setPos(65 * time.Second)
-
-	// 设置 → 播放与弹幕 holds the unified 外部播放器 and its collapsible 4K 超分 / 插帧 presets (#201):
-	// the first preset (RTX 超分 on Windows, Anime4K elsewhere) fills 启动参数,
-	// which the settings keep.
-	a.openSettings(settingsWatch)
-	tt.Frame()
-	if !tt.HasText("外部播放器") {
-		t.Fatalf("设置 → 播放与弹幕 has no 外部播放器: %q", tt.Texts())
-	}
-	clickScrolled(t, tt, "外部播放器高级选项（4K 超分 / 插帧）")
-	tt.Frame()
-	shot(t, tt, "ext-settings.png")
-	rtx := extPresets(runtime.GOOS)[0]
-	clickScrolled(t, tt, "填入")
-	tt.Frame()
-	if a.ext.args != rtx.args || a.current().ExtPlayerArgs != rtx.args {
-		t.Fatalf("启动参数 %q, kept %q; want %q", a.ext.args, a.current().ExtPlayerArgs, rtx.args)
-	}
-	a.settingsOpen = false
-	tt.Move(400, 400)
-	tt.Frame()
-
-	shot(t, tt, "ext-bar.png")
-	if err := tt.Click("用 mpv 打开"); err != nil {
-		t.Fatalf("外部播放: %v; %q", err, tt.Texts())
-	}
-	waitUntil(t, a, tt, "mpv launched", func() bool {
-		lmu.Lock()
-		defer lmu.Unlock()
-		return launched != nil
-	})
-	want := append([]string{"--start=65"}, splitArgs(rtx.args)...)
-	want = append(want, "--force-media-title=漫剧 第1集", "--", "http://127.0.0.1:5000/s/tok/stream.mp4")
-	key, _ := hex.DecodeString(keyHex)
-	lmu.Lock()
-	defer lmu.Unlock()
-	if !slices.Equal(launched, want) {
-		t.Fatalf("mpv started with %q\nwant %q", launched, want)
-	}
-	if source != "https://cdn.example/ep-1.mp4" || !bytes.Equal(exposed.DecryptKey, key) {
-		t.Fatalf("proxied %q with key %x", source, exposed.DecryptKey)
-	}
-	if !a.hg.player.paused || builtIn.Playing() {
-		t.Fatal("the built-in player plays on beside mpv")
-	}
-}
-
-func TestHGHandoffSeries(t *testing.T) {
-	t.Parallel()
-	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, r.URL.Path)
-	}))
-	defer origin.Close()
-	svc := &playerStubHGService{resolveFn: func(_ context.Context, id string) (hg.Playback, error) {
-		return hg.Playback{EpisodeID: id, Duration: time.Minute, Streams: []hg.Stream{{URL: origin.URL + "/" + id + ".mp4", Codec: "h264"}}}, nil
-	}}
-	a, tt, opened, mu := newHGPlayerTestEnv(t, svc, time.Minute)
-	a.switchMode(modeHongguo)
-	tt.Frame()
-	eps := make([]hg.Episode, 100)
-	for i := range eps {
-		eps[i] = hg.Episode{ID: fmt.Sprint(i + 1), Index: i + 1, Duration: time.Minute}
-	}
-	a.hgOpenPlayer(hg.Series{ID: "series", Title: "漫剧", EpisodeCount: len(eps)}, eps, 41)
-	waitUntil(t, a, tt, "episode 42", func() bool { return a.hg.player != nil && a.hg.player.pl.vp != nil && !a.hg.player.loading })
-	mu.Lock()
-	(*opened)[0].player.setPos(12 * time.Second)
-	mu.Unlock()
-	a.exposeStream = func(_ context.Context, src string, _ media.StreamOptions, _ bool) (string, func(), error) {
-		return src, func() {}, nil
-	}
-	var args []string
-	a.launchExternalPlayer = func(p tvbox.ExternalPlayer, u, title string, _ map[string]string) error {
-		var err error
-		_, args, err = tvbox.BuildExternalPlayerArgs(p, u, title, nil)
-		return err
-	}
-	launch := func(kind string) {
-		a.ext.players, a.ext.scanned = []tvbox.ExternalPlayer{{ID: kind, Name: kind, Path: kind}}, true
-		a.hgHandoff()
-		waitUntil(t, a, tt, "series opened", func() bool { return !a.ext.handing })
-	}
-	defer func() {
-		if a.ext.release != nil {
-			a.ext.release()
-		}
-	}()
-	get := func(u string, code int) string {
-		t.Helper()
-		res, err := http.Get(u)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		b, err := io.ReadAll(res.Body)
-		if err != nil || res.StatusCode != code {
-			t.Fatalf("status %d, want %d, err %v", res.StatusCode, code, err)
-		}
-		return string(b)
-	}
-	launch("mpv")
-	var urls []string
-	for _, arg := range args {
-		if u, ok := strings.CutPrefix(arg, "--playlist="); ok {
-			for line := range strings.Lines(get(u, 200)) {
-				if strings.HasPrefix(line, "http://") {
-					urls = append(urls, strings.TrimSpace(line))
-				}
-			}
-		} else if strings.HasPrefix(arg, "http://") {
-			urls = append(urls, arg)
-		}
-	}
-	if len(urls) != 100 || !slices.Contains(args, "--playlist-start=41") || !slices.Contains(args, "--start=12") {
-		t.Fatalf("mpv got %d entries, expected 100 starting at episode 42, 12s", len(urls))
-	}
-	if svc.resolveCount("100") != 0 || svc.totalResolves() > 2 {
-		t.Fatal("resolved future episodes before playback")
-	}
-	if get(urls[41], 200) != "/42.mp4" || get(urls[42], 200) != "/43.mp4" || get(urls[99], 200) != "/100.mp4" {
-		t.Fatal("wrong episode in external queue")
-	}
-	if get(urls[99], 200) != "/100.mp4" || svc.resolveCount("100") != 1 {
-		t.Fatal("a repeated request should reuse the episode stream")
-	}
-	launch("vlc")
-	get(urls[42], 404)
-	list := get(args[len(args)-1], 200)
-	if !strings.HasPrefix(list, "#EXTM3U") || strings.Count(list, "#EXTINF:") != 59 || !strings.Contains(list, "漫剧 第42集") || strings.Count(list, "#EXTVLCOPT:start-time=12") != 1 {
-		t.Fatal("expected VLC playlist from episode 42 to 100 with one resume point")
-	}
-	// PotPlayer drops /seek for a playlist, and plays nothing when it cannot
-	// read one: it gets the episode itself, then the ones after it (#1401).
-	launch("potplayer")
-	if len(args) != 3 || args[2] != "/seek=00:00:12" {
-		t.Fatalf("PotPlayer started with %q, want the episode, the rest and where to resume", args)
-	}
-	if got := get(args[0], 200); got != "/42.mp4" {
-		t.Fatalf("PotPlayer opens %q first, want episode 42", got)
-	}
-	rest := get(args[1], 200)
-	if strings.Count(rest, "#EXTINF:") != 58 || strings.Contains(rest, "第42集") || !strings.Contains(rest, "漫剧 第43集") {
-		t.Fatal("expected PotPlayer's playlist from episode 43 to 100")
-	}
-}
 
 func TestSplitArgsKeepsQuotes(t *testing.T) {
 	t.Parallel()
@@ -263,14 +63,14 @@ func recordHandoffs(a *app) *handoffs {
 			h.mu.Unlock()
 		}, nil
 	}
-	a.launchExternalPlayer = func(p tvbox.ExternalPlayer, u, title string, _ map[string]string) error {
-		_, args, err := tvbox.BuildExternalPlayerArgs(p, u, title, nil)
+	a.launchExternalPlayer = func(p externalPlayer, u, title string, _ map[string]string) error {
+		_, args, err := buildExternalPlayerArgs(p, u, title, nil)
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		h.calls[len(h.calls)-1].args = args
 		return err
 	}
-	a.ext.players, a.ext.scanned = []tvbox.ExternalPlayer{{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"}}, true
+	a.ext.players, a.ext.scanned = []externalPlayer{{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"}}, true
 	return h
 }
 
@@ -571,40 +371,6 @@ func TestYTHandoffHandsTheStreamItPlays(t *testing.T) {
 	}
 }
 
-// #201: 人人's 外部播放 hands mpv the episode's address with 人人's headers
-// and the episode's own, from where the built-in player got to.
-func TestRRHandoffHandsTheEpisodeWithItsHeaders(t *testing.T) {
-	t.Parallel()
-	svc := &stubRRService{
-		dramaPageFn: func(_ context.Context, dramaID, _ string, _ bool) (rr.DramaDetail, error) {
-			return rr.DramaDetail{Drama: rr.Drama{ID: dramaID, Title: "绝命毒师"}, Episodes: []rr.Episode{{SID: "e1", EpisodeNo: 1}, {SID: "e2", EpisodeNo: 2}}}, nil
-		},
-		resolvePlayFn: func(_ context.Context, dramaID, epSID, quality string, _ bool) (rr.Playback, error) {
-			return rr.Playback{
-				DramaID: dramaID, EpisodeSID: epSID, Quality: "HD", Duration: 45 * time.Minute,
-				URL:     "https://vod.rrys.example/" + dramaID + "/index.m3u8",
-				Headers: map[string]string{"X-Play-Token": "tok"},
-			}, nil
-		},
-	}
-	a, tt, opened := newRRTestApp(t, svc, nil)
-	h := recordHandoffs(a)
-	a.switchMode(modeRenren)
-	a.rrOpenDrama(rr.Drama{ID: "58458", Title: "绝命毒师"})
-	waitUntil(t, a, tt, "episode playing", func() bool { return a.rr.player != nil && a.rr.player.pl.vp != nil && !a.rr.player.loading })
-	opened.at(0).setPos(125 * time.Second)
-	extFits(t, tt, true)
-
-	got := h.click(t, a, tt, 1)
-	wantMpv(t, got.args, "125", "绝命毒师 第1集", "http://127.0.0.1:5000/s/tok0/stream.m3u8")
-	if got.src != "https://vod.rrys.example/58458/index.m3u8" || !got.vod ||
-		got.opts.Headers["X-Play-Token"] != "tok" || got.opts.Headers["Referer"] != rr.DefaultWebReferer {
-		t.Fatalf("handed over %q vod=%v headers %v", got.src, got.vod, got.opts.Headers)
-	}
-	if !a.rr.player.paused {
-		t.Fatal("the built-in player plays on beside mpv")
-	}
-}
 
 // #332: a program picked with 选择程序, the only one in the list, goes with
 // 设置 → 通用's 清空, and the settings forget it.
@@ -616,7 +382,7 @@ func TestExtPlayerClearDropsTheProgramPickedByHand(t *testing.T) {
 	}
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 16)})
 	a.loadSettings(filepath.Join(t.TempDir(), "settings.json"))
-	a.ext.id, a.ext.path = tvbox.CustomPlayerID, bin // as 选择程序 leaves them
+	a.ext.id, a.ext.path = customPlayerID, bin // as 选择程序 leaves them
 	tt := newTester(a)
 	a.openSettings(settingsWatch)
 	tt.Frame()
@@ -630,7 +396,7 @@ func TestExtPlayerClearDropsTheProgramPickedByHand(t *testing.T) {
 	if tt.HasText("mpvnet（自选）") || tt.HasText("清空") {
 		t.Fatalf("still shows the picked program: %q", tt.Texts())
 	}
-	if p, ok := a.extPlayer(); ok && p.ID == tvbox.CustomPlayerID {
+	if p, ok := a.extPlayer(); ok && p.ID == customPlayerID {
 		t.Fatalf("外部播放 still opens %+v", p)
 	}
 	if a.saved.ExtPlayer != "" || a.saved.ExtPlayerPath != "" {
@@ -754,7 +520,7 @@ func TestComposeExtEnhanceArgs(t *testing.T) {
 
 	// Non-mpv players keep only manual args, never mpv-specific enhancement flags.
 	a := &app{}
-	a.ext.players, a.ext.scanned = []tvbox.ExternalPlayer{
+	a.ext.players, a.ext.scanned = []externalPlayer{
 		{ID: "vlc", Name: "VLC", Path: "/usr/bin/vlc"},
 		{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"},
 	}, true
@@ -779,7 +545,7 @@ func TestExtEnhanceSettingsPersistenceAndMpvArgs(t *testing.T) {
 	cfgPath := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 16)})
 	a.loadSettings(cfgPath)
-	a.ext.players, a.ext.scanned = []tvbox.ExternalPlayer{{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"}}, true
+	a.ext.players, a.ext.scanned = []externalPlayer{{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"}}, true
 	tt := newTester(a)
 
 	a.openSettings(settingsWatch)
@@ -862,7 +628,7 @@ func TestDouyinHandoffVODLocalLiveAndAlbum(t *testing.T) {
 		p.list[0].resume = 15 * time.Second
 
 		a := withRoots(&app{pages: []*page{p}, posted: make(chan func(), 16)})
-		a.ext.players, a.ext.scanned = []tvbox.ExternalPlayer{{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"}}, true
+		a.ext.players, a.ext.scanned = []externalPlayer{{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"}}, true
 		var (
 			mu          sync.Mutex
 			proxyCalled bool
@@ -875,8 +641,8 @@ func TestDouyinHandoffVODLocalLiveAndAlbum(t *testing.T) {
 			mu.Unlock()
 			return "", nil, errors.New("unexpected proxy")
 		}
-		a.launchExternalPlayer = func(pl tvbox.ExternalPlayer, u, title string, _ map[string]string) error {
-			_, args, err := tvbox.BuildExternalPlayerArgs(pl, u, title, nil)
+		a.launchExternalPlayer = func(pl externalPlayer, u, title string, _ map[string]string) error {
+			_, args, err := buildExternalPlayerArgs(pl, u, title, nil)
 			mu.Lock()
 			launchedURL, launchedArg = u, args
 			mu.Unlock()

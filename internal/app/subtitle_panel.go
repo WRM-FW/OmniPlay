@@ -6,9 +6,7 @@ import (
 	"sort"
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/aisub"
 )
 
@@ -60,22 +58,6 @@ func (a *app) subSource() (title string, cues []subCue, at time.Duration) {
 			for _, c := range yp.subCues {
 				cues = append(cues, subCue{Start: c.Start, End: c.End, Text: c.Text, Trans: c.Translated})
 			}
-		}
-	case modeTVBox:
-		if a.tvPlaying() && a.tv.player != nil {
-			tp := a.tv.player
-			title, at = tp.title(), tp.at()
-			for _, c := range tp.cues {
-				cues = append(cues, subCue{Start: c.Start, End: c.End, Text: c.Text})
-			}
-		}
-	case modeHongguo:
-		if a.hgPlaying() && a.hg.player != nil {
-			title, at = a.hg.player.series.Title, a.hg.player.at()
-		}
-	case modeRenren:
-		if a.rrPlaying() && a.rr.player != nil {
-			title, at = a.rr.player.drama.Title, a.rr.player.at()
 		}
 	}
 	if ss := a.aiSub.session; a.aiSub.on && ss != nil {

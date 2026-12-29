@@ -3,9 +3,7 @@ package app
 import (
 	"math"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
 )
 

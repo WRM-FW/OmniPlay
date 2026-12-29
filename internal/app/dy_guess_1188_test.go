@@ -8,9 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
 )
 

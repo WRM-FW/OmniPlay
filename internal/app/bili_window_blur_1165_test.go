@@ -4,9 +4,7 @@ import (
 	"context"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 
@@ -90,7 +88,7 @@ func TestBiliWindowsPauseBetweenOwnWindows(t *testing.T) {
 	main := testers[0]
 	a.openModeSettings(modeBili)
 	main.Frame()
-	tvClickScrolled(t, a, main, "切换窗口时暂停开关")
+	clickScrolledDrain(t, a, main, "切换窗口时暂停开关")
 	main.Advance(250 * time.Millisecond)
 	main.Frame()
 	shot(t, main, "bili-pause.png")

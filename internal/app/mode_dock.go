@@ -6,24 +6,16 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-
-	livepkg "douyin/internal/live"
-	"douyin/internal/plugin"
 )
 
-// The sidebars of every mode but 抖音 and B 站, which keep an order of their
-// own too: what each lists, and which of it is hidden (#1540).
+// The sidebars of TikTok and YouTube: what each lists, and which of it is
+// hidden (#1540). 抖音 and B 站 keep an order of their own; the aggregate
+// home has no sidebar entries.
 
 var (
 	dockSpecHist      = dockSpec{id: dyDockHist, label: "历史", icon: iconHistory}
 	dockSpecLocalFav  = dockSpec{id: dyDockLocalFav, label: "本地收藏", icon: iconStar}
 	dockSpecDownloads = dockSpec{id: dyDockDownloads, label: "下载列表", icon: iconDownload}
-)
-
-// 聚合直播's two lists, as dockSpec.root.
-const (
-	liveDockFollows = iota
-	liveDockHot
 )
 
 var modeDockCatalogs = map[appMode]*dockCatalog{
@@ -33,16 +25,6 @@ var modeDockCatalogs = map[appMode]*dockCatalog{
 		{id: "tt-follow", icon: iconFollow, label: "关注", isPage: true, root: 1},
 		{id: "tt-live", icon: iconLive, label: "直播", isPage: true, root: 2},
 	}),
-	modeHongguo: newDockCatalog([]dockSpec{
-		dockSpecHist, dockSpecLocalFav, dockSpecDownloads, // #315
-		{id: "orbit", icon: iconOrbit, label: "引力场", isPage: true, root: int(hgRootOrbit)},
-		{id: "feed", icon: iconShuffle, label: "刷剧", isPage: true, root: int(hgRootFeed)},
-		{id: "discover", icon: iconCompass, label: "发现", isPage: true, root: int(hgRootDiscover)},
-		{id: "rank", icon: iconTrend, label: "榜单", isPage: true, root: int(hgRootRank)},
-		{id: "filter", icon: iconGrid, label: "分类", isPage: true, root: int(hgRootFilter)},
-		{id: "new", icon: iconSpark, label: "上新", isPage: true, root: int(hgRootNew)},
-		{id: "track", icon: iconDrama, label: "追剧", isPage: true, root: int(hgRootTrack)},
-	}),
 	modeYouTube: newDockCatalog([]dockSpec{
 		dockSpecHist, dockSpecLocalFav, dockSpecDownloads,
 		{id: "home", icon: iconCompass, label: "首页", isPage: true, root: int(ytRootHome)},
@@ -51,105 +33,11 @@ var modeDockCatalogs = map[appMode]*dockCatalog{
 		{id: "live", icon: iconLive, label: "直播", isPage: true, root: int(ytRootLive)},
 		{id: "mine", icon: iconUser, label: "我的", isPage: true, root: int(ytRootMine)},
 	}),
-	modeRenren: newDockCatalog([]dockSpec{
-		dockSpecHist, dockSpecLocalFav,
-		{id: "home", icon: iconCompass, label: "首页", isPage: true, root: int(rrRootHome)},
-		{id: "filter", icon: iconGrid, label: "分类", isPage: true, root: int(rrRootFilter)},
-		{id: "rank", icon: iconTrend, label: "榜单", isPage: true, root: int(rrRootRank)},
-		{id: "mine", icon: iconUser, label: "我的", isPage: true, root: int(rrRootMine)},
-	}),
-	modeTVBox: newDockCatalog([]dockSpec{
-		dockSpecHist, dockSpecLocalFav,
-		{id: "discover", icon: iconCompass, label: "发现", isPage: true, root: int(tvRootDiscover)},
-		{id: "vod", icon: iconGrid, label: "片库", isPage: true, root: int(tvRootVod)},
-		{id: "remote", icon: iconFolder, label: "网盘", isPage: true, root: int(tvRootRemote)},
-		{id: "live", icon: iconLive, label: "直播", isPage: true, root: int(tvRootLive)},
-		{id: "mine", icon: iconUser, label: "我的", isPage: true, root: int(tvRootMine)},
-		{id: "subs", icon: iconLayers, label: "片源"},
-	}),
-	modeFanqie:   newDockCatalog(fqRoots),
-	modeXimalaya: newDockCatalog(xmDockSpecs()),
-	modeLive:     newDockCatalog(liveDockSpecs()),
 }
 
-func liveDockSpecs() []dockSpec {
-	specs := []dockSpec{
-		{id: "follows", icon: iconFollow, label: "我的订阅", isPage: true, root: liveDockFollows},
-		{id: "hot", icon: iconLive, label: "热门直播", isPage: true, root: liveDockHot},
-	}
-	for _, p := range liveFilterPlatforms {
-		specs = append(specs, dockSpec{id: livePlatformDockID(p), label: livePlatformLabel(p)})
-	}
-	return specs
-}
-
-func livePlatformDockID(p livepkg.Platform) string { return "pf:" + string(p) }
-
-// xmDockSpecs are xmRoots, two of which open one root: their root is the
-// place in xmRoots.
-func xmDockSpecs() []dockSpec {
-	specs := make([]dockSpec, len(xmRoots))
-	for i, it := range xmRoots {
-		specs[i] = dockSpec{id: it.key, icon: it.icon, label: it.label, isPage: true, root: i}
-	}
-	return specs
-}
-
-const pluginDockChannel = "ch:" // before a channel's id, in its entry's
-
-func pluginDockCatalog(p *pluginApp) *dockCatalog {
-	specs := []dockSpec{dockSpecHist, dockSpecLocalFav}
-	add := func(id string, icon *ui.SVG, label string, root pluginRootKind) {
-		specs = append(specs, dockSpec{id: id, icon: icon, label: label, isPage: true, root: int(root)})
-	}
-	switch {
-	case pluginIsFeed(p):
-		for _, ch := range p.feedChannels() {
-			add(pluginDockChannel+ch.ID, pluginFeedDockIcon(ch.ID), pluginFirstNonEmpty(ch.Title, ch.ID), pluginRootFeed)
-		}
-	case pluginIsTimeline(p):
-		for _, ch := range p.waterfallChannels() {
-			add(pluginDockChannel+ch.ID, pluginTimelineDockIcon(p, ch.ID), pluginFirstNonEmpty(ch.Title, ch.ID), pluginRootTimeline)
-		}
-	case pluginIsWaterfall(p):
-		for _, ch := range p.waterfallChannels() {
-			add(pluginDockChannel+ch.ID, pluginWaterfallChannelIcon(p, ch.ID), pluginFirstNonEmpty(ch.Title, ch.ID), pluginRootWaterfall)
-		}
-	default:
-		for _, root := range p.availableRoots() {
-			switch root {
-			case pluginRootHome:
-				add("home", iconCompass, "推荐", root)
-			case pluginRootCatalog:
-				add("catalog", iconGrid, onOff(p.hasCap(plugin.CapReader) || p.hasCap(plugin.CapComic), "分类", onOff(isRadioPlugin(p), "电台库", "影视库")), root)
-			case pluginRootShortDrama:
-				add("short", iconDrama, "短剧", root)
-			case pluginRootCalendar:
-				add("calendar", iconLater, "追剧周表", root)
-			case pluginRootAISearch:
-				add("ai", iconSpark, "AI 找片", root)
-			}
-		}
-	}
-	return newDockCatalog(specs)
-}
-
-// modeDockCatalog is what m's sidebar can list: for a plugin not opened yet,
-// what its manifest names. It is nil for a mode without one.
+// modeDockCatalog is what m's sidebar can list, nil for a mode without one.
 func (a *app) modeDockCatalog(m appMode) *dockCatalog {
-	if !m.isPlugin() {
-		return modeDockCatalogs[m]
-	}
-	p := a.pluginOfMode(m)
-	if p == nil {
-		id := a.resolvePluginID(m)
-		pm, ok := a.lookupPluginManifest(id)
-		if !ok {
-			return nil
-		}
-		p = &pluginApp{id: id, manifest: pm}
-	}
-	return pluginDockCatalog(p)
+	return modeDockCatalogs[m]
 }
 
 // modeDockLayout is cat with what m hides of it.
@@ -183,7 +71,7 @@ func (a *app) setHiddenDock(m appMode, ids []string) {
 }
 
 // hideDockEntry hides m's entry id, or shows it again. Ids cat does not
-// have, as a plugin's channels while signed out, stay as they were.
+// have stay as they were.
 func (a *app) hideDockEntry(m appMode, cat *dockCatalog, id string, hidden bool) {
 	l := a.modeDockLayout(m, cat)
 	l.hide(id, hidden, nil)
@@ -286,24 +174,8 @@ func (a *app) modeDockState(m appMode) func(dockSpec) dockState {
 	switch {
 	case m == modeTikTok && a.isTikTok():
 		return a.ttDockState
-	case m == modeHongguo && a.hg != nil:
-		return a.hgDockState(a.hg)
 	case m == modeYouTube && a.yt != nil:
 		return a.ytDockState(a.yt)
-	case m == modeRenren && a.rr != nil:
-		return a.rrDockState(a.rr)
-	case m == modeTVBox && a.tv != nil:
-		return a.tvDockState(a.tv)
-	case m == modeFanqie && a.fq != nil:
-		return a.fqDockState(a.fq)
-	case m == modeXimalaya && a.xm != nil:
-		return a.xmDockState(a.xm)
-	case m == modeLive && a.ml != nil:
-		return a.liveDockState(a.ml)
-	case m.isPlugin():
-		if p := a.pluginOfMode(m); p != nil {
-			return a.pluginDockState(p)
-		}
 	}
 	return nil
 }
@@ -325,14 +197,7 @@ func (a *app) leaveHiddenDock(m appMode, id string) {
 	if !state(sp).on || !a.modeDockLayout(m, cat).isHidden(id, nil) {
 		return
 	}
-	if m == modeLive && !sp.isPage {
-		a.livePlatformPicked(a.ml, "")
-		return
-	}
 	shown := m == a.mode || a.split.on && m == a.split.side
-	if m == modeHongguo && a.hg.top() != nil && !(shown && a.hg.root == hgRootFeed) {
-		return // 刷剧 is a player over its page: it goes with it
-	}
 	if !shown {
 		a.landDock(m) // entering m loads it
 		return
@@ -367,93 +232,17 @@ func (a *app) shownDockRoot(m appMode, cur int) int {
 
 // landDock moves m, open but not on screen, off a page its sidebar hides.
 func (a *app) landDock(m appMode) {
-	switch m {
-	case modeHongguo:
-		a.landInstance(a.hg)
-	case modeYouTube:
+	if m == modeYouTube {
 		a.landInstance(a.yt)
-	case modeRenren:
-		a.landInstance(a.rr)
-	case modeTVBox:
-		a.landInstance(a.tv)
-	case modeFanqie:
-		a.landInstance(a.fq)
-	case modeXimalaya:
-		a.landInstance(a.xm)
-	case modeLive:
-		a.landInstance(a.ml)
-	default:
-		a.landInstance(a.pluginOfMode(m))
 	}
 }
 
 // landInstance has a mode's instance, new or off screen, start at a page its
 // sidebar shows. It loads nothing.
 func (a *app) landInstance(inst any) {
-	switch x := inst.(type) {
-	case *hgApp:
-		x.root = hgRootKind(a.shownDockRoot(modeHongguo, int(x.root)))
-	case *ytApp:
+	if x, ok := inst.(*ytApp); ok && x != nil {
 		x.root = ytRootKind(a.shownDockRoot(modeYouTube, int(x.root)))
-	case *rrApp:
-		x.root = rrRootKind(a.shownDockRoot(modeRenren, int(x.root)))
-	case *tvApp:
-		x.root = tvRootKind(a.shownDockRoot(modeTVBox, int(x.root)))
-	case *fqApp:
-		x.root = fqRootKind(a.shownDockRoot(modeFanqie, int(x.root)))
-	case *xmApp:
-		cur := slices.IndexFunc(xmRoots, func(r xmRootSpec) bool { return x.atRoot(r) })
-		if to := a.shownDockRoot(modeXimalaya, cur); to != cur {
-			x.root, x.subTab = xmRoots[to].root, xmRoots[to].tab
-		}
-	case *liveApp:
-		x.hot.open = a.shownDockRoot(modeLive, onOff(x.hot.open, liveDockHot, liveDockFollows)) == liveDockHot
-	case *pluginApp:
-		if x == nil {
-			return
-		}
-		cat, state := pluginDockCatalog(x), a.pluginDockState(x)
-		l := a.modeDockLayout(x.mode(), cat)
-		first := ""
-		for _, id := range cat.order {
-			sp := cat.byID[id]
-			if !sp.isPage || l.isHidden(id, nil) {
-				continue
-			}
-			if state(sp).on {
-				return
-			}
-			if first == "" {
-				first = id
-			}
-		}
-		if first == "" {
-			return
-		}
-		x.root = pluginRootKind(cat.byID[first].root)
-		if ch, ok := strings.CutPrefix(first, pluginDockChannel); ok {
-			if pluginIsFeed(x) {
-				x.feed.chanID = ch
-			} else {
-				x.wf.chanID = ch
-			}
-		}
 	}
-}
-
-// pluginChannelsRead settles p on a channel its sidebar shows, once the
-// plugin has named its channels and the one it was at is not among them.
-func (a *app) pluginChannelsRead(p *pluginApp, chans []plugin.ChannelSpec, at string) {
-	there := slices.ContainsFunc(chans, func(ch plugin.ChannelSpec) bool { return ch.ID == at })
-	if there && a.startPages[p.mode().String()] == pluginDockChannel+at {
-		a.pluginEnsureLoadedFor(p) // its 启动页, there only now (#1568)
-		return
-	}
-	if len(a.hiddenDocks[p.mode().String()]) == 0 || there || len(p.stack) > 0 {
-		return
-	}
-	a.landInstance(p)
-	a.pluginEnsureLoadedFor(p)
 }
 
 // dockLayoutOf is what m's sidebar can list and what it hides of it: false
@@ -482,38 +271,8 @@ func (a *app) startRoot(m appMode, cur int) int {
 // startInstance has a mode's new instance start at the mode's 启动页, or at
 // another page its sidebar shows. It loads nothing.
 func (a *app) startInstance(inst any) {
-	switch x := inst.(type) {
-	case *hgApp:
-		x.root = hgRootKind(a.startRoot(modeHongguo, int(x.root)))
-	case *ytApp:
+	if x, ok := inst.(*ytApp); ok && x != nil {
 		x.root = ytRootKind(a.startRoot(modeYouTube, int(x.root)))
-	case *rrApp:
-		x.root = rrRootKind(a.startRoot(modeRenren, int(x.root)))
-	case *tvApp:
-		x.root = tvRootKind(a.startRoot(modeTVBox, int(x.root)))
-	case *fqApp:
-		x.root = fqRootKind(a.startRoot(modeFanqie, int(x.root)))
-	case *xmApp:
-		if i := a.startRoot(modeXimalaya, -1); i >= 0 {
-			x.root, x.subTab = xmRoots[i].root, xmRoots[i].tab
-		}
-	case *liveApp:
-		x.hot.open = a.startRoot(modeLive, liveDockFollows) == liveDockHot
-	case *pluginApp:
-		id := a.startPages[x.mode().String()]
-		sp, known := pluginDockCatalog(x).byID[id]
-		if ch, ok := strings.CutPrefix(id, pluginDockChannel); ok {
-			if pluginIsFeed(x) {
-				x.feed.chanID = ch
-			} else {
-				x.wf.chanID = ch
-			}
-			if !known {
-				return // one there only signed in: pluginChannelsRead settles it
-			}
-		} else if known && sp.isPage {
-			x.root = pluginRootKind(sp.root)
-		}
 	}
 	a.landInstance(inst)
 }
@@ -604,11 +363,8 @@ func (a *app) sidebarSettings(s *settingsUI) {
 		labels := make([]string, len(modes))
 		for i, m := range modes {
 			labels[i] = a.modeAboutOf(m).short
-			if slices.Contains(labels[:i], labels[i]) { // two plugins of one name
-				labels[i] += " (" + m.String() + ")"
-			}
 		}
-		s.row("选择模式", "每个模式和插件分别设置左侧栏显示哪些入口，至少保留一个页面", func() {
+		s.row("选择模式", "每个模式分别设置左侧栏显示哪些入口，至少保留一个页面", func() {
 			choice := labels[at]
 			if trSelect(c.Key("sidebarMode"), &choice, labels).Width(176).Label(tl("侧栏条目的模式")).Changed() {
 				if i := slices.Index(labels, choice); i >= 0 {

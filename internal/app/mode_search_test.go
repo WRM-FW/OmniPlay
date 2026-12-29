@@ -2,7 +2,6 @@ package app
 
 import (
 	"testing"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -14,7 +13,7 @@ func TestModeShortcutInSearch(t *testing.T) {
 		key   ui.Key
 		want  appMode
 		query string
-	}{{ui.Key3, modeBili, "m123"}, {ui.Key1, modeDouyin, "b456"}} {
+	}{{ui.Key2, modeBili, "m123"}, {ui.Key4, modeDouyin, "b456"}} {
 		if err := tt.Click("搜索"); err != nil {
 			t.Fatal(err)
 		}
@@ -32,7 +31,7 @@ func TestModeShortcutInSearch(t *testing.T) {
 	}
 	a.settingsOpen = true
 	tt.Frame()
-	tt.Key(ui.Cmd, ui.Key3)
+	tt.Key(ui.Cmd, ui.Key2)
 	tt.Frame()
 	if a.mode != modeDouyin || !a.settingsOpen {
 		t.Fatal("mode shortcut escaped settings")

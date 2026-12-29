@@ -2,10 +2,7 @@ package app
 
 import (
 	"testing"
-
 	"douyin/internal/bili"
-	livepkg "douyin/internal/live"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -61,48 +58,6 @@ func TestSystemFullScreen1544Theater(t *testing.T) {
 	a.toggleFullScreen()
 	if a.theater || !a.fullScreen() {
 		t.Fatalf("退出全屏: theater %v, full screen %v", a.theater, a.fullScreen())
-	}
-}
-
-// #1544: going to another mode and back restores the video's 全屏 and leaves
-// the user's full-screen window alone, playing or not.
-func TestSystemFullScreen1544ModeSwitch(t *testing.T) {
-	t.Parallel()
-	a, _ := edgeHGPlaying(t)
-	a.winFS = true
-	a.switchMode(modeDouyin)
-	checkModeView(t, a, modeDouyin, true, false)
-	a.switchMode(modeHongguo)
-	checkModeView(t, a, modeHongguo, true, false)
-	a.toggleFullScreen()
-	a.switchMode(modeDouyin)
-	checkModeView(t, a, modeDouyin, true, false)
-	a.switchMode(modeHongguo)
-	checkModeView(t, a, modeHongguo, true, true)
-	a.hgStopPlayer()
-	checkModeView(t, a, modeHongguo, true, false)
-}
-
-// #1544: a room of 聚合直播 fills the user's full-screen window and gives the
-// grid back, the window kept.
-func TestSystemFullScreen1544LiveGrid(t *testing.T) {
-	t.Parallel()
-	env := newMyLiveTestEnv(t)
-	a := env.a
-	a.switchMode(modeLive)
-	a.liveSetLayout(liveLayout2x2)
-	a.liveOpenRoomInSlot(1, livepkg.PlatformHuya, "660000", "", "直播", "主播", "")
-	env.settle()
-	a.winFS = true
-	a.liveToggleFullScreen(1)
-	env.settle()
-	if !a.theater || !a.fullScreen() || a.ml.maximizedSlot != 1 {
-		t.Fatalf("全屏: theater %v, full screen %v, slot %d", a.theater, a.fullScreen(), a.ml.maximizedSlot)
-	}
-	env.tt.Key(0, ui.KeyEscape)
-	env.tt.Frame()
-	if a.theater || !a.fullScreen() || a.ml.maximizedSlot != -1 {
-		t.Fatalf("Escape: theater %v, full screen %v, slot %d", a.theater, a.fullScreen(), a.ml.maximizedSlot)
 	}
 }
 

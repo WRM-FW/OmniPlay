@@ -1,14 +1,9 @@
 package app
 
 import (
-	"context"
 	"path/filepath"
 	"testing"
-	"time"
-
 	"github.com/egoist/mygo/ui"
-
-	"douyin/internal/hg"
 )
 
 func nextTab(tt *ui.Tester) { tt.Key(ui.Ctrl, ui.KeyTab) }
@@ -134,69 +129,6 @@ func TestPanelTabs1047Bili(t *testing.T) {
 	}
 	if bp.drawerTab != biliDrawerTabComments {
 		t.Fatalf("Ctrl+Shift+Tab twice from 弹幕: on %d; want 评论", bp.drawerTab)
-	}
-}
-
-// #1047: 红果短剧's drawer goes 选集 → 简介 → 评论 → 弹幕 and round,
-// loading each as a click does; with 侧栏字幕列表 on, 字幕 comes last.
-func TestPanelTabs1047Hongguo(t *testing.T) {
-	t.Parallel()
-	svc := &playerStubHGService{
-		resolveFn: func(_ context.Context, epID string) (hg.Playback, error) {
-			return hg.Playback{
-				EpisodeID: epID, Duration: 120 * time.Second, ExpiresAt: time.Now().Add(10 * time.Minute),
-				Streams: []hg.Stream{{Definition: "720p", Codec: "h264", URL: "https://cdn.example/" + epID + ".mp4", Height: 720}},
-			}, nil
-		},
-		danmakuFn: func(context.Context, string, string, int64, string) (hg.DanmakuPage, error) {
-			return hg.DanmakuPage{Total: 1, Items: []hg.Danmaku{{ID: "d1", At: 5 * time.Second, Text: "高能预警"}}}, nil
-		},
-	}
-	a, tt, _, _ := newHGPlayerTestEnv(t, svc, 120*time.Second)
-	a.switchMode(modeHongguo)
-	tt.Frame()
-	a.hgOpenPlayer(hg.Series{ID: "ser-tabs", Title: "标签切换", EpisodeCount: 1}, []hg.Episode{{ID: "ep-1", Index: 1, Duration: 120 * time.Second}}, 0)
-	tt.Frame()
-	waitUntil(t, a, tt, "ep-1 playing", func() bool { return a.hg.player != nil && a.hg.player.pl.vp != nil })
-	hp := a.hg.player
-	hp.drawerOpen, hp.drawerTab = true, hgDrawerTabEpisodes
-	tt.Frame()
-
-	nextTab(tt)
-	tt.Frame()
-	if hp.drawerTab != hgDrawerTabInfo || !hp.relatedLoaded && !hp.relatedLoading {
-		t.Fatalf("Ctrl+Tab from 选集: tab %d, related %v/%v", hp.drawerTab, hp.relatedLoaded, hp.relatedLoading)
-	}
-	nextTab(tt)
-	tt.Frame()
-	if hp.drawerTab != hgDrawerTabComments {
-		t.Fatalf("Ctrl+Tab from 简介: tab %d", hp.drawerTab)
-	}
-	nextTab(tt)
-	tt.Frame()
-	waitUntil(t, a, tt, "弹幕 loaded by key", func() bool { return hp.drawerTab == hgDrawerTabDanmaku && len(hp.danmaku) == 1 })
-	nextTab(tt)
-	tt.Frame()
-	if hp.drawerTab != hgDrawerTabEpisodes {
-		t.Fatalf("Ctrl+Tab from 弹幕 with 字幕 off: tab %d; want 选集", hp.drawerTab)
-	}
-	prevTab(tt)
-	tt.Frame()
-	if hp.drawerTab != hgDrawerTabDanmaku {
-		t.Fatalf("Ctrl+Shift+Tab from 选集: tab %d; want 弹幕", hp.drawerTab)
-	}
-
-	a.subPanel.sidebar = true
-	tt.Frame()
-	nextTab(tt)
-	tt.Frame()
-	if hp.drawerTab != subPanelTab {
-		t.Fatalf("Ctrl+Tab from 弹幕 with 字幕 on: tab %d; want 字幕", hp.drawerTab)
-	}
-	nextTab(tt)
-	tt.Frame()
-	if hp.drawerTab != hgDrawerTabEpisodes {
-		t.Fatalf("Ctrl+Tab from 字幕: tab %d; want 选集", hp.drawerTab)
 	}
 }
 

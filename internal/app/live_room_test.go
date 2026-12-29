@@ -10,7 +10,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
 	"douyin/internal/media"
 	"github.com/egoist/mygo"
@@ -528,7 +527,7 @@ func TestLiveRoomReopensFrozenPictureAtLiveEdge(t *testing.T) {
 	t.Parallel()
 	p := stub("直播", 1)
 	s := p.list[0]
-	old := &fakeHGVideoPlayer{err: errors.New("frozen picture")}
+	old := &fakeVideoPlayer{err: errors.New("frozen picture")}
 	s.loading, s.vp, s.stream, s.liveFreshAt = false, old, 2, time.Now()
 	s.v.Live = &dy.Live{WebRID: "123", HLS: "https://old.test/live.m3u8"}
 	const fresh = "https://fresh.test/live.m3u8"
@@ -537,7 +536,7 @@ func TestLiveRoomReopensFrozenPictureAtLiveEdge(t *testing.T) {
 			return dy.Video{Live: &dy.Live{HLS: fresh}}, nil
 		},
 		openLive: func(_ context.Context, url string, _ bool) (players, error) {
-			return players{vp: &fakeHGVideoPlayer{url: url}}, nil
+			return players{vp: &fakeVideoPlayer{url: url}}, nil
 		},
 	})
 	if !a.switchStream(s) {
@@ -552,8 +551,8 @@ func TestLiveRoomReopensFrozenPictureAtLiveEdge(t *testing.T) {
 		}
 	}
 	defer a.release(s)
-	if !old.closed || s.vp.(*fakeHGVideoPlayer).url != fresh || s.stream != 0 {
-		t.Fatalf("old closed=%v, reopened stream %d at %s", old.closed, s.stream, s.vp.(*fakeHGVideoPlayer).url)
+	if !old.closed || s.vp.(*fakeVideoPlayer).url != fresh || s.stream != 0 {
+		t.Fatalf("old closed=%v, reopened stream %d at %s", old.closed, s.stream, s.vp.(*fakeVideoPlayer).url)
 	}
 }
 

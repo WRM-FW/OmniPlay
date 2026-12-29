@@ -145,12 +145,10 @@ func (i Item) Graphic() bool {
 		return false
 	}
 	switch strings.ToLower(strings.TrimSpace(i.ContentKind)) {
-	case "gallery", "comic", "book", "article", "answer", "question", "pin":
+	case "gallery", "article", "pin":
 		return true
 	case "":
 		switch i.Source {
-		case Fanqie, Weread:
-			return true
 		case Douyin, TikTok, "":
 			return i.Duration == 0
 		}

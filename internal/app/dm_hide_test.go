@@ -5,9 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
 )
 
@@ -15,6 +13,7 @@ func dmInbox(t *testing.T, file, account string, chats []dy.Chat) (*app, *ui.Tes
 	t.Helper()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 1)})
 	a.loadSettings(file)
+	a.mode = modeDouyin // loadSettings lands on the aggregate home; the inbox is Douyin's
 	a.me.ID = account
 	a.fetchDMs = func() ([]dy.Chat, error) { return chats, nil }
 	a.openDMs()
@@ -119,6 +118,7 @@ func TestDMHideGroupUnread(t *testing.T) {
 	friend := dy.Chat{ID: "friend", Peer: dy.User{Name: "小明"}}
 	a, notices := dmTestApp(t)
 	a.loadSettings(file)
+	a.mode = modeDouyin // loadSettings lands on the aggregate home; the inbox is Douyin's
 	a.dmPrefs.Enabled = true
 	now := a.clockNow()
 	a.now = func() time.Time { return now }
@@ -132,11 +132,11 @@ func TestDMHideGroupUnread(t *testing.T) {
 	a.openDMs()
 	drain(t, a, func() bool { return !a.dmFetching })
 	tt := newTester(a)
-	if a.dmUnread() != 1 || len(*notices) != 1 || tr.tip != "MyDouyin (1 条未读私信)" {
+	if a.dmUnread() != 1 || len(*notices) != 1 || tr.tip != "OmniPlay (1 条未读私信)" {
 		t.Fatal("group did not notify before hiding")
 	}
 	hideDMRow(t, tt, "同学群")
-	if a.dmUnread() != 0 || countText(tt, "1") != 0 || tr.tip != "MyDouyin" || !bytes.Equal(tr.icon, trayPNG) {
+	if a.dmUnread() != 0 || countText(tt, "1") != 0 || tr.tip != "OmniPlay" || !bytes.Equal(tr.icon, trayPNG) {
 		t.Fatalf("after hide: unread %d, tray %q, labels %q", a.dmUnread(), tr.tip, tt.Texts())
 	}
 	for _, text := range []string{"hidden", "still hidden"} {
@@ -156,6 +156,7 @@ func TestDMHideGroupUnread(t *testing.T) {
 
 	b, fresh := dmTestApp(t)
 	b.loadSettings(file)
+	b.mode = modeDouyin
 	b.now = func() time.Time { return now }
 	t.Cleanup(b.flushDiskWriters)
 	now = now.Add(time.Second)

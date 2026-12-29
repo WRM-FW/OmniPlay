@@ -8,12 +8,6 @@ import (
 
 	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/fq"
-	"douyin/internal/hg"
-	livepkg "douyin/internal/live"
-	"douyin/internal/rr"
-	"douyin/internal/tvbox"
-	"douyin/internal/xm"
 	"douyin/internal/yt"
 )
 
@@ -509,60 +503,7 @@ func TestBrowserTabsTitlesAcrossModes(t *testing.T) {
 		t.Fatalf("douyin snippet title = %q (runes=%d)", got, len([]rune(got)))
 	}
 
-	hgTab := &browserTab{
-		id: 105, kind: browserTabMode, mode: modeHongguo,
-		hg: &hgApp{player: &hgPlayer{series: hg.Series{Title: "霸总短剧"}}},
-	}
-	if got := a.browserTabTitle(hgTab); got != "霸总短剧" {
-		t.Fatalf("hongguo title = %q", got)
-	}
-
-	fqTab := &browserTab{
-		id: 106, kind: browserTabMode, mode: modeFanqie,
-		fq: &fqApp{stack: []*fqPage{{kind: fqPageDetail, detail: &fqDetailState{summary: fq.BookSummary{Title: "诡秘之主"}}}}},
-	}
-	if got := a.browserTabTitle(fqTab); got != "诡秘之主" {
-		t.Fatalf("fanqie title = %q", got)
-	}
-
-	rrTab := &browserTab{
-		id: 107, kind: browserTabMode, mode: modeRenren,
-		rr: &rrApp{player: &rrPlayer{drama: rr.Drama{Title: "绝命毒师"}}},
-	}
-	if got := a.browserTabTitle(rrTab); got != "绝命毒师" {
-		t.Fatalf("renren title = %q", got)
-	}
-
-	tvTab := &browserTab{
-		id: 108, kind: browserTabMode, mode: modeTVBox,
-		tv: &tvApp{player: &tvPlayer{vod: tvbox.Vod{Title: "星际穿越"}}},
-	}
-	if got := a.browserTabTitle(tvTab); got != "星际穿越" {
-		t.Fatalf("tvbox title = %q", got)
-	}
-
-	liveTab := &browserTab{
-		id: 109, kind: browserTabMode, mode: modeLive,
-		ml: &liveApp{
-			focusedSlot: 0,
-			cells: [4]*liveCell{
-				{platform: livepkg.PlatformBili, roomID: "123", title: "英雄联盟总决赛"},
-			},
-		},
-	}
-	if got := a.browserTabTitle(liveTab); got != "英雄联盟总决赛" {
-		t.Fatalf("live title = %q", got)
-	}
-
-	xmTab := &browserTab{
-		id: 110, kind: browserTabMode, mode: modeXimalaya,
-		xm: &xmApp{player: xmPlayerState{active: true, track: xm.Track{Title: "三体有声书 第1集"}}},
-	}
-	if got := a.browserTabTitle(xmTab); got != "三体有声书 第1集" {
-		t.Fatalf("ximalaya title = %q", got)
-	}
-
-	customTab := &browserTab{id: 111, kind: browserTabMode, mode: modeHongguo, customTitle: "自定义标签"}
+	customTab := &browserTab{id: 111, kind: browserTabMode, mode: modeHome, customTitle: "自定义标签"}
 	if got := a.browserTabTitle(customTab); got != "自定义标签" {
 		t.Fatalf("custom title = %q", got)
 	}

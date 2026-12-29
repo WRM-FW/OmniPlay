@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -153,17 +152,17 @@ func TestStageClockSettingsPersist(t *testing.T) {
 	if tt.HasText("时间显示位置") {
 		t.Fatal("时间显示位置 shows with the clock off")
 	}
-	tvClickScrolled(t, a, tt, "仅全屏显示")
+	clickScrolledDrain(t, a, tt, "仅全屏显示")
 	tt.Frame()
 	if a.stageClock != stageClockFull {
 		t.Fatalf("picked 仅全屏显示, got %q", a.stageClock)
 	}
-	tvClickScrolled(t, a, tt, "左上角")
+	clickScrolledDrain(t, a, tt, "左上角")
 	tt.Frame()
 	if !a.stageClockLeft {
 		t.Fatal("picked 左上角, still at the right")
 	}
-	tvClickScrolled(t, a, tt, "固定时间位置开关")
+	clickScrolledDrain(t, a, tt, "固定时间位置开关")
 	tt.Frame()
 	tt.Scroll(550, 200, 0, 200)
 	tt.Advance(250 * time.Millisecond)

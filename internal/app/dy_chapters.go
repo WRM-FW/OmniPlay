@@ -5,7 +5,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 )
 

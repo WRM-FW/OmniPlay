@@ -72,62 +72,7 @@ func (a *app) classicGoBack() bool {
 		a.redraw()
 		return true
 
-	case modeHongguo:
-		if a.hg == nil || len(a.hg.stack) == 0 {
-			return false
-		}
-		a.pushClassicForward(browserTabForwardEntry{hgPage: a.hg.top()})
-		a.hgPop()
-		a.redraw()
-		return true
-
-	case modeFanqie:
-		if a.fq == nil || len(a.fq.stack) == 0 {
-			return false
-		}
-		a.pushClassicForward(browserTabForwardEntry{fqPage: a.fq.top()})
-		a.fqPop()
-		a.redraw()
-		return true
-
-	case modeRenren:
-		if a.rr == nil || len(a.rr.stack) == 0 {
-			return false
-		}
-		a.pushClassicForward(browserTabForwardEntry{rrPage: a.rr.top()})
-		a.rrPop()
-		a.redraw()
-		return true
-
-	case modeTVBox:
-		if a.tv == nil || len(a.tv.stack) == 0 {
-			return false
-		}
-		a.pushClassicForward(browserTabForwardEntry{tvPage: a.tv.top()})
-		a.tvPop()
-		a.redraw()
-		return true
-
-	case modeXimalaya:
-		if a.xm == nil || len(a.xm.stack) == 0 {
-			return false
-		}
-		a.pushClassicForward(browserTabForwardEntry{xmPage: a.xm.top()})
-		a.xmPop()
-		a.redraw()
-		return true
-
 	default:
-		if a.mode.isPlugin() {
-			p := a.activePlugin()
-			if p == nil || len(p.stack) == 0 {
-				return false
-			}
-			a.pushClassicForward(browserTabForwardEntry{pluginPage: p.top()})
-			a.pluginPop()
-			a.redraw()
-			return true
-		}
 		return false
 	}
 }
@@ -195,60 +140,7 @@ func (a *app) classicGoForward() bool {
 		a.redraw()
 		return true
 
-	case modeHongguo:
-		if a.hg == nil || entry.hgPage == nil {
-			return false
-		}
-		a.hg.stack = append(a.hg.stack, entry.hgPage)
-		a.hgEnsureActiveLoaded()
-		a.redraw()
-		return true
-
-	case modeFanqie:
-		if a.fq == nil || entry.fqPage == nil {
-			return false
-		}
-		a.fq.stack = append(a.fq.stack, entry.fqPage)
-		a.fqEnsureActiveLoaded()
-		a.redraw()
-		return true
-
-	case modeRenren:
-		if a.rr == nil || entry.rrPage == nil {
-			return false
-		}
-		a.rr.stack = append(a.rr.stack, entry.rrPage)
-		a.rrEnsureActiveLoaded()
-		a.redraw()
-		return true
-
-	case modeTVBox:
-		if a.tv == nil || entry.tvPage == nil {
-			return false
-		}
-		a.tv.stack = append(a.tv.stack, entry.tvPage)
-		a.tvEnsureActiveLoaded()
-		a.redraw()
-		return true
-
-	case modeXimalaya:
-		if a.xm == nil || entry.xmPage == nil {
-			return false
-		}
-		a.xm.stack = append(a.xm.stack, entry.xmPage)
-		a.xmEnsureActiveLoaded()
-		a.redraw()
-		return true
-
 	default:
-		if a.mode.isPlugin() && entry.pluginPage != nil {
-			if p := a.activePlugin(); p != nil {
-				p.stack = append(p.stack, entry.pluginPage)
-				a.pluginEnsureActiveLoaded()
-				a.redraw()
-				return true
-			}
-		}
 		return false
 	}
 }
@@ -268,8 +160,6 @@ func (a *app) navigationGoBack() bool {
 		return a.biliRefreshHistoryGoBack()
 	case a.mode == modeYouTube:
 		return a.ytRefreshHistoryGoBack()
-	case a.mode == modeHongguo:
-		return a.hgRefreshHistoryGoBack()
 	}
 	return false
 }
@@ -289,8 +179,6 @@ func (a *app) navigationGoForward() bool {
 		return a.biliRefreshHistoryGoForward()
 	case a.mode == modeYouTube:
 		return a.ytRefreshHistoryGoForward()
-	case a.mode == modeHongguo:
-		return a.hgRefreshHistoryGoForward()
 	}
 	return false
 }

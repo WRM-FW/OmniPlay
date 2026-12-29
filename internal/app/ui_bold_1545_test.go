@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"strconv"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
 )
 

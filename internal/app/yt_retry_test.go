@@ -6,7 +6,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
 	"douyin/internal/media"
 	"douyin/internal/yt"
 )
@@ -19,7 +18,7 @@ func ytPendingWatch(_ context.Context, id string) (*yt.WatchSession, error) {
 
 func ytWatchApp(t *testing.T) (*app, *stubYTService, *biliOpenedPlayers) {
 	t.Helper()
-	a, opened := ytAV1App(t, false, func(fp *fakeHGVideoPlayer) (players, error) { return players{vp: fp}, nil })
+	a, opened := ytAV1App(t, false, func(fp *fakeVideoPlayer) (players, error) { return players{vp: fp}, nil })
 	svc := a.yt.svc.(*stubYTService)
 	svc.watchFn = ytPendingWatch
 	svc.commentsFn = func(context.Context, string) (yt.CommentPage, error) {
@@ -114,7 +113,7 @@ func TestYTDetailOutlivesSDRRetry(t *testing.T) {
 		if opens.Add(1) == 1 {
 			return players{}, media.ErrNoCompatibleDisplayVideo
 		}
-		return players{vp: &fakeHGVideoPlayer{dur: time.Minute}}, nil
+		return players{vp: &fakeVideoPlayer{dur: time.Minute}}, nil
 	}
 	tt := newTester(a)
 	a.ytOpenVideo(yt.Video{ID: "DqJv5m-Tr6s"})

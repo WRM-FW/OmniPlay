@@ -5,13 +5,11 @@ import (
 	"os"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 
-func (f *fakeHGVideoPlayer) rate() float64 {
+func (f *fakeVideoPlayer) rate() float64 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.speed
@@ -98,7 +96,7 @@ func TestBoostHold1045Key(t *testing.T) {
 
 	a.openSettings(settingsKeys)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "修改按住临时倍速播放的快捷键")
+	clickScrolledDrain(t, a, tt, "修改按住临时倍速播放的快捷键")
 	tt.Frame()
 	tt.Key(0, ui.KeyRight)
 	tt.Frame()
@@ -110,7 +108,7 @@ func TestBoostHold1045Key(t *testing.T) {
 	if len(a.bound(actBoostHold).combos) != 0 || a.bound(actSeekForward).combos[0] != (keyCombo{0, ui.KeyRight}) {
 		t.Fatalf("Esc at 交换: boost %q, forward %q", a.bound(actBoostHold).name, a.bound(actSeekForward).name)
 	}
-	tvClickScrolled(t, a, tt, "修改按住临时倍速播放的快捷键")
+	clickScrolledDrain(t, a, tt, "修改按住临时倍速播放的快捷键")
 	tt.Frame()
 	tt.Key(0, ui.KeyU)
 	tt.Frame()
@@ -151,7 +149,7 @@ func TestBoostHold1045Key(t *testing.T) {
 
 	a.openSettings(settingsKeys)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "修改按住临时倍速播放的快捷键")
+	clickScrolledDrain(t, a, tt, "修改按住临时倍速播放的快捷键")
 	tt.Frame()
 	tt.Key(0, ui.KeyBackspace)
 	tt.Frame()
@@ -160,7 +158,7 @@ func TestBoostHold1045Key(t *testing.T) {
 	}
 	a.bindKey(actBoostHold, 0, keyCombo{0, ui.KeyU})
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "恢复默认")
+	clickScrolledDrain(t, a, tt, "恢复默认")
 	tt.Frame()
 	a.settingsOpen = false
 	tt.Frame()
@@ -200,7 +198,7 @@ func TestHoldForward1045Setting(t *testing.T) {
 		v, ok := doc["holdForward"]
 		return v, ok
 	}
-	tvClickScrolled(t, a, tt, "连续快进")
+	clickScrolledDrain(t, a, tt, "连续快进")
 	tt.Frame()
 	if v, _ := saved(); a.holdForward != holdSeek || string(v) != `"seek"` {
 		t.Fatalf("连续快进 picked: %s, saved %s", holdForwardLabels[a.holdForward], v)
@@ -210,7 +208,7 @@ func TestHoldForward1045Setting(t *testing.T) {
 	if next.holdForward != holdSeek {
 		t.Fatalf("read back: %s", holdForwardLabels[next.holdForward])
 	}
-	tvClickScrolled(t, a, tt, "临时倍速播放")
+	clickScrolledDrain(t, a, tt, "临时倍速播放")
 	tt.Frame()
 	if v, ok := saved(); a.holdForward != holdBoost || ok {
 		t.Fatalf("临时倍速播放 picked: %s, saved %s", holdForwardLabels[a.holdForward], v)
@@ -229,7 +227,7 @@ func TestHoldForward1045BiliWindow(t *testing.T) {
 	child := newBiliWinTester(bw, 1180, 720)
 	child.Frame()
 	waitMultiWin(t, a, []*ui.Tester{main, child}, "window playing", func() bool { return bw.player != nil && bw.player.pl.vp != nil })
-	vp := bw.player.pl.vp.(*fakeHGVideoPlayer)
+	vp := bw.player.pl.vp.(*fakeVideoPlayer)
 	vp.setPos(time.Minute)
 	a.holdForward, a.seekStepSec = holdSeek, 4
 

@@ -1,7 +1,7 @@
 package app
 
 // Page stacks, positions and pause state belong to the players. Only the
-// main window's presentation is shared. Each plugin ID has its own appMode.
+// main window's presentation is shared.
 type modeStage uint8
 
 const (
@@ -25,22 +25,12 @@ func (a *app) canRestoreModeStage() bool {
 	case modeDouyin, modeTikTok:
 		p := a.cur()
 		return p.idx >= 0 && p.idx < len(p.list) && p.list[p.idx] != nil
-	case modeHongguo:
-		return a.hg.player != nil
 	case modeBili:
 		return a.biliPlaying() && a.bili.player != nil || a.biliLivePlaying() && a.bili.live != nil
 	case modeYouTube:
 		return a.yt.player != nil
-	case modeRenren:
-		return a.rr.player != nil
-	case modeTVBox:
-		return a.tv.player != nil && a.tv.player.ext != tvExtHanded
-	case modeLive:
-		return true
-	default:
-		p := a.activePlugin()
-		return p != nil && p.player != nil && !p.player.isAudioStage()
 	}
+	return false
 }
 
 // playerStage is how large the user has the main window's player now.
@@ -72,8 +62,8 @@ func (a *app) rememberModeStage() {
 func (a *app) resumeMainMode(next appMode, returning bool) {
 	// Stream openers capture pauseOnOpen synchronously, before launching
 	// their workers. Limit the retained pause to this reopen so a new video
-	// or episode still starts normally. Short feeds and live cells own pause.
-	if !a.isShortVideo() && next != modeLive && a.showsPlayer() {
+	// or episode still starts normally. Short feeds own pause.
+	if !a.isShortVideo() && a.showsPlayer() {
 		_, playing := a.mainPlayControl()
 		a.reopeningPaused = !playing
 	}

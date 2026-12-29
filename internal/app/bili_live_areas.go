@@ -4,9 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 

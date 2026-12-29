@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/aisub"
 )
 
@@ -94,11 +92,11 @@ func aiSubGPUStatus(st aisub.ModelStatus, cpuReady bool, size int64) string {
 	case st.RuntimeReady:
 		return "GPU 组件已就绪，当前目录中未找到模型"
 	case !st.ModelReady:
-		return fmt.Sprintf(tl("下载模型时一并安装所需组件，GPU 组件约 %s"), tvHumanSize(size))
+		return fmt.Sprintf(tl("下载模型时一并安装所需组件，GPU 组件约 %s"), humanSize(size))
 	case cpuReady:
-		return fmt.Sprintf(tl("当前可用 CPU，点击下载 GPU 组件（约 %s）"), tvHumanSize(size))
+		return fmt.Sprintf(tl("当前可用 CPU，点击下载 GPU 组件（约 %s）"), humanSize(size))
 	default:
-		return fmt.Sprintf(tl("需安装 CPU 和 GPU 组件，GPU 组件约 %s"), tvHumanSize(size))
+		return fmt.Sprintf(tl("需安装 CPU 和 GPU 组件，GPU 组件约 %s"), humanSize(size))
 	}
 }
 
@@ -120,7 +118,7 @@ func (a *app) aiSubModelRows(c *ui.Context, row func(string, string, func()), tr
 		a.aiSubModelDirRow(c, row)
 	}
 	m := s.cfg.LocalModel(translation)
-	row(label, m.Filename+" · "+tvHumanSize(m.Size), func() {
+	row(label, m.Filename+" · "+humanSize(m.Size), func() {
 		models := aisub.LocalModels(translation)
 		names := make([]string, len(models))
 		for i, model := range models {

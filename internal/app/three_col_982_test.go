@@ -9,9 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -229,7 +227,7 @@ func TestThreeCol982SettingsPersist(t *testing.T) {
 	tt := newTester(a)
 	a.openSettings(settingsWatch)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "竖屏宽屏三栏布局开关")
+	clickScrolledDrain(t, a, tt, "竖屏宽屏三栏布局开关")
 	tt.Frame()
 	if !a.threeCol {
 		t.Fatal("the switch did not turn it on")

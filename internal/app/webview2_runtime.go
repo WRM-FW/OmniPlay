@@ -5,7 +5,6 @@ import (
 	"log"
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
@@ -174,7 +173,7 @@ func (a *app) webview2RuntimeDialog(c *ui.Context) {
 		})
 
 		ui.Column(c).Padding(10, 12).Gap(8).Radius(10).Background(pal.raised).Border(1, pal.hairline).Children(func() {
-			ui.Text(c, tl("如果另一台电脑已登录 MyDouyin，也可直接导入加密登录会话，无需安装 WebView2。")).
+			ui.Text(c, tl("如果另一台电脑已登录 OmniPlay，也可直接导入加密登录会话，无需安装 WebView2。")).
 				FontSize(12).TextColor(pal.muted)
 			ui.Row(c).Children(func() {
 				if ui.Button(c.Key("wv2-import-session"), tl("导入加密登录会话")).Clicked() {

@@ -5,7 +5,6 @@ import (
 	"math"
 	"slices"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 )
 

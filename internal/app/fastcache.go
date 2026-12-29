@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"douyin/internal/dy"
-	"douyin/internal/hg"
 )
 
 const (
@@ -29,11 +28,6 @@ type orbitSnapshot struct {
 	Videos  []dy.Video `json:"videos"`
 }
 
-type hgDiscoverSnapshot struct {
-	SavedAt time.Time   `json:"savedAt"`
-	Channel string      `json:"channel"`
-	Items   []hg.Series `json:"items"`
-}
 
 func (a *app) orbitCachePath() string {
 	if a.cacheDir == "" {
@@ -42,21 +36,6 @@ func (a *app) orbitCachePath() string {
 	return filepath.Join(a.cacheDir, "orbit-picks.json")
 }
 
-func (a *app) hgDiscoverCachePath(channel string) string {
-	if a.cacheDir == "" {
-		return ""
-	}
-	switch channel {
-	case "", hgDiscoverChannels[0]:
-		return filepath.Join(a.cacheDir, "hg-discover.json")
-	case "真人剧":
-		return filepath.Join(a.cacheDir, "hg-discover-live.json")
-	case "漫剧":
-		return filepath.Join(a.cacheDir, "hg-discover-comic.json")
-	default:
-		return ""
-	}
-}
 
 func (a *app) coverCacheDir() string {
 	if a.cacheDir == "" {
@@ -123,52 +102,7 @@ func (a *app) saveOrbitCache() {
 	go writeJSONAtomic(path, snap)
 }
 
-// loadHGDiscoverCache seeds a MyHongguo discover channel from disk so the
-// first open shows cards immediately while refreshing live data in the background.
-func (a *app) loadHGDiscoverCache(h *hgApp, channel string) {
-	if channel == "" {
-		channel = hgDiscoverChannels[0]
-	}
-	path := a.hgDiscoverCachePath(channel)
-	if path == "" || h == nil {
-		return
-	}
-	l := h.discoverList(channel)
-	if len(l.items) > 0 || l.loaded {
-		return
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return
-	}
-	var snap hgDiscoverSnapshot
-	if err := json.Unmarshal(raw, &snap); err != nil {
-		return
-	}
-	if snap.Channel != channel || len(snap.Items) == 0 || snap.SavedAt.IsZero() || time.Since(snap.SavedAt) > fastCacheTTL {
-		return
-	}
-	l.appendUnique(snap.Items)
-	l.stale = true
-}
 
-func (a *app) saveHGDiscoverCache(channel string, items []hg.Series) {
-	// These files are shared across logins. Only cache guest results.
-	if api := a.hg.auth.api; api != nil && api.LoggedIn() {
-		return
-	}
-	path := a.hgDiscoverCachePath(channel)
-	if path == "" || len(items) == 0 {
-		return
-	}
-	n := min(len(items), hgCacheMaxItems)
-	snap := hgDiscoverSnapshot{
-		SavedAt: time.Now(),
-		Channel: channel,
-		Items:   append([]hg.Series(nil), items[:n]...),
-	}
-	go writeJSONAtomic(path, snap)
-}
 
 func writeJSONAtomic(path string, v any) {
 	b, err := json.Marshal(v)

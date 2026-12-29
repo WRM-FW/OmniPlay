@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
 	"douyin/internal/media"
 	"douyin/internal/yt"
 )
@@ -43,7 +42,7 @@ func TestYTLivePlaysOverSABR(t *testing.T) {
 			return strings.Replace(ws.ServerABRURL, "rawN", "solvedN", 1), []byte("po"), nil
 		},
 		openYTStream: func(_ context.Context, rawURL string, opts media.StreamOptions, _ bool) (players, error) {
-			fp := &fakeHGVideoPlayer{url: rawURL, opts: opts, volume: 1, speed: 1}
+			fp := &fakeVideoPlayer{url: rawURL, opts: opts, volume: 1, speed: 1}
 			opened.add(fp)
 			return players{vp: fp}, nil
 		},

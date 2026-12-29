@@ -2,17 +2,10 @@ package app
 
 import (
 	"context"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
-	"douyin/internal/fq"
-	"douyin/internal/hg"
-	"douyin/internal/rr"
 	"douyin/internal/yt"
 )
 
@@ -41,38 +34,6 @@ func TestReplyThreadsPageByHand1505(t *testing.T) {
 			return func(c *ui.Context) {
 				a.ytCommentReplies(c, a.yt, yp, yt.Comment{ID: "cm", ReplyToken: "c", ReplyCount: 200})
 			}, func() bool { return th.loading }, func() bool { return th.open }
-		}},
-		{"hongguo", "展开更多回复", "收起", func(t *testing.T, a *app) (func(*ui.Context), func() bool, func() bool) {
-			a.hg = &hgApp{svc: &stubHGService{epRepliesFn: func(context.Context, string, string, string, string) (hg.CommentPage, error) {
-				return hg.CommentPage{}, nil
-			}}}
-			f := newHGCommentFeed("s", "ep")
-			th := &hgReplyThread{open: true, loaded: true, hasMore: true, cursor: "c", items: []hg.Comment{{ID: "r", Text: "回复"}}}
-			f.threads["cm"] = th
-			return func(c *ui.Context) { a.hgReplyActions(c, f, hg.Comment{ID: "cm", ReplyCount: 200}) },
-				func() bool { return th.loading }, func() bool { return th.open }
-		}},
-		{"renren", "加载更多回复", "收起回复", func(t *testing.T, a *app) (func(*ui.Context), func() bool, func() bool) {
-			a.rr = &rrApp{svc: &stubRRService{commentRepliesFn: func(context.Context, string, int, int) (rr.CommentPage, error) {
-				return rr.CommentPage{}, nil
-			}}}
-			f := newRRCommentFeed("d")
-			th := &rrReplyThread{open: true, loaded: true, hasMore: true, page: 2, items: []rr.Comment{{ID: "r", Content: "回复"}}}
-			f.threads["cm"] = th
-			return func(c *ui.Context) { a.rrCommentReplies(c, a.rr, f, rr.Comment{ID: "cm", ReplyCount: 200}) },
-				func() bool { return th.loading }, func() bool { return th.open }
-		}},
-		{"fanqie", "加载更多回复", "收起", func(t *testing.T, a *app) (func(*ui.Context), func() bool, func() bool) {
-			srv := httptest.NewServer(http.NotFoundHandler())
-			t.Cleanup(srv.Close)
-			fa, _ := newFQTestApp(t, srv)
-			a.fq = fa.ensureFQ()
-			rt := &fqReplyThread{open: true, loaded: true, hasMore: true, cursor: "1", seen: map[string]bool{}, items: []fq.Comment{{ID: "r", Text: "回复"}}}
-			parent := fq.Comment{ID: "cm", BookID: "b", ReplyCount: 200}
-			th := &fqCommentThread{replies: map[string]*fqReplyThread{"cm": rt}}
-			return func(c *ui.Context) {
-				a.fqCommentRepliesBlock(c, a.fq, th, fqReaderPaletteFor("follow", pal), parent, rt, c.Now())
-			}, func() bool { return rt.loading }, func() bool { return rt.open }
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-
 	"douyin/internal/media"
 	"douyin/internal/yt"
 )
@@ -25,14 +24,14 @@ var ytFormats4K = []yt.Format{
 }
 
 // noPicturePlayer is a fake player that has shown no picture yet.
-type noPicturePlayer struct{ *fakeHGVideoPlayer }
+type noPicturePlayer struct{ *fakeVideoPlayer }
 
 func (noPicturePlayer) PictureReady() bool { return false }
 
 // ytAV1App is a MyYouTube app at 固定 4K whose system says it decodes AV1
 // when allowAV1, playing every video in ytFormats4K; open decides what
 // opening a stream gives.
-func ytAV1App(t *testing.T, allowAV1 bool, open func(*fakeHGVideoPlayer) (players, error)) (*app, *biliOpenedPlayers) {
+func ytAV1App(t *testing.T, allowAV1 bool, open func(*fakeVideoPlayer) (players, error)) (*app, *biliOpenedPlayers) {
 	t.Helper()
 	opened := &biliOpenedPlayers{}
 	svc := &stubYTService{watchFn: func(_ context.Context, id string) (*yt.WatchSession, error) {
@@ -46,7 +45,7 @@ func ytAV1App(t *testing.T, allowAV1 bool, open func(*fakeHGVideoPlayer) (player
 			return ws.ServerABRURL, nil, nil
 		},
 		openYTStream: func(_ context.Context, _ string, opts media.StreamOptions, _ bool) (players, error) {
-			fp := &fakeHGVideoPlayer{opts: opts, dur: time.Minute}
+			fp := &fakeVideoPlayer{opts: opts, dur: time.Minute}
 			opened.add(fp)
 			return open(fp)
 		},
@@ -63,7 +62,7 @@ func ytAV1App(t *testing.T, allowAV1 bool, open func(*fakeHGVideoPlayer) (player
 // not the video, and what it would take.
 func TestYT4KWithoutAV1SaysWhy(t *testing.T) {
 	t.Parallel()
-	a, opened := ytAV1App(t, false, func(fp *fakeHGVideoPlayer) (players, error) { return players{vp: fp}, nil })
+	a, opened := ytAV1App(t, false, func(fp *fakeVideoPlayer) (players, error) { return players{vp: fp}, nil })
 	tt := newTester(a)
 	a.ytOpenVideo(yt.Video{ID: "dQw4w9WgXcQ", Title: "4K"})
 	waitYTPost(t, a, tt, func() bool { yp := a.yt.player; return yp.pl.vp != nil && !yp.loading })
@@ -98,7 +97,7 @@ func TestYTAV1FailureFallsBackToH264(t *testing.T) {
 		{"before the first picture", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a, opened := ytAV1App(t, true, func(fp *fakeHGVideoPlayer) (players, error) {
+			a, opened := ytAV1App(t, true, func(fp *fakeVideoPlayer) (players, error) {
 				if tc.atOpen && fp.opts.SABR.Video.Itag == 401 {
 					return players{vp: fp}, codecErr
 				}
@@ -127,7 +126,7 @@ func TestYTAV1FailureFallsBackToH264(t *testing.T) {
 // decodes, so a later failure is not the codec's and shows as an error.
 func TestYTAV1FailureAfterPictureIsAnError(t *testing.T) {
 	t.Parallel()
-	a, opened := ytAV1App(t, true, func(fp *fakeHGVideoPlayer) (players, error) { return players{vp: fp}, nil })
+	a, opened := ytAV1App(t, true, func(fp *fakeVideoPlayer) (players, error) { return players{vp: fp}, nil })
 	tt := newTester(a)
 	a.ytOpenVideo(yt.Video{ID: "dQw4w9WgXcQ", Title: "4K"})
 	waitYTPost(t, a, tt, func() bool { return a.yt.player.curHeight == 2160 && !a.yt.player.loading })
@@ -141,7 +140,7 @@ func TestYTAV1FailureAfterPictureIsAnError(t *testing.T) {
 // A server that gives no stream says nothing of the decoder: AV1 stays on.
 func TestYTServerErrorKeepsAV1(t *testing.T) {
 	t.Parallel()
-	a, opened := ytAV1App(t, true, func(*fakeHGVideoPlayer) (players, error) {
+	a, opened := ytAV1App(t, true, func(*fakeVideoPlayer) (players, error) {
 		return players{}, &media.SourceError{Err: errors.New("media: SABR error (type=sabr.no_audio_selected code=3)")}
 	})
 	tt := newTester(a)

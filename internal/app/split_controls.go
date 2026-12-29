@@ -6,9 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/media"
 	"douyin/internal/yt"
 )
@@ -60,8 +58,8 @@ func (a *app) toggleSideMenu(k sideMenuKind) {
 var sideSpeeds = []float64{3, 2.5, 2, 1.5, 1.25, 1, 0.75, 0.5}
 
 // The side bar's items that give way when the pane is too narrow for all of
-// them, as hgBarItem: in this order, the first kept longest. Play, the time
-// and the sound always show.
+// them, in this order, the first kept longest. Play, the time and the sound
+// always show.
 const (
 	sideBarSpeed = iota
 	sideBarQuality
@@ -116,6 +114,23 @@ func speedLabel(s float64) string {
 		return "倍速"
 	}
 	return strconv.FormatFloat(s, 'f', -1, 64) + "x"
+}
+
+// fitBar is which of a bar's items show in w: as many as fit after base,
+// what always shows, in their order, the first kept longest. widths are each
+// one's with the gap before it, 0 for one the bar has not now. Before the bar
+// is laid out (w 0) all show.
+func fitBar(w, base float32, widths []float32) []bool {
+	show := make([]bool, len(widths))
+	room := w - base
+	for i, iw := range widths {
+		if w > 0 && room < iw {
+			break
+		}
+		room -= iw
+		show[i] = true
+	}
+	return show
 }
 
 // sideBarShows is which of the side bar's items show in a pane w wide.
@@ -436,35 +451,6 @@ func (a *app) sideDanmaku(c *ui.Context, sp sidePlay, stage ui.Rect) {
 
 // The side bar's menus of each mode, built while open.
 
-func (a *app) hgSideQualities(hp *hgPlayer) func() []sideOption {
-	return func() []sideOption {
-		shown := hp.qualityShown()
-		display := hp.qualityDisplayLabel()
-		var out []sideOption
-		for _, q := range hp.qualityOptions() {
-			itemLabel := q
-			if q == "智能" && shown == "智能" {
-				itemLabel = display
-			}
-			out = append(out, sideOption{label: itemLabel, on: strings.EqualFold(q, shown), pick: func() { a.hgSetQuality(q) }})
-		}
-		return out
-	}
-}
-
-func (a *app) hgSideEpisodes(hp *hgPlayer) func() []sideOption {
-	if len(hp.episodes) <= 1 {
-		return nil
-	}
-	return func() []sideOption {
-		labels := make([]string, len(hp.episodes))
-		for i := range hp.episodes {
-			labels[i] = fmt.Sprintf("第%d集", hp.episodeNumber(i))
-		}
-		return sideOptions(labels, hp.epIdx, a.hgPlayEpisode)
-	}
-}
-
 func (a *app) biliSideQualities(bp *biliPlayer) func() []sideOption {
 	return func() []sideOption {
 		var out []sideOption
@@ -528,38 +514,5 @@ func (a *app) ytSideQualities(yp *ytPlayer) func() []sideOption {
 			out = append(out, sideOption{label: yt.QualityLabel(h, 0), on: yp.wantHeight == h, pick: func() { a.ytSetQuality(h) }})
 		}
 		return out
-	}
-}
-
-func (a *app) rrSideQualities(rp *rrPlayer) func() []sideOption {
-	if a.rr == nil || len(rp.qualityOptions()) == 0 {
-		return nil
-	}
-	r := a.rr
-	return func() []sideOption {
-		var out []sideOption
-		for _, q := range rp.qualityOptions() {
-			out = append(out, sideOption{
-				label: rrQualityText(r, q), on: q.Code != "" && strings.EqualFold(q.Code, rp.pb.Quality),
-				pick: func() { a.rrSetQuality(rp, q) },
-			})
-		}
-		return out
-	}
-}
-
-func (a *app) rrSideEpisodes(rp *rrPlayer) func() []sideOption {
-	return func() []sideOption {
-		labels := make([]string, len(rp.detail.Episodes))
-		for i, ep := range rp.detail.Episodes {
-			labels[i] = rrPlayerEpisodeLabel(ep, i)
-		}
-		return sideOptions(labels, rp.epIdx, a.rrPlayEpisode)
-	}
-}
-
-func (a *app) tvSideEpisodes(tp *tvPlayer) func() []sideOption {
-	return func() []sideOption {
-		return sideOptions(tvEpisodeLabels(tp.episodes()), tp.epIdx, func(i int) { a.tvPlayEpisode(tp.routeIdx, i, 0) })
 	}
 }

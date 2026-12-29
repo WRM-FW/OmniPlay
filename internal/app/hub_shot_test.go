@@ -11,9 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"douyin/internal/hub"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -29,12 +27,12 @@ func TestHubShot(t *testing.T) {
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
 	seed := []hub.Item{
 		{Source: hub.Douyin, ID: "d1", Title: "猫猫大战扫地机器人，全程高能", Author: "喵星日常", Cover: "tall:#e07a5f", Duration: 45 * time.Second, Progress: 20 * time.Second, WatchedAt: ago(2 * time.Minute)},
-		{Source: hub.Hongguo, ID: "h1", Title: "总裁的替嫁新娘", Cover: "poster:#9b5de5", Episode: 12, Duration: 6 * time.Minute, Progress: 2 * time.Minute, WatchedAt: ago(10 * time.Minute)},
+		{Source: hub.TikTok, ID: "t2", Title: "总裁的替嫁新娘", Cover: "poster:#9b5de5", Episode: 12, Duration: 6 * time.Minute, Progress: 2 * time.Minute, WatchedAt: ago(10 * time.Minute)},
 		{Source: hub.Bili, ID: "BV1xx", Title: "【4K】这可能是今年最好的动画短片，看完久久不能平静", Author: "动画研究所", Cover: "wide:#3d5a80", Duration: 12 * time.Minute, Progress: 3 * time.Minute, WatchedAt: ago(40 * time.Minute)},
 		{Source: hub.Bili, ID: "ss4321", Ref: 99, Title: "葬送的芙莉莲", Episode: 5, Cover: "wide:#2a9d8f", Duration: 24 * time.Minute, Progress: 24 * time.Minute, WatchedAt: ago(70 * time.Minute)},
 		{Source: hub.YouTube, ID: "yt1", Title: "How CPUs work, explained simply", Author: "Tech Explained", Cover: "wide:#264653", Duration: 18 * time.Minute, Progress: 7 * time.Minute, WatchedAt: ago(26 * time.Hour)},
 		{Source: hub.TikTok, ID: "t1", Title: "POV: your cat judges you", Author: "catmemes", Cover: "tall:#f4a261", Duration: 22 * time.Second, Progress: 5 * time.Second, WatchedAt: ago(27 * time.Hour)},
-		{Source: hub.Hongguo, ID: "h2", Title: "漫剧 · 我在末世开超市", Cover: "poster:#e76f51", Episode: 3, WatchedAt: ago(5 * 24 * time.Hour)},
+		{Source: hub.YouTube, ID: "yt2", Title: "漫剧 · 我在末世开超市", Cover: "poster:#e76f51", Episode: 3, WatchedAt: ago(5 * 24 * time.Hour)},
 	}
 	for _, it := range seed {
 		a.hub.Record(it)
@@ -56,7 +54,7 @@ func TestHubShot(t *testing.T) {
 		{Source: hub.YouTube, ID: "srv2", Title: "Lo-fi beats to study to", Author: "Lofi Girl", Cover: "wide:#6d597a", Live: true},
 	})
 	a.hubUI.itemsRev++
-	for _, h := range []*images{a.hubImages(hub.Hongguo), a.hubImages(hub.Bili), a.hubImages(hub.YouTube)} {
+	for _, h := range []*images{a.hubImages(hub.TikTok), a.hubImages(hub.Bili), a.hubImages(hub.YouTube)} {
 		*h = *newImages(fakeCover, func(fn func()) { pics <- fn })
 	}
 	settle(tt, pics)
@@ -90,10 +88,9 @@ func TestHubShot(t *testing.T) {
 			{Source: hub.Douyin, ID: "s1", Title: "猫咪的一百种睡姿", Author: "喵星日常", Cover: "tall:#ef476f", Duration: 30 * time.Second},
 			{Source: hub.Douyin, ID: "s2", Title: "猫 vs 黄瓜，经典名场面", Author: "沙雕日常", Cover: "tall:#ffd166", Duration: 18 * time.Second},
 		}},
-		{Source: hub.Hongguo, Items: []hub.Item{
-			{Source: hub.Hongguo, ID: "s3", Title: "小猫娘", Author: "张三 李四", Cover: "poster:#06d6a0"},
+		{Source: hub.TikTok, Items: []hub.Item{
+			{Source: hub.TikTok, ID: "s3", Title: "小猫娘", Author: "张三 李四", Cover: "poster:#06d6a0"},
 		}},
-		{Source: hub.TikTok},
 		{Source: hub.Bili},
 		{Source: hub.YouTube, Err: "请求超时"},
 	}

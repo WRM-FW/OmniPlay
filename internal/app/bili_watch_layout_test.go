@@ -8,9 +8,7 @@ import (
 	"sync"
 	"testing"
 	"time"
-
 	"douyin/internal/bili"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -327,7 +325,7 @@ func biliPipApp(t *testing.T) (*app, *ui.Tester) {
 }
 
 func biliAt(bp *biliPlayer, at time.Duration) {
-	fp := bp.pl.vp.(*fakeHGVideoPlayer)
+	fp := bp.pl.vp.(*fakeVideoPlayer)
 	fp.mu.Lock()
 	fp.pos, fp.playing = at, true
 	fp.mu.Unlock()

@@ -14,13 +14,10 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/image/draw"
-
 	"douyin/internal/atomicfile"
 )
 
@@ -223,7 +220,8 @@ func (r peResources) iconICO() ([]byte, error) {
 }
 
 // windowIcon is what the windows show: the user's icon, or nil for the
-// executable's. After 恢复默认 that is still the user's until a restart, so
+// executable's (resources/icon.ico, the scheme-B dark cut; logoPNG is the
+// same cut embedded). After 恢复默认 that is still the user's until a restart, so
 // the app's own is given then.
 func (a *app) windowIcon() []byte {
 	h := a.hostApp()
@@ -313,7 +311,7 @@ func (a *app) setTaskMgrIcon(data []byte) error {
 	}
 	h.taskMgrIcon = icon
 	h.syncAllWindows()
-	changed := onOff(runtime.GOOS == "darwin", "已更换 Dock 和菜单栏图标", "已更换窗口、任务栏和托盘图标")
+	changed := "已更换窗口、任务栏和托盘图标"
 	a.toast = tl(onOff(icon != nil, changed, "已恢复默认图标"))
 	return nil
 }
@@ -329,9 +327,6 @@ func (a *app) taskMgrIconPNG() []byte {
 func (a *app) taskMgrIconRow(s *settingsUI) {
 	c, icon := s.c, a.hostApp().taskMgrIcon
 	note := "可选图片、.ico 或从 .exe 提取。窗口、任务栏和托盘立即更换，任务管理器在重启应用后更换"
-	if runtime.GOOS == "darwin" {
-		note = "可选图片、.ico 或从 .exe 提取，Dock 和菜单栏图标立即更换"
-	}
 	s.row("自定义图标", note, func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			shown := logo

@@ -9,9 +9,7 @@ import (
 	"slices"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/hub"
 	"douyin/internal/media"
 	"douyin/internal/yt"
@@ -24,7 +22,7 @@ func ytSaveEnv(t *testing.T, svc *stubYTPlaylists) (*app, *ui.Tester, func(strin
 		return ws.ServerABRURL, nil, nil
 	}
 	a.openYTStream = func(context.Context, string, media.StreamOptions, bool) (players, error) {
-		return players{vp: &fakeHGVideoPlayer{dur: 120e9, volume: 1, speed: 1}}, nil
+		return players{vp: &fakeVideoPlayer{dur: 120e9, volume: 1, speed: 1}}, nil
 	}
 	a.openHubLog()
 	t.Cleanup(func() { _ = a.hub.Flush() })

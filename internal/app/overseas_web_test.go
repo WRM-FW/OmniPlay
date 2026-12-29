@@ -4,9 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
-
 	"github.com/egoist/mygo"
-
 	"douyin/internal/dy"
 	"douyin/internal/tiktok"
 )

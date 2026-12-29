@@ -11,8 +11,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/bili"
-	"douyin/internal/fq"
-	"douyin/internal/hg"
 	"douyin/internal/yt"
 )
 
@@ -256,85 +254,39 @@ func TestBrowserTabsPersistExtractAllModesAndCap(t *testing.T) {
 	ytSearch := &ytApp{
 		stack: []*ytPage{{kind: ytPageSearch, query: "synthwave"}},
 	}
-	hgDetail := &hgApp{
-		stack: []*hgPage{{kind: hgPageDetail, seriesID: "hg-101", series: hg.Series{ID: "hg-101"}}},
-	}
-	hgSearch := &hgApp{
-		stack: []*hgPage{{kind: hgPageSearch, search: &hgSearchState{query: "甜宠"}}},
-	}
-	fqBook := &fqApp{
-		stack: []*fqPage{{kind: fqPageDetail, detail: &fqDetailState{bookID: "fq-777", summary: fq.BookSummary{BookID: "fq-777"}}}},
-	}
-	fqSearch := &fqApp{
-		stack: []*fqPage{{kind: fqPageSearch, search: &fqSearchState{query: "玄幻"}}},
-	}
-	rrSearch := &rrApp{
-		stack: []*rrPage{{kind: rrPageSearch, query: "美剧"}},
-	}
-	tvSearch := &tvApp{
-		stack: []*tvPage{{kind: tvPageSearch, search: &tvSearchState{query: "科幻"}}},
-	}
-	xmSearch := &xmApp{
-		stack: []*xmPage{{kind: xmPageSearch, search: &xmSearchState{keyword: "郭德纲"}}},
-	}
-	plgMode := pluginMode("demo_plg")
-	plgSearch := &pluginApp{
-		id:    "demo_plg",
-		stack: []*pluginPage{{kind: pluginPageSearch, query: "插件词"}},
+	ttSearch := &shortTabSession{
+		mode:  modeTikTok,
+		pages: []*page{{title: "搜索：猫", grid: true, query: "猫"}},
 	}
 
 	a.browser.tabs = []*browserTab{
 		nil, // skipped safely
-		{id: 1, kind: browserTabMode, mode: modeBili, bili: biliLive},
-		{id: 2, kind: browserTabMode, mode: modeYouTube, yt: ytSearch},
-		{id: 3, kind: browserTabMode, mode: modeHongguo, hg: hgDetail},
-		{id: 4, kind: browserTabMode, mode: modeHongguo, hg: hgSearch},
-		{id: 5, kind: browserTabMode, mode: modeFanqie, fq: fqBook},
-		{id: 6, kind: browserTabMode, mode: modeFanqie, fq: fqSearch},
-		{id: 7, kind: browserTabMode, mode: modeRenren, rr: rrSearch},
-		{id: 8, kind: browserTabMode, mode: modeTVBox, tv: tvSearch},
-		{id: 9, kind: browserTabMode, mode: modeXimalaya, xm: xmSearch},
-		{id: 10, kind: browserTabMode, mode: plgMode, pluginID: "demo_plg", plugin: plgSearch},
-		{id: 11, kind: browserTabMode, mode: modeDouyin}, // nil short session: must not panic
+		{id: 1, kind: browserTabMode, mode: modeHome},
+		{id: 2, kind: browserTabMode, mode: modeBili, bili: biliLive},
+		{id: 3, kind: browserTabMode, mode: modeYouTube, yt: ytSearch},
+		{id: 4, kind: browserTabMode, mode: modeTikTok, short: ttSearch},
+		{id: 5, kind: browserTabMode, mode: modeDouyin}, // nil short session: must not panic
 	}
-	a.browser.activeID = 5
+	a.browser.activeID = 3
 
 	exported, _, activeIdx := a.browserExportSavedSession()
-	if len(exported) != 11 {
-		t.Fatalf("exported len = %d, want 11", len(exported))
+	if len(exported) != 5 {
+		t.Fatalf("exported len = %d, want 5", len(exported))
 	}
-	if activeIdx != 4 {
-		t.Fatalf("activeIdx = %d, want 4", activeIdx)
+	if activeIdx != 2 {
+		t.Fatalf("activeIdx = %d, want 2", activeIdx)
 	}
-	if exported[0].TargetID != "live:889900" {
-		t.Fatalf("bili live target = %q, want live:889900", exported[0].TargetID)
+	if exported[0].Mode != "home" {
+		t.Fatalf("home saved mode = %q, want home", exported[0].Mode)
 	}
-	if exported[1].Query != "synthwave" {
-		t.Fatalf("yt query = %q, want synthwave", exported[1].Query)
+	if exported[1].TargetID != "live:889900" {
+		t.Fatalf("bili live target = %q, want live:889900", exported[1].TargetID)
 	}
-	if exported[2].TargetID != "hg-101" {
-		t.Fatalf("hg detail target = %q, want hg-101", exported[2].TargetID)
+	if exported[2].Query != "synthwave" {
+		t.Fatalf("yt query = %q, want synthwave", exported[2].Query)
 	}
-	if exported[3].Query != "甜宠" {
-		t.Fatalf("hg query = %q, want 甜宠", exported[3].Query)
-	}
-	if exported[4].TargetID != "fq-777" {
-		t.Fatalf("fq book target = %q, want fq-777", exported[4].TargetID)
-	}
-	if exported[5].Query != "玄幻" {
-		t.Fatalf("fq query = %q, want 玄幻", exported[5].Query)
-	}
-	if exported[6].Query != "美剧" {
-		t.Fatalf("rr query = %q, want 美剧", exported[6].Query)
-	}
-	if exported[7].Query != "科幻" {
-		t.Fatalf("tv query = %q, want 科幻", exported[7].Query)
-	}
-	if exported[8].Query != "郭德纲" {
-		t.Fatalf("xm query = %q, want 郭德纲", exported[8].Query)
-	}
-	if exported[9].Query != "插件词" || exported[9].PluginID != "demo_plg" {
-		t.Fatalf("plugin saved tab = %+v", exported[9])
+	if exported[3].Query != "猫" {
+		t.Fatalf("tiktok query = %q, want 猫", exported[3].Query)
 	}
 
 	// Verify 30-tab cap.
@@ -349,6 +301,45 @@ func TestBrowserTabsPersistExtractAllModesAndCap(t *testing.T) {
 	}
 	if cappedActive != 0 {
 		t.Fatalf("out-of-range activeIdx = %d, want clamped 0", cappedActive)
+	}
+}
+
+// A session saved by the ten-mode original restores only OmniPlay's five
+// modes: removed-mode and plugin tabs are discarded, the active index
+// follows its tab, and a session of nothing else lands on the home.
+func TestBrowserTabsPersistRestoreDiscardsRemovedModes(t *testing.T) {
+	t.Parallel()
+	a, _, _ := newTestBrowserApp()
+	a.setBrowserMode(true)
+	saved := []browserSavedTab{
+		{Kind: "mode", Mode: "hongguo", CustomTitle: "红果"},
+		{Kind: "mode", Mode: "bilibili", CustomTitle: "B站"},
+		{Kind: "mode", Mode: "fanqie", GroupID: 9},
+		{Kind: "mode", Mode: "demo_plg"},
+		{Kind: "mode", Mode: "tiktok", CustomTitle: "TikTok"},
+		{Kind: "new", Mode: "live"},
+	}
+	groups := []browserSavedGroup{{ID: 9, Name: "小说", ColorHex: "#f59e0b"}}
+	a.browserRestoreSavedSession(saved, groups, 4)
+	if len(a.browser.tabs) != 3 {
+		t.Fatalf("restored tabs = %d, want 3 (bilibili, tiktok, new)", len(a.browser.tabs))
+	}
+	if a.browser.tabs[0].mode != modeBili || a.browser.tabs[1].mode != modeTikTok || a.browser.tabs[2].kind != browserTabNew {
+		t.Fatalf("restored tabs = %+v", a.browser.tabs)
+	}
+	if a.browserActiveIndex() != 1 {
+		t.Fatalf("active index = %d, want 1 (the tiktok tab)", a.browserActiveIndex())
+	}
+	if len(a.browser.groups) != 0 {
+		t.Fatalf("groups = %d, want 0 (its only tab was discarded)", len(a.browser.groups))
+	}
+
+	a.browserRestoreSavedSession([]browserSavedTab{
+		{Kind: "mode", Mode: "ximalaya"},
+		{Kind: "mode", Mode: "renren"},
+	}, nil, 1)
+	if len(a.browser.tabs) != 1 || a.browser.tabs[0].mode != modeHome {
+		t.Fatalf("all-removed session restored to %+v, want one home tab", a.browser.tabs)
 	}
 }
 
@@ -498,7 +489,7 @@ func TestBrowserTabsPersistVolumeScaleRoundTrip(t *testing.T) {
 	first.setBrowserTabVolumeScale(t1.id, 0.5)
 	t2 := first.openModeBrowserTab(modeYouTube, false)
 	first.setBrowserTabVolumeScale(t2.id, 0.25)
-	t3 := first.openModeBrowserTab(modeXimalaya, false)
+	t3 := first.openModeBrowserTab(modeTikTok, false)
 	first.setBrowserTabVolumeScale(t3.id, 1.0) // explicit 1.0 -> omitted
 
 	exported, groups, activeIdx := first.browserExportSavedSession()

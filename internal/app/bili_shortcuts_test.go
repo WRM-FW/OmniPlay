@@ -8,9 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 
@@ -322,11 +320,11 @@ func TestBiliBackShortcutAcrossPagesAndRebinding(t *testing.T) {
 
 	a.openSettings(settingsKeys)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "修改点赞 / 取消点赞的快捷键")
+	clickScrolledDrain(t, a, tt, "修改点赞 / 取消点赞的快捷键")
 	tt.Frame()
 	tt.Key(0, ui.KeyU)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "修改返回上一页的快捷键")
+	clickScrolledDrain(t, a, tt, "修改返回上一页的快捷键")
 	tt.Frame()
 	tt.Key(0, ui.KeyK)
 	tt.Frame()

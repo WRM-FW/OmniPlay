@@ -12,7 +12,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
 	"douyin/internal/media"
 	"github.com/egoist/mygo/ui"
 )

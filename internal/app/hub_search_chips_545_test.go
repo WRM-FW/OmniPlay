@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
-
 	"douyin/internal/dy"
 	"douyin/internal/hub"
 )
@@ -38,12 +37,12 @@ func TestHubRecentSearchChipsWrapColorAndExpand(t *testing.T) {
 	}{
 		{"老词十三", hub.Douyin},
 		{"老词十二", hub.Bili},
-		{"老词十一", hub.Hongguo},
-		{"番茄小说", hub.Fanqie},
-		{"人人美剧", hub.Renren},
-		{"游戏直播", hub.Live},
-		{"喜马播客", hub.Ximalaya},
-		{"红果短剧", hub.Hongguo},
+		{"老词十一", hub.YouTube},
+		{"旅行攻略", hub.TikTok},
+		{"美剧预告", hub.YouTube},
+		{"游戏直播", hub.Bili},
+		{"播客访谈", hub.Douyin},
+		{"短剧合集", hub.TikTok},
 		{"TikTok舞", hub.TikTok},
 		{"油管教程", hub.YouTube},
 		{"B站鬼畜", hub.Bili},
@@ -69,7 +68,7 @@ func TestHubRecentSearchChipsWrapColorAndExpand(t *testing.T) {
 	}
 
 	// Initially collapsed: newest 10 terms visible, oldest 3 hidden behind 展开更多.
-	if !tt.HasText("极客评测") || !tt.HasText("番茄小说") {
+	if !tt.HasText("极客评测") || !tt.HasText("旅行攻略") {
 		t.Fatalf("expected newest 10 terms visible: %q", tt.Texts())
 	}
 	if tt.HasText("老词十一") || tt.HasText("老词十二") || tt.HasText("老词十三") {
@@ -83,7 +82,7 @@ func TestHubRecentSearchChipsWrapColorAndExpand(t *testing.T) {
 	// and later chips wrap onto lower rows (strictly greater Y).
 	r0, ok0 := tt.Find("极客评测")
 	r1, ok1 := tt.Find("抖音萌宠")
-	r9, ok9 := tt.Find("番茄小说")
+	r9, ok9 := tt.Find("旅行攻略")
 	if !ok0 || !ok1 || !ok9 {
 		t.Fatalf("missing chips: ok0=%v ok1=%v ok9=%v", ok0, ok1, ok9)
 	}

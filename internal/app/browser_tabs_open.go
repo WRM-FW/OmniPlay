@@ -14,20 +14,13 @@ import (
 
 	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/fq"
-	"douyin/internal/hg"
 	"douyin/internal/hub"
-	livepkg "douyin/internal/live"
-	"douyin/internal/plugin"
-	"douyin/internal/rr"
-	"douyin/internal/tvbox"
-	"douyin/internal/xm"
 	"douyin/internal/yt"
 )
 
 // browser_tabs_open.go owns browser-style background/foreground link opening
 // (middle-click, Cmd/Ctrl+click, context menu "在后台新标签页打开") and Omnibox
-// URL routing across Douyin, TikTok, Bilibili, YouTube, Hongguo, Fanqie, and plugins.
+// URL routing across the aggregate home, Bilibili, YouTube, Douyin, and TikTok.
 
 var (
 	browserURLRe                = regexp.MustCompile(`https?://[^\s<>"{}|\\^` + "`" + `\x00-\x1f]+`)
@@ -35,10 +28,8 @@ var (
 	browserDouyinLiveRe         = regexp.MustCompile(`(?i)live\.douyin\.com/([A-Za-z0-9_.\-]+)`)
 	browserTikTokVideoRe        = regexp.MustCompile(`(?i)/video/(\d{6,})`)
 	browserTikTokUserRe         = regexp.MustCompile(`(?i)/@([A-Za-z0-9_.\-]+)`)
-	browserFanqieBookRe         = regexp.MustCompile(`(?i)(?:/page/|[?&]book_id=)(\d{4,})`)
-	browserHongguoIDRe          = regexp.MustCompile(`(?i)(?:[?&](?:series_id|book_id)=|/detail/)(\d{4,})`)
-	browserBareURLHostRe        = regexp.MustCompile(`(?i)^(?:www\.|m\.|mobile\.|v\.|vm\.|vt\.|live\.|space\.)?(?:bilibili\.com|b23\.tv|youtube\.com|youtu\.be|douyin\.com|iesdouyin\.com|tiktok\.com|fanqienovel\.com|hongguoduanju\.com|xiaohongshu\.com|xhslink\.com|x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|instagram\.com|instagr\.am)/`)
-	browserOmniboxEmptyPrefixRe = regexp.MustCompile(`(?i)^(?:b|bili|bilibili|yt|youtube|dy|douyin|tt|tiktok|hg|hongguo|fq|fanqie|rr|renren|tv|tvbox|xm|ximalaya|live)\s*[:：]\s*$`)
+	browserBareURLHostRe        = regexp.MustCompile(`(?i)^(?:www\.|m\.|mobile\.|v\.|vm\.|vt\.|live\.|space\.)?(?:bilibili\.com|b23\.tv|youtube\.com|youtu\.be|douyin\.com|iesdouyin\.com|tiktok\.com)/`)
+	browserOmniboxEmptyPrefixRe = regexp.MustCompile(`(?i)^(?:home|omni|b|bili|bilibili|yt|youtube|dy|douyin|tt|tiktok)\s*[:：]\s*$`)
 )
 
 // browserCardInput attaches the middle-click new-tab gesture to el when Browser
@@ -402,203 +393,13 @@ func (a *app) browserOpenDouyinAuthorTab(mode appMode, name, id, handle string, 
 	return t
 }
 
-func (a *app) browserOpenHGSeriesTab(s hg.Series, background bool) *browserTab {
-	if strings.TrimSpace(s.ID) == "" {
-		return nil
-	}
-	t := a.openModeBrowserTab(modeHongguo, background)
-	t.lastActiveAt = a.clockNow()
-	t.customTitle = browserSingleLineTitle(hgFirstNonEmpty(s.Title, s.ID))
-	a.browserRunBackgroundSafe(t, background, func() {
-		a.hgOpenDetail(s)
-	})
-	return t
-}
-
-func (a *app) browserOpenFQBookTab(b fq.BookSummary, background bool) *browserTab {
-	if strings.TrimSpace(b.BookID) == "" {
-		return nil
-	}
-	t := a.openModeBrowserTab(modeFanqie, background)
-	t.lastActiveAt = a.clockNow()
-	t.customTitle = browserSingleLineTitle(fqFirstNonEmpty(b.Title, b.BookID))
-	a.browserRunBackgroundSafe(t, background, func() {
-		a.fqOpenBook(b)
-	})
-	return t
-}
-
-func (a *app) browserOpenXMAlbumTab(album xm.Album, background bool) *browserTab {
-	if strings.TrimSpace(album.ID) == "" {
-		return nil
-	}
-	t := a.openModeBrowserTab(modeXimalaya, background)
-	t.lastActiveAt = a.clockNow()
-	t.customTitle = browserSingleLineTitle(xmFirstNonEmpty(album.Title, album.ID))
-	a.browserRunBackgroundSafe(t, background, func() {
-		a.xmOpenAlbum(album)
-	})
-	return t
-}
-
-func (a *app) browserOpenRRDramaTab(d rr.Drama, background bool) *browserTab {
-	return a.browserOpenRRDramaAtTab(d, "", 0, 0, background)
-}
-
-func (a *app) browserOpenRRDramaAtTab(d rr.Drama, epSID string, epNo int, resume time.Duration, background bool) *browserTab {
-	if strings.TrimSpace(d.ID) == "" {
-		return nil
-	}
-	t := a.openModeBrowserTab(modeRenren, background)
-	t.lastActiveAt = a.clockNow()
-	t.customTitle = browserSingleLineTitle(rrFirstNonEmpty(d.Title, d.ID))
-	a.browserRunBackgroundSafe(t, background, func() {
-		if epSID != "" || epNo > 0 || resume > 0 {
-			a.rrOpenDramaAt(d, epSID, epNo, resume)
-			return
-		}
-		a.rrOpenDrama(d)
-	})
-	return t
-}
-
-func (a *app) browserOpenTVVodTab(v tvbox.Vod, background bool) *browserTab {
-	if strings.TrimSpace(v.ID) == "" && strings.TrimSpace(v.Title) == "" {
-		return nil
-	}
-	t := a.openModeBrowserTab(modeTVBox, background)
-	t.lastActiveAt = a.clockNow()
-	t.customTitle = browserSingleLineTitle(tvFirst(v.Title, v.ID))
-	a.browserRunBackgroundSafe(t, background, func() {
-		if v.SiteKey == "" && a.tv != nil {
-			v.SiteKey = a.tv.activeSiteKey
-		}
-		if v.Folder && v.ID != "" {
-			a.tvOpenFolder(v.SiteKey, v)
-			return
-		}
-		a.tvOpenVod(v)
-	})
-	return t
-}
-
-func (a *app) browserOpenTVVodAtTab(siteKey string, v tvbox.Vod, epIdx int, route string, progress time.Duration, background bool) *browserTab {
-	if strings.TrimSpace(v.ID) == "" && strings.TrimSpace(v.Title) == "" {
-		return nil
-	}
-	t := a.openModeBrowserTab(modeTVBox, background)
-	t.lastActiveAt = a.clockNow()
-	t.customTitle = browserSingleLineTitle(tvFirst(v.Title, v.ID))
-	a.browserRunBackgroundSafe(t, background, func() {
-		if siteKey == "" && a.tv != nil {
-			siteKey = a.tv.activeSiteKey
-		}
-		a.tvOpenVodAt(siteKey, v, epIdx, route, progress)
-	})
-	return t
-}
-
-func (a *app) browserOpenTVMergedVodTab(m tvbox.MergedVod, background bool) *browserTab {
-	if len(m.Hits) == 0 && strings.TrimSpace(m.Title) == "" {
-		return nil
-	}
-	t := a.openModeBrowserTab(modeTVBox, background)
-	t.lastActiveAt = a.clockNow()
-	t.customTitle = browserSingleLineTitle(tvFirst(m.Title, m.Key))
-	a.browserRunBackgroundSafe(t, background, func() {
-		a.tvOpenMergedVod(m)
-	})
-	return t
-}
-
-func (a *app) browserOpenTVDiscoverTab(item tvbox.DiscoverItem, background bool) *browserTab {
-	if strings.TrimSpace(item.Title) == "" && strings.TrimSpace(item.ID) == "" {
-		return nil
-	}
-	t := a.openModeBrowserTab(modeTVBox, background)
-	t.lastActiveAt = a.clockNow()
-	t.customTitle = browserSingleLineTitle(tvFirst(item.Title, item.ID))
-	a.browserRunBackgroundSafe(t, background, func() {
-		a.tvOpenDiscoverItem(item)
-	})
-	return t
-}
-
-func (a *app) browserOpenLiveRoomTab(ch liveChanDrag, background bool) *browserTab {
-	if !livepkg.IsLivePlatform(ch.Platform) || strings.TrimSpace(ch.RoomID) == "" {
-		return nil
-	}
-	t := a.openModeBrowserTab(modeLive, background)
-	t.lastActiveAt = a.clockNow()
-	t.customTitle = browserSingleLineTitle(firstNonEmptyStr(ch.Title, ch.Name, livePlatformLabel(ch.Platform)+" "+ch.RoomID))
-	a.browserRunBackgroundSafe(t, background, func() {
-		a.liveOpenVideoInSlot(0, ch)
-	})
-	return t
-}
-
-func (a *app) browserResolveTabPlugin(t *browserTab, id string) *pluginApp {
-	if t != nil && t.plugin != nil {
-		return t.plugin
-	}
-	if a.plugins != nil && a.plugins[id] != nil {
-		return a.plugins[id]
-	}
-	return a.ensurePlugin(id)
-}
-
-func (a *app) browserOpenPluginCardTab(pluginID string, card plugin.CatalogCard, background bool) *browserTab {
-	id := strings.TrimSpace(pluginID)
-	if id == "" || strings.TrimSpace(card.ID) == "" {
-		return nil
-	}
-	t := a.openModeBrowserTab(pluginMode(id), background)
-	t.lastActiveAt = a.clockNow()
-	t.customTitle = browserSingleLineTitle(pluginFirstNonEmpty(card.Title, card.ID))
-	a.browserRunBackgroundSafe(t, background, func() {
-		if p := a.browserResolveTabPlugin(t, id); p != nil {
-			a.pluginOpenCardFor(p, card)
-		}
-	})
-	return t
-}
-
-func (a *app) browserOpenPluginHistoryTab(pluginID string, e plugin.HistoryEntry, background bool) *browserTab {
-	id := strings.TrimSpace(pluginID)
-	if id == "" || strings.TrimSpace(e.VariantID) == "" {
-		return nil
-	}
-	t := a.openModeBrowserTab(pluginMode(id), background)
-	t.lastActiveAt = a.clockNow()
-	t.customTitle = browserSingleLineTitle(pluginFirstNonEmpty(e.Title, e.VariantID))
-	a.browserRunBackgroundSafe(t, background, func() {
-		if p := a.browserResolveTabPlugin(t, id); p != nil {
-			a.pluginOpenHistoryEntryFor(p, e)
-		}
-	})
-	return t
-}
-
-func (a *app) browserOpenPluginShortDramaTab(pluginID string, it plugin.ShortDramaItem, background bool) *browserTab {
-	id := strings.TrimSpace(pluginID)
-	if id == "" || (strings.TrimSpace(it.Card.ID) == "" && strings.TrimSpace(it.Entry.Token) == "") {
-		return nil
-	}
-	t := a.openModeBrowserTab(pluginMode(id), background)
-	t.lastActiveAt = a.clockNow()
-	t.customTitle = browserSingleLineTitle(pluginFirstNonEmpty(it.Card.Title, it.Card.ID))
-	a.browserRunBackgroundSafe(t, background, func() {
-		if p := a.browserResolveTabPlugin(t, id); p != nil {
-			a.pluginOpenShortDramaFor(p, it)
-		}
-	})
-	return t
-}
-
 func (a *app) browserOpenSearchTab(mode appMode, query string, background bool) *browserTab {
 	q := strings.TrimSpace(query)
 	if q == "" {
 		return nil
+	}
+	if !mode.valid() {
+		mode = modeHome
 	}
 	t := a.openModeBrowserTab(mode, background)
 	t.lastActiveAt = a.clockNow()
@@ -607,32 +408,21 @@ func (a *app) browserOpenSearchTab(mode appMode, query string, background bool) 
 	return t
 }
 
+// browserHubItemMode is the mode a history item opens in. An item from a
+// removed source (saved by the ten-mode original) has none: modeHome, which
+// no source maps to, marks it as not openable.
 func (a *app) browserHubItemMode(it hub.Item) appMode {
 	switch it.Source {
-	case hub.TikTok:
-		return modeTikTok
-	case hub.Hongguo:
-		return modeHongguo
 	case hub.Bili:
 		return modeBili
 	case hub.YouTube:
 		return modeYouTube
-	case hub.Renren:
-		return modeRenren
-	case hub.TVBox:
-		return modeTVBox
-	case hub.Fanqie:
-		return modeFanqie
-	case hub.Live:
-		return modeLive
-	case hub.Ximalaya:
-		return modeXimalaya
-	default:
-		if m, ok := a.lookupPluginManifest(string(it.Source)); ok {
-			return pluginMode(m.ID)
-		}
+	case hub.Douyin:
 		return modeDouyin
+	case hub.TikTok:
+		return modeTikTok
 	}
+	return modeHome
 }
 
 func (a *app) browserOpenHubItemTab(it hub.Item, background bool) *browserTab {
@@ -640,6 +430,9 @@ func (a *app) browserOpenHubItemTab(it hub.Item, background bool) *browserTab {
 		return nil
 	}
 	mode := a.browserHubItemMode(it)
+	if mode == modeHome {
+		return nil // a removed source's item opens nowhere
+	}
 	title := browserSingleLineTitle(cmp.Or(it.Title, it.ID))
 	prevTab := a.browserActiveTab()
 	var prevPages []*page
@@ -762,6 +555,9 @@ func (a *app) browserOmniboxSuggestions(query string) (tabs []*browserTab, histo
 	needle := strings.ToLower(q)
 	if a.hub != nil {
 		for _, it := range a.hub.Recent(40) {
+			if a.browserHubItemMode(it) == modeHome {
+				continue
+			}
 			if strings.Contains(strings.ToLower(it.Title), needle) || strings.Contains(strings.ToLower(it.Author), needle) {
 				history = append(history, it)
 				if len(history) >= maxPerSection {
@@ -801,14 +597,6 @@ func browserMatchClipboardURL(raw string) (candidate string, platformLabel strin
 			return cand, "抖音", true
 		case hostMatchesDomain(host, "tiktok.com"):
 			return cand, "TikTok", true
-		case hostMatchesDomain(host, "fanqienovel.com"):
-			return cand, "番茄小说", true
-		case strings.Contains(host, "hongguo"):
-			return cand, "红果", true
-		case hostMatchesDomain(host, "xiaohongshu.com") || hostMatchesDomain(host, "xhslink.com"):
-			return cand, "小红书", true
-		case hostMatchesDomain(host, "instagram.com") || host == "instagr.am":
-			return cand, "Instagram", true
 		default:
 			return "", "", false
 		}
@@ -819,42 +607,16 @@ func browserMatchClipboardURL(raw string) (candidate string, platformLabel strin
 	return "", "", false
 }
 
-func (a *app) matchPluginURL(candidate string) (pluginID, itemID, searchQuery, label string, ok bool) {
-	if a.pluginReg == nil {
-		return "", "", "", "", false
-	}
-	id, itemID, _, sq, matched := a.pluginReg.MatchOpen(candidate)
-	if !matched || id == "" {
-		return "", "", "", "", false
-	}
-	label = id
-	if m, has := a.pluginReg.Manifest(id); has {
-		label = pluginDisplayLabel(m)
-	}
-	return id, itemID, sq, label, true
-}
-
 func (a *app) browserMatchClipboardURLForApp(raw string) (candidate, platformLabel string, ok bool) {
-	if cand, plat, matched := browserMatchClipboardURL(raw); matched {
-		return cand, plat, true
-	}
-	s := strings.TrimSpace(raw)
-	if s == "" || len(s) > 2048 {
-		return "", "", false
-	}
-	cand := extractBrowserCandidateURL(s)
-	if cand == "" {
-		return "", "", false
-	}
-	if _, _, _, label, matched := a.matchPluginURL(cand); matched {
-		return cand, label, true
-	}
-	return "", "", false
+	return browserMatchClipboardURL(raw)
 }
 
 // --- Smart Omnibox URL & Prefix Router ---
 
 func (a *app) browserTargetTab(mode appMode, customTitle string, background bool) *browserTab {
+	if !mode.valid() {
+		mode = modeHome
+	}
 	if !a.browser.on { // the one window goes to mode, and browserRunInTab runs there
 		if a.mode != mode {
 			a.switchMainMode(mode)
@@ -878,7 +640,7 @@ func (a *app) browserTargetTab(mode appMode, customTitle string, background bool
 		}
 		return cur
 	}
-	if cur := a.browserActiveTab(); cur != nil && cur.mode == mode && (!mode.isPlugin() || cur.pluginID == a.resolvePluginID(mode)) {
+	if cur := a.browserActiveTab(); cur != nil && cur.mode == mode {
 		cur.lastActiveAt = a.clockNow()
 		if title != "" {
 			cur.customTitle = title
@@ -917,6 +679,10 @@ func (a *app) browserRunModeSearch(mode appMode, q string, background bool) {
 		return
 	}
 	switch mode {
+	case modeHome:
+		if !background {
+			a.openHubSearch(q) // the aggregate search across the four platforms
+		}
 	case modeDouyin:
 		a.query = q
 		if a.hub != nil && background {
@@ -961,24 +727,6 @@ func (a *app) browserRunModeSearch(mode appMode, q string, background bool) {
 		a.biliSearch(q)
 	case modeYouTube:
 		a.ytSearch(q)
-	case modeHongguo:
-		a.hgSearch(q)
-	case modeFanqie:
-		a.fqSearch(q)
-	case modeRenren:
-		a.rrSearch(q)
-	case modeTVBox:
-		a.tvSearch(q)
-	case modeXimalaya:
-		a.xmSearch(q)
-	case modeLive:
-		a.liveRunSearch(q)
-	default:
-		if mode.isPlugin() {
-			if id := a.resolvePluginID(mode); id != "" {
-				a.pluginSearch(id, q)
-			}
-		}
 	}
 }
 
@@ -1013,6 +761,8 @@ func parseBrowserOmniboxPrefix(raw string) (appMode, string, bool) {
 		return modeNone, "", false
 	}
 	switch prefix {
+	case "home", "omni":
+		return modeHome, rest, true
 	case "b", "bili", "bilibili":
 		return modeBili, rest, true
 	case "yt", "youtube":
@@ -1021,18 +771,6 @@ func parseBrowserOmniboxPrefix(raw string) (appMode, string, bool) {
 		return modeDouyin, rest, true
 	case "tt", "tiktok":
 		return modeTikTok, rest, true
-	case "hg", "hongguo":
-		return modeHongguo, rest, true
-	case "fq", "fanqie":
-		return modeFanqie, rest, true
-	case "rr", "renren":
-		return modeRenren, rest, true
-	case "tv", "tvbox":
-		return modeTVBox, rest, true
-	case "xm", "ximalaya":
-		return modeXimalaya, rest, true
-	case "live":
-		return modeLive, rest, true
 	default:
 		return modeNone, "", false
 	}
@@ -1053,31 +791,6 @@ func extractBrowserCandidateURL(raw string) string {
 func hostMatchesDomain(host, domain string) bool {
 	host = strings.ToLower(strings.TrimSpace(host))
 	return host == domain || strings.HasSuffix(host, "."+domain)
-}
-
-func (a *app) findPluginIDForURL(candidate string, fallbackIDs ...string) string {
-	if a.pluginReg != nil {
-		for _, m := range a.pluginReg.Manifests() {
-			if _, _, _, ok := m.MatchOpen(candidate); ok {
-				return m.ID
-			}
-		}
-		for _, id := range fallbackIDs {
-			if _, ok := a.pluginReg.Manifest(id); ok {
-				return id
-			}
-		}
-	}
-	for _, id := range fallbackIDs {
-		if _, ok := knownPluginManifest(id); ok {
-			return id
-		}
-	}
-	return ""
-}
-
-func (a *app) findXHSPluginID(candidate string) string {
-	return a.findPluginIDForURL(candidate, "xhs", "myxhs")
 }
 
 func (a *app) browserOpenDouyinURLInTab(t *browserTab, candidate string, background bool) {
@@ -1133,7 +846,7 @@ func (a *app) browserOpenOmnibox(raw string, background bool) bool {
 		return false
 	}
 
-	// 1. Platform search prefixes (b:, yt:, dy:, tt:, hg:, fq:, rr:, tv:, xm:, live:).
+	// 1. Platform search prefixes (home:, b:, yt:, dy:, tt:).
 	if mode, rest, ok := parseBrowserOmniboxPrefix(q); ok {
 		t := a.browserTargetTab(mode, rest, background)
 		a.browserRunSearchInTab(t, mode, rest, background)
@@ -1328,80 +1041,22 @@ func (a *app) browserOpenOmnibox(raw string, background bool) bool {
 				a.browserRunSearchInTab(t, modeTikTok, candidate, background)
 				return true
 
-			// Fanqie: fanqienovel.com/page/<bookID> or general fanqienovel.com URL.
-			case hostMatchesDomain(host, "fanqienovel.com"):
-				if m := browserFanqieBookRe.FindStringSubmatch(u.Path + "?" + u.RawQuery); len(m) == 2 {
-					bookID := m[1]
-					t := a.browserTargetTab(modeFanqie, bookID, background)
-					a.browserRunBackgroundSafe(t, background, func() {
-						a.fqOpenBook(fq.BookSummary{SourceID: fq.BuiltinSourceID, BookID: bookID})
-					})
-					return true
-				}
-				t := a.browserTargetTab(modeFanqie, "番茄小说", background)
-				a.browserRunBackgroundSafe(t, background, func() {
-					a.fqSearch(candidate)
-				})
-				return true
-
-			// Hongguo: hongguoduanju.com / *hongguo* URLs.
-			case strings.Contains(host, "hongguo"):
-				if m := browserHongguoIDRe.FindStringSubmatch(u.Path + "?" + u.RawQuery); len(m) == 2 {
-					seriesID := m[1]
-					t := a.browserTargetTab(modeHongguo, seriesID, background)
-					a.browserRunBackgroundSafe(t, background, func() {
-						a.hgOpenDetail(hg.Series{ID: seriesID})
-					})
-					return true
-				}
-				t := a.browserTargetTab(modeHongguo, "红果", background)
-				a.browserRunBackgroundSafe(t, background, func() {
-					a.hgSearch(candidate)
-				})
-				return true
-
-			// Xiaohongshu: xiaohongshu.com / xhslink.com -> xhs plugin if registered, else search.
-			case hostMatchesDomain(host, "xiaohongshu.com") || hostMatchesDomain(host, "xhslink.com"):
-				if id := a.findXHSPluginID(candidate); id != "" {
-					pm := pluginMode(id)
-					t := a.browserTargetTab(pm, "小红书", background)
-					a.browserRunBackgroundSafe(t, background, func() {
-						a.pluginSearch(id, candidate)
-					})
-					return true
-				}
-
-			case hostMatchesDomain(host, "instagram.com") || host == "instagr.am":
-				if id := a.findPluginIDForURL(candidate, "ins", "instagram", "myins"); id != "" {
-					pm := pluginMode(id)
-					t := a.browserTargetTab(pm, "Instagram", background)
-					a.browserRunBackgroundSafe(t, background, func() {
-						a.pluginSearch(id, candidate)
-					})
-					return true
-				}
-
 			default:
-				if id, itemID, sq, label, ok := a.matchPluginURL(candidate); ok {
-					pm := pluginMode(id)
-					title := pluginFirstNonEmpty(itemID, sq, label)
-					t := a.browserTargetTab(pm, title, background)
-					a.browserRunBackgroundSafe(t, background, func() {
-						a.pluginSearch(id, candidate)
-					})
-					return true
-				}
+				// Not one of the four platforms: the system browser's.
+				a.openInBrowser(candidate)
+				return true
 			}
 		}
 	}
 
-	// 4. Plain keywords without prefix: search in active tab's mode.
+	// 4. Plain keywords without prefix: search in active tab's mode, the
+	// aggregate home included.
 	targetMode := a.mode
-	if cur := a.browserActiveTab(); cur != nil && cur.mode != modeNone {
+	if cur := a.browserActiveTab(); cur != nil && cur.kind == browserTabMode {
 		targetMode = cur.mode
 	}
-	if targetMode == modeNone {
-		targetMode = modeDouyin
+	if !targetMode.valid() {
+		targetMode = modeHome
 	}
 	t := a.browserTargetTab(targetMode, q, background)
 	a.browserRunSearchInTab(t, targetMode, q, background)

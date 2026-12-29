@@ -14,9 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 	"douyin/internal/hub"
 	"douyin/internal/media"
@@ -318,7 +316,7 @@ type biliPlayer struct {
 	dragging    bool
 	dragAt      float32
 
-	hud            hgStageHUD
+	hud            stageHUD
 	immTopAt       time.Time
 	qualityOpen    bool
 	audioOpen      bool
@@ -626,7 +624,7 @@ func (bp *biliPlayer) ended(at, dur time.Duration) bool {
 	if errors.Is(bp.pl.vp.Err(), io.EOF) {
 		return true
 	}
-	if p, ok := bp.pl.vp.(hgEndReporter); ok && p.Ended() {
+	if p, ok := bp.pl.vp.(endReporter); ok && p.Ended() {
 		return true
 	}
 	if sp, ok := bp.pl.vp.(*streamPlayer); ok && sp.engine != nil && sp.engine.Ended() {
@@ -1498,7 +1496,7 @@ func (a *app) biliLoadStreamMode(bp *biliPlayer, cid int64, resume time.Duration
 func (a *app) biliStreamOpener(bvid string) func(context.Context, string, media.StreamOptions, bool) (players, error) {
 	open := a.openBiliStream
 	if open == nil {
-		open = a.openHGStreamDefault
+		open = a.openVODStreamDefault
 	}
 	return func(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error) {
 		start := time.Now()
@@ -1552,7 +1550,7 @@ func (a *app) biliHidePlayer() {
 
 // biliReleasePlayer tears down the active player without leaving full screen
 // or theater, so opening another video/PGC/live keeps the current window state
-// (matching hgReleasePlayer, #62, #281).
+// (#62, #281).
 func (a *app) biliReleasePlayer() {
 	if a.bili != nil && a.bili.player != nil {
 		bp := a.bili.player
@@ -2537,7 +2535,7 @@ func (a *app) biliStage(c *ui.Context, b *biliApp, bp *biliPlayer, attachFooter 
 			(inlineDM && (c.Focused(bp.dmInputBox) || bp.dmSending)) ||
 			overBar || overOverlay ||
 			bp.sponsor.menuOpen || bp.sponsor.hovered || bp.accel.menuOpen
-		wantControls, hideIn := bp.hud.want(now, px, py, over, pinned)
+		wantControls, hideIn := bp.hud.want(now, px, py, over, pinned, false)
 		if bw == nil {
 			a.clearStage = true
 		}
@@ -3040,7 +3038,7 @@ func (a *app) biliInlineDanmakuInput(c *ui.Context, bp *biliPlayer, width float3
 }
 
 // The items of the B 站 player's bar that give way when it is too narrow for
-// all of them, as hgBarItem: in this order, the first kept longest. Play, the
+// all of them, in this order, the first kept longest. Play, the
 // time, listen, volume, 网页全屏 and 全屏 always show.
 const (
 	biliBarDrawer   = iota // the comments and the parts beside, or over, the video

@@ -4,7 +4,6 @@ import (
 	"os"
 	"runtime"
 	"testing"
-
 	"github.com/ebitengine/purego"
 	"github.com/egoist/mygo"
 )

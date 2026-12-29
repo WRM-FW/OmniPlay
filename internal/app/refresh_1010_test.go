@@ -6,9 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
 	"douyin/internal/media"
 	"douyin/internal/yt"
@@ -219,7 +217,7 @@ func TestYTRefresh1010(t *testing.T) {
 			return ws.ServerABRURL, nil, nil
 		},
 		openYTStream: func(context.Context, string, media.StreamOptions, bool) (players, error) {
-			return players{vp: &fakeHGVideoPlayer{dur: 120 * time.Second, volume: 1, speed: 1}}, nil
+			return players{vp: &fakeVideoPlayer{dur: 120 * time.Second, volume: 1, speed: 1}}, nil
 		},
 	})
 	stubOfflineServices(a)

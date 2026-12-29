@@ -7,7 +7,6 @@ import (
 	"slices"
 	"sync"
 	"testing"
-
 	"douyin/internal/media"
 	"douyin/internal/yt"
 )
@@ -61,7 +60,7 @@ func TestYTCommentTranslation(t *testing.T) {
 			return ws.ServerABRURL, nil, nil
 		},
 		openYTStream: func(context.Context, string, media.StreamOptions, bool) (players, error) {
-			return players{vp: &fakeHGVideoPlayer{dur: 120e9, volume: 1, speed: 1}}, nil
+			return players{vp: &fakeVideoPlayer{dur: 120e9, volume: 1, speed: 1}}, nil
 		},
 	})
 	tt := newTester(a)

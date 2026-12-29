@@ -8,46 +8,11 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
 	"douyin/internal/tiktok"
 )
 
-func TestOrbitLayoutNoOverlap(t *testing.T) {
-	t.Parallel()
-	sizes := [][2]float32{
-		{960, 620},
-		{1100, 760},
-		{1280, 820},
-		{1440, 900},
-		{1680, 1050},
-	}
-	for _, sz := range sizes {
-		w, h := sz[0], sz[1]
-		rects := orbitLayout(w, h)
-		if len(rects) != orbitRing {
-			t.Fatalf("%gx%g: expected %d cards, got %d", w, h, orbitRing, len(rects))
-		}
-		hx, hy, hw, hh := orbitHubRect(w, h)
-		hub := orbitCardRect{x: hx, y: hy, w: hw, h: hh}
-		for i, r := range rects {
-			if r.x < contentLeft || r.y < 56 || r.x+r.w > w-contentLeft || r.y+r.h > h-16 {
-				t.Fatalf("%gx%g card %d out of bounds (must stay clear of the dock at rest): %+v", w, h, i, r)
-			}
-			if r.x < hub.x+hub.w && r.x+r.w > hub.x && r.y < hub.y+hub.h && r.y+r.h > hub.y {
-				t.Fatalf("%gx%g card %d overlaps hub: card=%+v hub=%+v", w, h, i, r, hub)
-			}
-			for j := i + 1; j < len(rects); j++ {
-				o := rects[j]
-				if r.x < o.x+o.w && r.x+r.w > o.x && r.y < o.y+o.h && r.y+r.h > o.y {
-					t.Fatalf("%gx%g card %d overlaps card %d: %+v vs %+v", w, h, i, j, r, o)
-				}
-			}
-		}
-	}
-}
 
 func TestOrbitHomeInteractions(t *testing.T) {
 	t.Parallel()

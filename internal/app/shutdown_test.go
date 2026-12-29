@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
 	"github.com/egoist/mygo"
 )
 
@@ -31,21 +30,6 @@ func TestShutdownBeforeDestroy(t *testing.T) {
 			if bytes.Contains(logs.Bytes(), []byte("douyin: exit")) {
 				t.Fatal("tray hide logged an exit")
 			}
-			stops := 0
-			a.stopReleases = func() {
-				stops++
-				if _, err := os.Stat(a.settingsFile); err != nil {
-					t.Errorf("settings not saved before teardown: %v", err)
-				}
-				if !a.web.closed || !a.ttWeb.closed || !a.ytWeb.closed || !a.guestSigner.closed {
-					t.Error("a web view can still open during shutdown")
-				}
-				var nested mygo.CloseEvent
-				a.onMainClose(&nested)
-				if !nested.DefaultPrevented() {
-					t.Error("reentrant close can destroy the window during teardown")
-				}
-			}
 			a.alwaysShowTray = true
 			if err := os.Remove(a.settingsFile); err != nil {
 				t.Fatal(err)
@@ -66,14 +50,20 @@ func TestShutdownBeforeDestroy(t *testing.T) {
 			if closeEvent.DefaultPrevented() || !music.shut || a.tray != nil || a.awayStop != nil {
 				t.Fatal("exit returned before playback, tray and background ticks stopped")
 			}
+			if _, err := os.Stat(a.settingsFile); err != nil {
+				t.Errorf("settings not saved before teardown: %v", err)
+			}
+			if !a.web.closed || !a.ttWeb.closed || !a.ytWeb.closed || !a.guestSigner.closed {
+				t.Error("a web view can still open during shutdown")
+			}
 			a.beforeQuit(&mygo.QuitEvent{})
 			a.onMainClose(&closeEvent)
 			a.shutdownBeforeDestroy()
 			if bytes.Count(logs.Bytes(), []byte("exit begin")) != 1 || !bytes.Contains(logs.Bytes(), []byte("exit begin source="+source)) {
 				t.Fatalf("exit source or reentry: %s", logs.String())
 			}
-			if closeEvent.DefaultPrevented() || stops != 1 {
-				t.Fatalf("quit was blocked or repeated teardown, stops = %d", stops)
+			if closeEvent.DefaultPrevented() {
+				t.Fatal("quit was blocked")
 			}
 		})
 	}

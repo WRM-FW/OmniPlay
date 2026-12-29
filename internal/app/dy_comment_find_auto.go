@@ -1,11 +1,10 @@
 package app
 
 import (
-	"fmt"
 	"math/rand/v2"
+	"fmt"
 	"slices"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 )
 

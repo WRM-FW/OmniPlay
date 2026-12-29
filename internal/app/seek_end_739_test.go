@@ -3,56 +3,36 @@ package app
 import (
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/hg"
-	"douyin/internal/plugin"
-	"douyin/internal/rr"
-	"douyin/internal/tvbox"
 )
 
 // → tapped again and again in a video's last seconds used to clamp each seek
 // to a second before the end. Media Foundation may never confirm a seek that
 // close to the end and goes on reporting its target, which every end check
-// stands short of, so the episode never ended (#739). fakeHGVideoPlayer
+// stands short of, so the episode never ended (#739). fakeVideoPlayer
 // behaves that way: a seek sets its position, which then stands still.
 func TestTailSeeksEndTheEpisode(t *testing.T) {
 	t.Parallel()
 	const dur = time.Minute
 	type mode struct {
-		vp       *fakeHGVideoPlayer
+		vp       *fakeVideoPlayer
 		tick     func()
 		finished func() bool
 		paused   func() *bool
 	}
 	setup := func(a *app) map[appMode]mode {
 		modes := map[appMode]mode{}
-		vp := func() *fakeHGVideoPlayer { return &fakeHGVideoPlayer{dur: dur, pos: dur - 3*time.Second} }
+		vp := func() *fakeVideoPlayer { return &fakeVideoPlayer{dur: dur, pos: dur - 3*time.Second} }
 
-		hp := &hgPlayer{pl: players{vp: vp()}, episodes: []hg.Episode{{ID: "1"}, {ID: "2"}}}
-		a.hg = &hgApp{player: hp, stack: []*hgPage{{kind: hgPagePlayer}}}
-		modes[modeHongguo] = mode{hp.pl.vp.(*fakeHGVideoPlayer), func() { a.hgTick(hp, hp.at(), hp.duration()) }, func() bool { return hp.finished }, func() *bool { return &hp.paused }}
 
 		bp := &biliPlayer{pl: players{vp: vp()}, detail: bili.VideoDetail{Pages: []bili.Page{{Index: 1}, {Index: 2}}}}
 		a.bili = &biliApp{player: bp, stack: []*biliPage{{kind: biliPagePlayer}}}
-		modes[modeBili] = mode{bp.pl.vp.(*fakeHGVideoPlayer), func() { a.biliTick(bp, bp.at(), bp.duration()) }, func() bool { return bp.finished }, func() *bool { return &bp.paused }}
+		modes[modeBili] = mode{bp.pl.vp.(*fakeVideoPlayer), func() { a.biliTick(bp, bp.at(), bp.duration()) }, func() bool { return bp.finished }, func() *bool { return &bp.paused }}
 
-		rp := &rrPlayer{pl: players{vp: vp()}, detail: rr.DramaDetail{Episodes: []rr.Episode{{}, {}}}}
-		a.rr = &rrApp{player: rp, stack: []*rrPage{{kind: rrPagePlayer}}}
-		modes[modeRenren] = mode{rp.pl.vp.(*fakeHGVideoPlayer), func() { a.rrTick(rp, rp.at(), rp.duration()) }, func() bool { return rp.finished }, func() *bool { return &rp.paused }}
 
-		tp := &tvPlayer{pl: players{vp: vp()}, detail: tvbox.VodDetail{Routes: []tvbox.PlayRoute{{Episodes: []tvbox.Episode{{Index: 1}, {Index: 2}}}}}}
-		a.tv = &tvApp{player: tp, stack: []*tvPage{{kind: tvPagePlayer}}}
-		modes[modeTVBox] = mode{tp.pl.vp.(*fakeHGVideoPlayer), func() { a.tvTick(tp, tp.at(), tp.duration()) }, func() bool { return tp.finished }, func() *bool { return &tp.paused }}
 
-		dp := pluginMode("dongpian")
-		pl := &pluginPlayer{pl: players{vp: vp()}, episodes: []plugin.EpisodeItem{{ID: "1"}, {ID: "2"}}}
-		p := &pluginApp{id: "dongpian", player: pl, stack: []*pluginPage{{kind: pluginPagePlayer}}}
-		a.plugins = map[string]*pluginApp{p.id: p}
-		modes[dp] = mode{pl.pl.vp.(*fakeHGVideoPlayer), func() { a.pluginTick(p, pl, pl.at(), pl.duration()) }, func() bool { return pl.finished }, func() *bool { return &pl.paused }}
 		return modes
 	}
 

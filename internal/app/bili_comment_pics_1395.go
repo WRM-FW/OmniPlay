@@ -10,10 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 

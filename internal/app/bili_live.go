@@ -9,9 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/aisub"
 	"douyin/internal/bili"
 	"douyin/internal/media"
@@ -74,7 +72,7 @@ type biliLivePlayer struct {
 	paused    bool
 	audioOnly bool
 
-	hud            hgStageHUD
+	hud            stageHUD
 	qualityOpen    bool
 	volumeOpen     bool
 	subtitleOpen   bool
@@ -1066,7 +1064,7 @@ func (a *app) biliLiveStage(c *ui.Context, b *biliApp, lp *biliLivePlayer, attac
 		px, py, over := box.PointerPosition()
 		overBar := over && bounds.H > 0 && py >= bounds.H-64
 		pinned := lp.paused || lp.errMsg != "" || lp.qualityOpen || lp.volumeOpen || lp.subtitleOpen || lp.dmSettingsOpen || overBar
-		wantControls, hideIn := lp.hud.want(now, px, py, over, pinned)
+		wantControls, hideIn := lp.hud.want(now, px, py, over, pinned, false)
 		a.clearStage = true
 		if hideIn > 0 {
 			c.After(hideIn)

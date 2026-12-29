@@ -8,10 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"douyin/internal/aisub"
-	"douyin/internal/companion"
-	"douyin/internal/tvbox"
+	"douyin/internal/davsync"
 )
 
 func writeVaultKV(t *testing.T, dir string, kv ...string) {
@@ -32,19 +30,20 @@ func TestSessionVaultRoundTripAndSelectiveImport(t *testing.T) {
 	writeVaultKV(t, srcDir,
 		"settings.json", `{"autoNext":true}`, "cookies.json", `[{"name":"sid","value":"dy-secret"}]`,
 		"bilibili-session.json", `{"sess":"bili-secret"}`, "bilibili-device.json", `{"buvid":"bili-dev"}`,
-		"hongguo-session.json", `{"token":"hg-secret"}`, "ximalaya-session.json", `{"ck":"xm-secret"}`,
-		"renren-session.json", `{"token":"rr-secret"}`, "huya-cookies.json", `[{"name":"uid","value":"huya-secret"}]`,
+		"youtube-session.json", `{"sess":"yt-secret"}`,
+		// Leftovers from before the OmniPlay trim are not collected.
+		"hongguo-session.json", `{"token":"hg-secret"}`, "renren-session.json", `{"token":"rr-secret"}`,
 		"myplug-session.json", `{"token":"plug-secret"}`, "webdav.json", `{"password":"webdav-secret"}`,
 	)
-	if _, err := tvbox.NewStore(src.tvDir()).SetPanCookie("quark", "quark-secret"); err != nil {
-		t.Fatal(err)
-	}
+	writeVaultKV(t, filepath.Join(filepath.Dir(srcDir), "TikTok"),
+		"cookies.json", `[{"name":"sid","value":"tt-secret"}]`,
+	)
 	items := src.collectSessionVaultPlatforms()
 	byID := map[string]bool{}
 	for _, it := range items {
 		byID[it.ID] = true
 	}
-	for _, want := range []string{"douyin", "bilibili", "hongguo", "ximalaya", "renren", "live", "tvbox", "plugin:myplug"} {
+	for _, want := range []string{"douyin", "bilibili", "youtube", "tiktok"} {
 		if !byID[want] {
 			t.Fatalf("missing discovered platform %q", want)
 		}
@@ -66,7 +65,7 @@ func TestSessionVaultRoundTripAndSelectiveImport(t *testing.T) {
 	if err := json.Unmarshal(sealed, &env); err != nil || env.Format != sessionVaultFormat || env.Version != sessionVaultVersion || env.KDF != sessionVaultKDF || env.Iterations != sessionVaultIterations {
 		t.Fatalf("unexpected envelope: %+v err=%v", env, err)
 	}
-	for _, s := range []string{password, "dy-secret", "bili-secret", "hg-secret", "xm-secret", "rr-secret", "huya-secret", "plug-secret", "quark-secret", "webdav-secret", "bilibili"} {
+	for _, s := range []string{password, "dy-secret", "bili-secret", "yt-secret", "tt-secret", "hg-secret", "rr-secret", "plug-secret", "webdav-secret", "bilibili"} {
 		if bytes.Contains(sealed, []byte(s)) {
 			t.Fatalf("sealed vault leaked %q", s)
 		}
@@ -94,17 +93,16 @@ func TestSessionVaultRoundTripAndSelectiveImport(t *testing.T) {
 	dst := settingsApp(t, `{"autoNext":false}`)
 	dst.settingsFile = filepath.Join(dstDir, "settings.json")
 	writeVaultKV(t, dstDir, "settings.json", `{"autoNext":false}`, "cookies.json", `[{"name":"sid","value":"dst-dy"}]`, "renren-session.json", `{"token":"dst-rr"}`)
-	_, _, _ = tvbox.NewStore(dst.tvDir()).AddSubscription("本地源", "https://example.com/local.json")
-	if n, err := dst.restoreSessionVaultPlatforms(payload.Items, map[string]bool{"bilibili": true, "tvbox": true, "plugin:myplug": true}); err != nil || n != 3 {
+	if n, err := dst.restoreSessionVaultPlatforms(payload.Items, map[string]bool{"bilibili": true, "youtube": true, "tiktok": true}); err != nil || n != 3 {
 		t.Fatalf("restoreSessionVaultPlatforms: n=%d err=%v", n, err)
 	}
-	for _, p := range [][2]string{{"bilibili-session.json", "bili-secret"}, {"bilibili-device.json", "bili-dev"}, {"myplug-session.json", "plug-secret"}, {"cookies.json", "dst-dy"}, {"renren-session.json", "dst-rr"}} {
+	for _, p := range [][2]string{{"bilibili-session.json", "bili-secret"}, {"bilibili-device.json", "bili-dev"}, {"youtube-session.json", "yt-secret"}, {"cookies.json", "dst-dy"}, {"renren-session.json", "dst-rr"}} {
 		if got, err := os.ReadFile(filepath.Join(dstDir, p[0])); err != nil || !strings.Contains(string(got), p[1]) {
 			t.Errorf("%s = %q (err=%v), want %q", p[0], got, err, p[1])
 		}
 	}
-	if st := tvbox.NewStore(dst.tvDir()).LoadState(); st.PanCookies["quark"] != "quark-secret" || len(st.Subscriptions) != 1 {
-		t.Errorf("unexpected tvbox state: %+v", st)
+	if got, err := os.ReadFile(filepath.Join(filepath.Dir(dstDir), "TikTok", "cookies.json")); err != nil || !strings.Contains(string(got), "tt-secret") {
+		t.Errorf("TikTok cookies = %q (err=%v), want tt-secret", got, err)
 	}
 	if _, err := os.Stat(filepath.Join(dstDir, "hongguo-session.json")); !os.IsNotExist(err) {
 		t.Errorf("unselected hongguo session should not be written")
@@ -113,22 +111,22 @@ func TestSessionVaultRoundTripAndSelectiveImport(t *testing.T) {
 
 func TestSessionVaultRejectsNonSessionPathsAndPlainBackupStaysClean(t *testing.T) {
 	t.Parallel()
-	for _, bad := range []string{"Douyin/settings.json", "Douyin/webdav.json", "../secret.json", "/etc/passwd", "Douyin/-session.json"} {
+	for _, bad := range []string{"Douyin/settings.json", "Douyin/webdav.json", "../secret.json", "/etc/passwd", "Douyin/-session.json", "Douyin/hongguo-session.json", "Douyin/renren-session.json"} {
 		if isSessionVaultAllowedPath(bad) {
 			t.Errorf("isSessionVaultAllowedPath(%q) = true, want false", bad)
 		}
 	}
 	a := settingsApp(t, `{"autoNext":true}`)
-	a.hgSignerToken, a.aiSub.cfg = "hg-signer-secret", aisub.Config{APIKey: "asr-secret", LLMAPIKey: "llm-secret"}
+	a.aiSub.cfg = aisub.Config{APIKey: "asr-secret", LLMAPIKey: "llm-secret"}
 	writeVaultKV(t, filepath.Dir(a.settingsFile), "cookies.json", `[{"name":"sid","value":"dy-cookie"}]`, "bilibili-session.json", `{"sess":"bili-cookie"}`)
-	if _, err := a.restoreSessionVaultPlatforms([]sessionVaultPlatform{{ID: "evil", Name: "Evil", Files: []companion.File{{Path: "Douyin/settings.json", Data: []byte(`{}`)}}}}, map[string]bool{"evil": true}); err == nil {
+	if _, err := a.restoreSessionVaultPlatforms([]sessionVaultPlatform{{ID: "evil", Name: "Evil", Files: []davsync.File{{Path: "Douyin/settings.json", Data: []byte(`{}`)}}}}, map[string]bool{"evil": true}); err == nil {
 		t.Fatal("expected settings.json import rejection")
 	}
 	plain, err := a.settingsBackupJSON(time.Now())
 	if err != nil {
 		t.Fatalf("settingsBackupJSON: %v", err)
 	}
-	for _, s := range []string{"hg-signer-secret", "asr-secret", "llm-secret", "dy-cookie", "bili-cookie"} {
+	for _, s := range []string{"asr-secret", "llm-secret", "dy-cookie", "bili-cookie"} {
 		if bytes.Contains(plain, []byte(s)) {
 			t.Fatalf("plain settings backup leaked %q", s)
 		}

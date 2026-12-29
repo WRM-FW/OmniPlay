@@ -5,9 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 
@@ -31,52 +29,35 @@ func TestStartupVolumeMemory(t *testing.T) {
 	t.Parallel()
 	a := settingsApp(t, `{}`)
 	a.setVolume(0.23, false)
-	a.ml = a.newLiveGrid()
-	a.liveSetVolumeForCell(a.ml.cells[0], 0.31)
-	a.liveSetVolumeForCell(a.ml.cells[1], 0)
-	window := a.liveNewWindow(newLiveCell(-1))
-	a.liveSetVolumeForCell(window.cell, 0.16)
 	flushTestSettings(t, a)
 	next := &app{}
 	next.loadSettings(a.settingsFile)
-	next.ml = next.newLiveGrid()
-	cells := next.ml.cells
-	if next.volume != 0.23 || cells[0].volume != 0.31 || cells[1].volume != 0 || cells[2].volume != 1 {
-		t.Fatalf("reloaded main %g, MyLive %g/%g/%g", next.volume, cells[0].volume, cells[1].volume, cells[2].volume)
+	if next.volume != 0.23 {
+		t.Fatalf("reloaded main volume %g, want 0.23", next.volume)
 	}
-	if got := next.liveInitialVolume(-1); got != 0.16 {
-		t.Fatalf("reloaded detached window volume %g", got)
-	}
-	next.liveSetVolumeForCell(cells[0], 0.42)
-	flushTestSettings(t, next)
-	reloaded := &app{}
-	reloaded.loadSettings(a.settingsFile)
-	if got := reloaded.newLiveGrid().cells[0].volume; got != 0.42 {
-		t.Fatalf("changing only a live slot was lost: %g", got)
-	}
-	reloaded.bili = &biliApp{}
-	reloaded.setVolume(0, false)
-	if got := reloaded.biliNewWindow().volume; got != 0 {
+	next.bili = &biliApp{}
+	next.setVolume(0, false)
+	if got := next.biliNewWindow().volume; got != 0 {
 		t.Fatalf("Bilibili window raised zero volume to %g", got)
 	}
 }
 
 func TestStartupVolumeFixed(t *testing.T) {
 	t.Parallel()
-	a := settingsApp(t, `{"volume":1.8,"volumeBoost":true,"liveVolumes":{"0":0.8}}`)
+	a := settingsApp(t, `{"volume":1.8,"volumeBoost":true}`)
 	tt := newTester(a)
 	a.openSettings(settingsWatch)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "固定音量")
+	clickScrolledDrain(t, a, tt, "固定音量")
 	tt.Frame()
 	if !tt.HasText("50%") {
 		t.Fatal("fixed volume should start at 50%")
 	}
-	tvClickScrolled(t, a, tt, "启动音量百分比")
+	clickScrolledDrain(t, a, tt, "启动音量百分比")
 	tt.Key(0, ui.KeyHome)
 	tt.Key(0, ui.KeyRight)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "启动时静音开关")
+	clickScrolledDrain(t, a, tt, "启动时静音开关")
 	tt.Advance(250 * time.Millisecond)
 	tt.Frame()
 	shot(t, tt, "startup-volume.png")
@@ -90,7 +71,7 @@ func TestStartupVolumeFixed(t *testing.T) {
 		newBiliService: func(bili.Config) bili.Service { return &stubBiliService{} },
 	})
 	next.loadSettings(a.settingsFile)
-	if !next.globalMute || music[0].volume() != 0 || next.volume != 0.02 || next.newLiveGrid().cells[0].volume != 0.02 {
+	if !next.globalMute || music[0].volume() != 0 || next.volume != 0.02 {
 		t.Fatalf("startup mute %v, output %g, volume %g", next.globalMute, music[0].volume(), next.volume)
 	}
 	next.toggleGlobalMute()
@@ -119,7 +100,7 @@ func TestMuteOnStartup(t *testing.T) {
 	tt := newTester(a)
 	a.openSettings(settingsWatch)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "启动时静音开关")
+	clickScrolledDrain(t, a, tt, "启动时静音开关")
 	tt.Frame()
 	shot(t, tt, "startup-mute.png")
 	if a.loudness() != 0.7 {
@@ -195,8 +176,8 @@ func TestMute981AppKeyAcrossModes(t *testing.T) {
 	if g, muted := a.sound(modeBili); g != 0 || !muted {
 		t.Fatalf("the side pane muted before: %g muted %v", g, muted)
 	}
-	if g, muted := a.sound(modeHongguo); g != 0.8 || muted {
-		t.Fatalf("红果 back at %g muted %v; want 0.8", g, muted)
+	if g, muted := a.sound(modeYouTube); g != 0.8 || muted {
+		t.Fatalf("YouTube back at %g muted %v; want 0.8", g, muted)
 	}
 }
 

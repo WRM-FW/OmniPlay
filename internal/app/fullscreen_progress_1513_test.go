@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -53,7 +52,7 @@ func TestFullscreenHidesProgress1513(t *testing.T) {
 	t.Run("B 站", func(t *testing.T) {
 		a, tt := newBiliPlayingApp(t, &stubBiliService{})
 		waitUntil(t, a, tt, "stream", func() bool { return a.bili.player.pl.vp != nil })
-		fp := a.bili.player.pl.vp.(*fakeHGVideoPlayer)
+		fp := a.bili.player.pl.vp.(*fakeVideoPlayer)
 		fp.mu.Lock()
 		fp.pos, fp.dur = 30*time.Second, time.Minute
 		fp.mu.Unlock()

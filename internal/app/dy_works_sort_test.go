@@ -6,9 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
 )
 

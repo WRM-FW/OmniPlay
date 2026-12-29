@@ -4,7 +4,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-
 	"github.com/egoist/mygo"
 )
 
@@ -101,7 +100,7 @@ func TestIndicatorTrayMenu(t *testing.T) {
 	if item("暂停") == nil || item("取消静音") == nil {
 		t.Fatal("hidden tray actions left stale labels")
 	}
-	item("打开 MyDouyin").Click(nil, nil)
+	item("打开 OmniPlay").Click(nil, nil)
 	if item("隐藏到托盘") == nil {
 		t.Fatal("show did not restore the hide action")
 	}
@@ -275,7 +274,7 @@ func TestTrayMenuActionsVisibleAndHidden(t *testing.T) {
 
 	// Visible window: menu offers play/pause, mute, show, hide to tray, and quit.
 	labels := menuLabels()
-	for _, want := range []string{tl("暂停"), tl("静音"), tl("打开 MyDouyin"), tl("隐藏到托盘"), tl("退出")} {
+	for _, want := range []string{tl("暂停"), tl("静音"), tl("打开 OmniPlay"), tl("隐藏到托盘"), tl("退出")} {
 		if !slices.Contains(labels, want) {
 			t.Fatalf("visible trayMenuItems() = %v, missing %q", labels, want)
 		}
@@ -317,9 +316,9 @@ func TestTrayMenuActionsVisibleAndHidden(t *testing.T) {
 	}
 
 	// Show restores window and keeps resident tray icon.
-	findItem(tl("打开 MyDouyin")).Click(nil, nil)
+	findItem(tl("打开 OmniPlay")).Click(nil, nil)
 	if a.inTray || a.tray == nil || (*created)[0].destroyed {
-		t.Fatalf("打开 MyDouyin failed: inTray=%v tray=%v destroyed=%v", a.inTray, a.tray, (*created)[0].destroyed)
+		t.Fatalf("打开 OmniPlay failed: inTray=%v tray=%v destroyed=%v", a.inTray, a.tray, (*created)[0].destroyed)
 	}
 
 	// Quit invokes app.quit cleanly.
@@ -391,44 +390,6 @@ func TestExternalTrayRestore(t *testing.T) {
 	a.leftApp()
 	if !a.paused {
 		t.Fatal("switching away again did not pause")
-	}
-}
-
-func TestPauseOnOpenWhileAway(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name             string
-		tray, keep, want bool
-	}{
-		{"blur", false, false, true}, {"tray", true, false, true}, {"keep playing", true, true, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			factory, _ := fakeTrayFactory()
-			hp := &hgPlayer{}
-			a := withRoots(&app{
-				pages: []*page{stub("推荐", 2)}, mode: modeHongguo, newTray: factory,
-				hg: &hgApp{player: hp, stack: []*hgPage{{kind: hgPagePlayer}}},
-			})
-			a.minimizeToTray, a.trayKeepsPlaying, a.blurAction = tc.tray, tc.keep, blurPause
-			pause := a.pauseOnOpen()
-			if tc.tray {
-				a.minimizedToTray()
-			}
-			a.leftApp()
-			vp := &fakeHGVideoPlayer{}
-			hp.pl.vp = vp
-			hp.paused = pause()
-			if hp.paused != tc.want {
-				t.Fatalf("opened paused=%v, want %v", hp.paused, tc.want)
-			}
-			a.cameBack()
-			if tc.want && !vp.Playing() {
-				t.Fatal("focus did not resume the newly opened episode")
-			}
-			if pause() {
-				t.Fatal("stream opening after return still paused")
-			}
-		})
 	}
 }
 

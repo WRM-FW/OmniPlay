@@ -4,24 +4,23 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"douyin/internal/yt"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
 // newWindowsApp is a browser-mode app at 100,100 on the screen, 1200×800,
 // with a Douyin tab and a MyYouTube one that plays, which shows.
-func newWindowsApp(t *testing.T) (*app, *browserTab, *fakeHGVideoPlayer) {
+func newWindowsApp(t *testing.T) (*app, *browserTab, *fakeVideoPlayer) {
 	t.Helper()
 	a, _, _ := newTestBrowserApp()
 	a.loadSettings(filepath.Join(t.TempDir(), "settings.json"))
+	a.mode = modeDouyin // loadSettings lands on the aggregate home; the first tab is Douyin's
 	t.Cleanup(a.settingsSave.cancel)
 	a.setBrowserMode(true)
 	a.windowBounds = &windowBounds{X: 100, Y: 100, Width: 1200, Height: 800}
 	tab := a.openModeBrowserTab(modeYouTube, false)
-	vp := &fakeHGVideoPlayer{playing: true, pos: 15 * time.Second, dur: time.Minute}
+	vp := &fakeVideoPlayer{playing: true, pos: 15 * time.Second, dur: time.Minute}
 	v := yt.Video{ID: "dQw4w9WgXcQ", Title: "A Video"}
 	tab.yt.player = &ytPlayer{video: v, pl: players{vp: vp}}
 	tab.yt.stack = []*ytPage{{kind: ytPagePlayer, title: v.Title, video: v}}

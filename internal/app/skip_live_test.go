@@ -8,7 +8,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
 )
 
@@ -363,7 +362,7 @@ func TestSkipAdsInRecommend(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "跳过广告带货开关")
+	clickScrolledDrain(t, a, tt, "跳过广告带货开关")
 	tt.Frame()
 	if !a.skipAds || len(loaded.list) != 1 || loaded.list[0].v.ID != "v-0" {
 		t.Fatalf("after switching on: skipAds %v, 推荐 %d items", a.skipAds, len(loaded.list))

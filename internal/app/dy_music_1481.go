@@ -11,9 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/atomicfile"
 	"douyin/internal/dy"
 	"douyin/internal/media"
@@ -46,7 +44,7 @@ type dyMusicPlayer struct {
 	music  dy.Music
 	slot   *slot // the video it is of, else
 	page   *page // the page listing it
-	audio  xmAudioPlayer
+	audio  dyMusicAudio
 	paused bool
 	resume bool // the video played: it goes on once its music stops
 	cancel context.CancelFunc
@@ -198,7 +196,7 @@ func (a *app) playDyMusic(m dy.Music, s *slot, p *page) {
 	pl := &dyMusicPlayer{music: m, slot: s, page: p, resume: resume, cancel: cancel, done: make(chan struct{})}
 	a.dyMusic.now = pl
 	go func() {
-		var audio xmAudioPlayer
+		var audio dyMusicAudio
 		var err error
 		for _, u := range m.URLs {
 			wait, stop := context.WithTimeout(ctx, dyMusicOpenWait)

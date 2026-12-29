@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -135,7 +134,7 @@ func keyBadgeText(c *ui.Context, el ui.Element, key, text string) {
 }
 
 // modeKeysName is 切换模式's keys as a badge names them.
-var modeKeysName = onOff(runtime.GOOS == "darwin", "⌘1–⌘6", "Ctrl+1–6")
+var modeKeysName = onOff(runtime.GOOS == "darwin", "⌘1–⌘5", "Ctrl+1–5")
 
 // keyHintLegend are the actions no control shows, which the card lists.
 var keyHintLegend = []struct {

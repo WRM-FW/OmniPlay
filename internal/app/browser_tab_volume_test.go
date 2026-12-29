@@ -6,24 +6,21 @@ import (
 	"slices"
 	"testing"
 	"time"
-
-	livepkg "douyin/internal/live"
 	"douyin/internal/yt"
-
 	"github.com/egoist/mygo/ui"
 )
 
 // addPlayingTab opens a MyYouTube tab whose video plays, and shows it.
-func addPlayingTab(a *app, id string) (*browserTab, *fakeHGVideoPlayer) {
+func addPlayingTab(a *app, id string) (*browserTab, *fakeVideoPlayer) {
 	tab := a.openModeBrowserTab(modeYouTube, false)
-	vp := &fakeHGVideoPlayer{playing: true, pos: 15 * time.Second, dur: time.Hour}
+	vp := &fakeVideoPlayer{playing: true, pos: 15 * time.Second, dur: time.Hour}
 	v := yt.Video{ID: id, Title: id}
 	tab.yt.player = &ytPlayer{video: v, pl: players{vp: vp}}
 	tab.yt.stack = []*ytPage{{kind: ytPagePlayer, title: v.Title, video: v}}
 	return tab, vp
 }
 
-func wantVolume(t *testing.T, what string, vp *fakeHGVideoPlayer, want float64) {
+func wantVolume(t *testing.T, what string, vp *fakeVideoPlayer, want float64) {
 	t.Helper()
 	if math.Abs(vp.volume-want) > 1e-6 || vp.muted != (want == 0) {
 		t.Fatalf("%s: plays at %v, muted %v; want %v", what, vp.volume, vp.muted, want)
@@ -198,23 +195,6 @@ func TestTabVolumeMenu1574(t *testing.T) {
 	choose("A Video", "标签页音量 · 60%", "25%")
 	wantVolume(t, "the tab shown", vp2, 0.75)
 	wantVolume(t, "the other tab", vp1, 0.25)
-}
-
-// MyLive's cells keep their own volumes, times the tab's 标签页音量.
-func TestTabVolumeLiveTab1574(t *testing.T) {
-	a, _, _ := newWindowsApp(t)
-	live := a.openModeBrowserTab(modeLive, false)
-	vp := &fakeHGVideoPlayer{playing: true}
-	cell := newLiveCell(0)
-	cell.platform, cell.roomID, cell.volume, cell.pl.vp = livepkg.PlatformBili, "555", 0.8, vp
-	live.ml.cells[0] = cell
-	live.ml.modeSuspended = false
-	a.setVolume(0.5, false)
-	wantVolume(t, "shared", vp, 0.8)
-	a.setTabsOwnVolume(true)
-	wantVolume(t, "own", vp, 0.8)
-	a.setBrowserTabVolumeScale(live.id, 0.5)
-	wantVolume(t, "at 50% in the tab's menu", vp, 0.4)
 }
 
 func TestTabVolumeRestored1574(t *testing.T) {

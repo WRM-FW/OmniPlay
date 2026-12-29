@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"testing"
-
 	"douyin/internal/bili"
 )
 
@@ -43,7 +42,7 @@ func TestBiliFollowings1655(t *testing.T) {
 		tt.SetSize(minWinW, minWinH)
 		tt.Frame()
 		shot(t, tt, "1655-"+cmp.Or(lang, "zh")+".png")
-		if btn, ok := tt.Access(tl("刷新")); !ok || btn.Bounds.X+btn.Bounds.W >= minWinW {
+		if btn, ok := tt.Access(tl("刷新")); !ok || btn.Bounds.X+btn.Bounds.W > minWinW { // flush with the edge is not clipped
 			t.Fatalf("%q: 刷新 missing or clipped: %+v", lang, btn.Bounds)
 		}
 	}

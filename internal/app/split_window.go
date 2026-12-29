@@ -2,7 +2,6 @@ package app
 
 import (
 	"log"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
@@ -12,7 +11,7 @@ import (
 func (a *app) splitWindowTitle() string {
 	side := a.split.side
 	if !a.split.on || side == modeNone {
-		return "MyDouyin 副屏窗口"
+		return "OmniPlay 副屏窗口"
 	}
 	return a.modeTitle(side) + " 副屏窗口"
 }
@@ -207,7 +206,7 @@ func (a *app) fallbackMainMode(leaving appMode) appMode {
 
 // openSplitWindow opens or focuses the detached secondary window (#431) for
 // mode m (or chooses a sensible mode when m == modeNone). When m is currently
-// active in the main window (e.g. popping MyLive or MyBili out to Monitor 2),
+// active in the main window (e.g. popping MyBili out to Monitor 2),
 // m moves into the secondary window with its playback preserved while the main
 // window switches back to the previous mode (or MyDouyin) at 100% full width.
 func (a *app) openSplitWindow(m appMode) {
@@ -225,7 +224,7 @@ func (a *app) openSplitWindow(m appMode) {
 			}
 			return
 		}
-		if a.mode == modeLive || a.movable(a.mode) {
+		if a.movable(a.mode) {
 			m = a.mode
 		} else {
 			m = a.defaultSplitSide()
@@ -238,9 +237,6 @@ func (a *app) openSplitWindow(m appMode) {
 			a.splitVideo.player = nil
 			a.mainVideo.hide()
 			a.mainVideo.player = nil
-			if a.mode == modeLive {
-				a.liveDetachCellSurfaces()
-			}
 			a.split.detached = true
 			a.splitSwapIn(m)
 			a.ensureSplitWindow()
@@ -257,9 +253,6 @@ func (a *app) openSplitWindow(m appMode) {
 		a.mainVideo.player = nil
 		a.splitVideo.hide()
 		a.splitVideo.player = nil
-		if m == modeLive {
-			a.liveDetachCellSurfaces()
-		}
 		leftYT := false
 		if old := a.split.side; a.split.on && old != modeNone && old != m {
 			a.suspendMode(old)
@@ -317,14 +310,9 @@ func (a *app) openSplitWindow(m appMode) {
 }
 
 // splitTogglePicker ("切换内容") opens or closes the secondary window's
-// built-in content picker so the user can switch rooms, videos, dramas, or
-// channels right on Monitor 2.
+// built-in content picker so the user can switch videos right on Monitor 2.
 func (a *app) splitTogglePicker() {
 	if a.split.side == modeNone {
-		a.toggleSideMenu(sideMenuMode)
-		return
-	}
-	if a.split.side == modeFanqie {
 		a.toggleSideMenu(sideMenuMode)
 		return
 	}
@@ -382,10 +370,8 @@ func (a *app) splitWindowView(c *ui.Context) {
 	}
 
 	side := a.split.side
-	book := side == modeFanqie
-	picking := side != modeNone && !book && (a.split.picker.open || !playing)
-	fqFocused := book && a.fq != nil && a.fq.inputFocused(c)
-	textFocused := c.Focused(a.split.picker.searchBox) || fqFocused || c.FocusTakesText()
+	picking := side != modeNone && (a.split.picker.open || !playing)
+	textFocused := c.Focused(a.split.picker.searchBox) || c.FocusTakesText()
 
 	c.OnShortcut(0, ui.KeyEscape, a.splitWindowEscape)
 	a.windowPinKeys(c, true, a.toggleSplitWindowPin)
@@ -395,7 +381,7 @@ func (a *app) splitWindowView(c *ui.Context) {
 	a.dragTrack.watch(root)
 
 	if !textFocused {
-		if !book && playing && sp.toggle != nil {
+		if playing && sp.toggle != nil {
 			toggleSide := func() {
 				if !c.ShortcutRepeated() {
 					sp.toggle()
@@ -407,14 +393,12 @@ func (a *app) splitWindowView(c *ui.Context) {
 				c.OnShortcut(k.mods, k.key, toggleSide)
 			}
 		}
-		if !book {
-			c.OnShortcut(0, ui.KeyM, func() {
-				if !c.ShortcutRepeated() {
-					a.toggleSideMute()
-					a.redraw()
-				}
-			})
-		}
+		c.OnShortcut(0, ui.KeyM, func() {
+			if !c.ShortcutRepeated() {
+				a.toggleSideMute()
+				a.redraw()
+			}
+		})
 		for _, fk := range []ui.Key{ui.KeyF, ui.KeyH} {
 			key := fk
 			c.OnShortcut(0, key, func() {
@@ -423,10 +407,7 @@ func (a *app) splitWindowView(c *ui.Context) {
 				}
 			})
 		}
-		if book && a.fq != nil && a.fqTTSActiveForReader(a.fq, &a.fq.reader) {
-			a.volumeKeys(c, false, a.nudgeSideVolume)
-		}
-		if !book && !picking {
+		if !picking {
 			a.volumeKeys(c, true, func(d float64) {
 				a.nudgeSideVolume(d)
 				a.redraw()
@@ -471,9 +452,6 @@ func (a *app) splitWindowView(c *ui.Context) {
 		a.split.search = false
 		c.Resolve(a.split.picker.searchBox).Focus()
 	}
-	if book && a.fq != nil && c.Focused(a.fq.searchBox) {
-		a.fqSearchList(c)
-	}
 	if a.dragTrack.settle() {
 		c.Invalidate()
 	}
@@ -496,7 +474,7 @@ const splitWindowBarH, splitWindowMinW = 52, 420 + 138
 
 // detachedSideHeader renders the secondary window's top toolbar controls:
 // mode switcher, stream/video title, 切换内容, 与主屏互换, 收回分屏, 置顶, and 全屏.
-func (a *app) detachedSideHeader(c *ui.Context, sp sidePlay, book bool, sideW float32) {
+func (a *app) detachedSideHeader(c *ui.Context, sp sidePlay, sideW float32) {
 	side := a.split.side
 	wide := sideW >= 680
 	actionBtn := func(key string, icon *ui.SVG, text, tip string, active bool) bool {
@@ -526,8 +504,8 @@ func (a *app) detachedSideHeader(c *ui.Context, sp sidePlay, book bool, sideW fl
 	ui.Text(c, tl(title)).FontSize(13).TextColor(pal.muted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 
 	if side != modeNone {
-		pickActive := !book && a.split.picker.open
-		if actionBtn("split-win-pick", iconSearch, "切换内容", onOff(book, "切换副屏窗口频道", "在副屏窗口搜索或切换内容"), pickActive) {
+		pickActive := a.split.picker.open
+		if actionBtn("split-win-pick", iconSearch, "切换内容", "在副屏窗口搜索或切换内容", pickActive) {
 			a.splitTogglePicker()
 		}
 		if actionBtn("split-win-swap", iconSwap, "与主屏互换", "交换主窗口与副屏窗口的内容和音量", false) {

@@ -8,8 +8,6 @@ import (
 	"sync"
 
 	"douyin/internal/bili"
-	"douyin/internal/fq"
-	"douyin/internal/hg"
 	"douyin/internal/yt"
 )
 
@@ -19,33 +17,32 @@ const browserMaxSavedTabs = 30
 // its presets (#1211); 0 is off.
 const browserSleepMinutesMax = 1440
 
-
 func init() {
 	for zh, en := range map[string]string{
-		"启动时恢复上次的标签页":                               "Restore Previous Tabs on Startup",
-		"重新打开 MyDouyin 时恢复上次未关闭的标签页与分组，后台标签将休眠以节省内存": "Restore open tabs and groups when reopening MyDouyin; background tabs start sleeping to save memory",
-		"启动时恢复上次的标签页开关":                             "Restore previous tabs on startup toggle",
-		"切走播放标签时自动弹出小窗":                             "Auto Picture-in-Picture on Tab Switch",
-		"切换到其他标签页时，自动将当前正在播放的视频弹出为悬浮小窗":              "Automatically pop out the currently playing video into Picture-in-Picture when switching to another tab",
-		"切走播放标签时自动弹出小窗开关":                           "Auto Picture-in-Picture on tab switch toggle",
-		"后台空闲标签自动休眠":                                "Auto-Sleep Idle Background Tabs",
-		"释放长时间未访问的后台标签解码器与内存，点击即可瞬间唤醒":               "Release decoders and memory for idle background tabs; click any tab to wake it instantly",
-		"后台空闲标签自动休眠选择":                              "Auto-sleep idle background tabs selection",
-		"15 分钟":                                     "15 min",
-		"30 分钟":                                     "30 min",
-		"60 分钟":                                     "60 min",
-		"分钟":                                        "min",
-		"自定义休眠分钟数输入框":                             "Custom sleep minutes field",
-		"自定义休眠分钟数":                                "Custom Sleep Minutes",
-		"1–1440 分钟，后台标签空闲这么久后自动休眠":                "1–1440 minutes; a background tab idle this long goes to sleep",
-		"请输入 1–1440 之间的整数分钟数":                       "Enter a whole number of minutes from 1 to 1440",
-		"后台空闲标签将在 %d 分钟后自动休眠":                    "Idle background tabs now sleep after %d min",
-		"禁止自动休眠此标签页":                               "Never Auto-Sleep This Tab",
-		"蓝色":                                        "Blue",
-		"粉色":                                        "Pink",
-		"绿色":                                        "Green",
-		"橙色":                                        "Orange",
-		"紫色":                                        "Purple",
+		"启动时恢复上次的标签页": "Restore Previous Tabs on Startup",
+		"重新打开 OmniPlay 时恢复上次未关闭的标签页与分组，后台标签将休眠以节省内存": "Restore open tabs and groups when reopening OmniPlay; background tabs start sleeping to save memory",
+		"启动时恢复上次的标签页开关":                 "Restore previous tabs on startup toggle",
+		"切走播放标签时自动弹出小窗":                 "Auto Picture-in-Picture on Tab Switch",
+		"切换到其他标签页时，自动将当前正在播放的视频弹出为悬浮小窗": "Automatically pop out the currently playing video into Picture-in-Picture when switching to another tab",
+		"切走播放标签时自动弹出小窗开关":               "Auto Picture-in-Picture on tab switch toggle",
+		"后台空闲标签自动休眠":                    "Auto-Sleep Idle Background Tabs",
+		"释放长时间未访问的后台标签解码器与内存，点击即可瞬间唤醒":  "Release decoders and memory for idle background tabs; click any tab to wake it instantly",
+		"后台空闲标签自动休眠选择":                  "Auto-sleep idle background tabs selection",
+		"15 分钟":                         "15 min",
+		"30 分钟":                         "30 min",
+		"60 分钟":                         "60 min",
+		"分钟":                            "min",
+		"自定义休眠分钟数输入框":                   "Custom sleep minutes field",
+		"自定义休眠分钟数":                      "Custom Sleep Minutes",
+		"1–1440 分钟，后台标签空闲这么久后自动休眠":      "1–1440 minutes; a background tab idle this long goes to sleep",
+		"请输入 1–1440 之间的整数分钟数":           "Enter a whole number of minutes from 1 to 1440",
+		"后台空闲标签将在 %d 分钟后自动休眠":           "Idle background tabs now sleep after %d min",
+		"禁止自动休眠此标签页":                    "Never Auto-Sleep This Tab",
+		"蓝色":                            "Blue",
+		"粉色":                            "Pink",
+		"绿色":                            "Green",
+		"橙色":                            "Orange",
+		"紫色":                            "Purple",
 	} {
 		if _, exists := enText[zh]; !exists {
 			enText[zh] = en
@@ -230,9 +227,20 @@ func (a *app) browserExportSavedSession() ([]browserSavedTab, []browserSavedGrou
 		return nil, nil, 0
 	}
 	if a.browser.pendingRestoreReady && len(a.browser.pendingRestoreTabs) > 0 {
-		tabs := slices.Clone(a.browser.pendingRestoreTabs)
+		// A pending session saved by the ten-mode original may still hold
+		// removed-mode tabs; they are dropped, never re-saved.
+		var tabs []browserSavedTab
+		activeIdx := 0
+		for i, st := range a.browser.pendingRestoreTabs {
+			if !browserSavedTabKept(st) {
+				continue
+			}
+			if i <= a.browser.pendingRestoreActive {
+				activeIdx = len(tabs)
+			}
+			tabs = append(tabs, st)
+		}
 		groups := slices.Clone(a.browser.pendingRestoreGroups)
-		activeIdx := a.browser.pendingRestoreActive
 		if activeIdx < 0 || activeIdx >= len(tabs) {
 			activeIdx = 0
 		}
@@ -279,10 +287,6 @@ func (a *app) browserExportSavedTab(t *browserTab) browserSavedTab {
 	if t.kind == browserTabNew {
 		kind = "new"
 	}
-	pluginID := strings.TrimSpace(t.pluginID)
-	if t.mode.isPlugin() && pluginID == "" {
-		pluginID = a.resolvePluginID(t.mode)
-	}
 	var query, targetID string
 	if t.kind == browserTabMode {
 		query, targetID = a.browserExtractTabContext(t)
@@ -295,7 +299,6 @@ func (a *app) browserExportSavedTab(t *browserTab) browserSavedTab {
 	saved := browserSavedTab{
 		Kind:        kind,
 		Mode:        t.mode.String(),
-		PluginID:    pluginID,
 		Pinned:      t.pinned,
 		Muted:       t.muted,
 		GroupID:     t.groupID,
@@ -416,135 +419,20 @@ func (a *app) browserExtractTabContext(t *browserTab) (query, targetID string) {
 			}
 		}
 
-	case modeHongguo:
-		h := t.hg
-		if active && a.hg != nil {
-			h = a.hg
-		}
-		if h == nil {
-			return "", ""
-		}
-		if h.player != nil {
-			if id := strings.TrimSpace(h.player.series.ID); id != "" {
-				return "", id
-			}
-		}
-		if top := h.top(); top != nil {
-			switch top.kind {
-			case hgPageSearch:
-				if top.search != nil {
-					if q := strings.TrimSpace(top.search.query); q != "" {
-						return q, ""
-					}
-				}
-			case hgPageDetail:
-				if id := browserFirstNonEmpty(top.series.ID, top.seriesID); id != "" {
-					return "", id
-				}
-			}
-		}
-
-	case modeFanqie:
-		f := t.fq
-		if active && a.fq != nil {
-			f = a.fq
-		}
-		if f == nil {
-			return "", ""
-		}
-		if top := f.top(); top != nil {
-			switch top.kind {
-			case fqPageSearch:
-				if top.search != nil {
-					if q := strings.TrimSpace(top.search.query); q != "" {
-						return q, ""
-					}
-				}
-			case fqPageDetail:
-				if top.detail != nil {
-					if id := browserFirstNonEmpty(top.detail.bookID, top.detail.summary.BookID); id != "" {
-						return "", id
-					}
-				}
-			case fqPageReader:
-				if id := strings.TrimSpace(f.reader.bookID); id != "" {
-					return "", id
-				}
-			}
-		}
-		if id := strings.TrimSpace(f.reader.bookID); id != "" {
-			return "", id
-		}
-
-	case modeRenren:
-		r := t.rr
-		if active && a.rr != nil {
-			r = a.rr
-		}
-		if r != nil {
-			if top := r.top(); top != nil && top.kind == rrPageSearch {
-				if q := strings.TrimSpace(top.query); q != "" {
-					return q, ""
-				}
-			}
-		}
-
-	case modeTVBox:
-		tv := t.tv
-		if active && a.tv != nil {
-			tv = a.tv
-		}
-		if tv != nil {
-			if top := tv.top(); top != nil && top.kind == tvPageSearch && top.search != nil {
-				if q := strings.TrimSpace(top.search.query); q != "" {
-					return q, ""
-				}
-			}
-		}
-
-	case modeXimalaya:
-		x := t.xm
-		if active && a.xm != nil {
-			x = a.xm
-		}
-		if x != nil {
-			if top := x.top(); top != nil && top.kind == xmPageSearch && top.search != nil {
-				if q := strings.TrimSpace(top.search.keyword); q != "" {
-					return q, ""
-				}
-			}
-		}
-
-	case modeLive:
-		l := t.ml
-		if active && a.ml != nil {
-			l = a.ml
-		}
-		if l != nil && l.discoverOpen {
-			if q := strings.TrimSpace(l.discoverKeyword); q != "" {
-				return q, ""
-			}
-		}
-
-	default:
-		if t.mode.isPlugin() {
-			p := t.plugin
-			if active {
-				if ap := a.activePlugin(); ap != nil {
-					p = ap
-				}
-			}
-			if p != nil {
-				if top := p.top(); top != nil && top.kind == pluginPageSearch {
-					if q := strings.TrimSpace(top.query); q != "" {
-						return q, ""
-					}
-				}
-			}
-		}
 	}
 
 	return "", ""
+}
+
+// browserSavedTabKept reports whether a saved tab names one of OmniPlay's
+// five modes (or is a new-tab page). Tabs of removed modes and plugins,
+// saved by the ten-mode original, are discarded on restore.
+func browserSavedTabKept(st browserSavedTab) bool {
+	if strings.EqualFold(strings.TrimSpace(st.Kind), "new") {
+		return true
+	}
+	_, ok := parseBuiltinAppMode(st.Mode)
+	return ok
 }
 
 // browserRestoreSavedSession recreates tabs and tab groups from a saved session.
@@ -593,24 +481,19 @@ func (a *app) browserRestoreSavedSession(tabs []browserSavedTab, groups []browse
 
 	limit := min(len(tabs), browserMaxSavedTabs)
 	restored := make([]*browserTab, 0, limit)
+	restoredActive := -1
 	for i := 0; i < limit; i++ {
 		st := tabs[i]
 		kind := browserTabMode
 		if strings.EqualFold(strings.TrimSpace(st.Kind), "new") {
 			kind = browserTabNew
 		}
-		modeStr := strings.TrimSpace(st.Mode)
-		if modeStr == "" && strings.TrimSpace(st.PluginID) != "" {
-			modeStr = strings.TrimSpace(st.PluginID)
+		mode, ok := parseBuiltinAppMode(st.Mode)
+		if kind == browserTabMode && !ok {
+			continue // a removed mode's or plugin's tab: discarded, not restored
 		}
-		mode := parseModeWith(modeStr, a.pluginReg)
-		pluginID := strings.TrimSpace(st.PluginID)
-		if mode.isPlugin() {
-			if pluginID == "" {
-				pluginID = a.resolvePluginID(mode)
-			}
-		} else {
-			pluginID = ""
+		if i <= activeIdx {
+			restoredActive = len(restored)
 		}
 		gid := st.GroupID
 		if gid != 0 && !validGroups[gid] {
@@ -624,7 +507,6 @@ func (a *app) browserRestoreSavedSession(tabs []browserSavedTab, groups []browse
 			id:          a.nextBrowserTabID(),
 			kind:        kind,
 			mode:        mode,
-			pluginID:    pluginID,
 			pinned:      st.Pinned,
 			muted:       st.Muted,
 			volumeScale: volScale,
@@ -642,13 +524,23 @@ func (a *app) browserRestoreSavedSession(tabs []browserSavedTab, groups []browse
 		restored = append(restored, t)
 	}
 	if len(restored) == 0 {
-		return
+		// Every saved tab was of a removed mode: start on the aggregate home.
+		restored = append(restored, &browserTab{
+			id:   a.nextBrowserTabID(),
+			kind: browserTabMode,
+			mode: modeHome,
+		})
+		restoredActive = 0
 	}
+	// Groups left empty by discarded tabs go too.
+	a.browser.groups = slices.DeleteFunc(a.browser.groups, func(g *browserTabGroup) bool {
+		return g == nil || !slices.ContainsFunc(restored, func(t *browserTab) bool { return t.groupID == g.id })
+	})
 
-	if activeIdx < 0 || activeIdx >= len(restored) {
-		activeIdx = 0
+	if restoredActive < 0 || restoredActive >= len(restored) {
+		restoredActive = 0
 	}
-	activeTab := restored[activeIdx]
+	activeTab := restored[restoredActive]
 	activeTab.sleeping = false
 	activeTab.lastActiveAt = a.clockNow()
 
@@ -678,7 +570,7 @@ func (a *app) browserRestoreSavedSession(tabs []browserSavedTab, groups []browse
 }
 
 // browserMaybeRestoreOnReady applies any pending saved browser session stashed
-// during early loadSettings once the window and plugin registry are ready.
+// during early loadSettings once the window is ready.
 func (a *app) browserMaybeRestoreOnReady() {
 	if !a.browser.pendingRestoreReady {
 		return
@@ -729,6 +621,10 @@ func (a *app) browserApplyRestoredContext(t *browserTab) {
 
 	if query != "" {
 		switch t.mode {
+		case modeHome:
+			if canFetch {
+				a.openHubSearch(query)
+			}
 		case modeDouyin:
 			a.query = query
 			if canFetch && a.c != nil {
@@ -770,97 +666,6 @@ func (a *app) browserApplyRestoredContext(t *browserTab) {
 						query:   query,
 						results: newYTVideoList(),
 					})
-				}
-			}
-		case modeHongguo:
-			if a.hg != nil {
-				if canFetch && a.hg.svc != nil {
-					a.hgSearch(query)
-				} else {
-					a.hg.stack = append(a.hg.stack, &hgPage{
-						kind:  hgPageSearch,
-						title: "搜索：" + query,
-						search: &hgSearchState{
-							query:   query,
-							results: map[hg.SearchFilter]*hgSeriesList{},
-						},
-					})
-				}
-			}
-		case modeFanqie:
-			if a.fq != nil {
-				if canFetch && a.fq.svc != nil {
-					a.fqSearch(query)
-				} else {
-					a.fq.stack = append(a.fq.stack, &fqPage{
-						kind:   fqPageSearch,
-						title:  "搜索：" + query,
-						search: &fqSearchState{query: query, list: newFQBookList()},
-					})
-				}
-			}
-		case modeRenren:
-			if a.rr != nil {
-				if canFetch && a.rr.svc != nil {
-					a.rrSearch(query)
-				} else {
-					a.rr.stack = append(a.rr.stack, &rrPage{
-						kind:   rrPageSearch,
-						title:  "搜索：" + query,
-						query:  query,
-						search: newRRDramaList(),
-					})
-				}
-			}
-		case modeTVBox:
-			if a.tv != nil {
-				if canFetch && a.tv.svc != nil {
-					a.tvSearch(query)
-				} else {
-					a.tv.stack = append(a.tv.stack, &tvPage{
-						kind:   tvPageSearch,
-						title:  "搜索：" + query,
-						search: &tvSearchState{query: query},
-					})
-				}
-			}
-		case modeXimalaya:
-			if a.xm != nil {
-				if canFetch && a.xm.svc != nil {
-					a.xmSearch(query)
-				} else {
-					a.xm.stack = append(a.xm.stack, &xmPage{
-						kind:   xmPageSearch,
-						title:  "搜索：" + query,
-						search: &xmSearchState{keyword: query, albums: newXMAlbumList(), tracks: newXMTrackList()},
-					})
-				}
-			}
-		case modeLive:
-			if a.ml != nil {
-				if canFetch && a.ml.svc != nil {
-					a.liveRunSearch(query)
-				} else {
-					a.ml.discoverOpen = true
-					a.ml.discoverKeyword = query
-				}
-			}
-		default:
-			if t.mode.isPlugin() {
-				id := t.pluginID
-				if id == "" {
-					id = a.resolvePluginID(t.mode)
-				}
-				if p := a.activePlugin(); p != nil {
-					if canFetch && p.inst != nil && id != "" {
-						a.pluginSearch(id, query)
-					} else {
-						p.stack = append(p.stack, &pluginPage{
-							kind:  pluginPageSearch,
-							title: "搜索：" + query,
-							query: query,
-						})
-					}
 				}
 			}
 		}
@@ -914,35 +719,6 @@ func (a *app) browserApplyRestoredContext(t *browserTab) {
 			a.yt.stack = append(a.yt.stack, &ytPage{kind: ytPagePlayer, title: v.Title, video: v})
 		}
 
-	case modeHongguo:
-		if a.hg == nil {
-			return
-		}
-		s := hg.Series{ID: targetID, Title: browserFirstNonEmpty(t.customTitle, targetID)}
-		if canFetch && a.hg.svc != nil {
-			a.hgOpenDetail(s)
-		} else {
-			a.hg.stack = append(a.hg.stack, &hgPage{kind: hgPageDetail, title: s.Title, seriesID: s.ID, series: s})
-		}
-
-	case modeFanqie:
-		if a.fq == nil {
-			return
-		}
-		b := fq.BookSummary{SourceID: fq.BuiltinSourceID, BookID: targetID, Title: browserFirstNonEmpty(t.customTitle, targetID)}
-		if canFetch && a.fq.svc != nil {
-			a.fqOpenBook(b)
-		} else {
-			a.fq.stack = append(a.fq.stack, &fqPage{
-				kind:  fqPageDetail,
-				title: b.Title,
-				detail: &fqDetailState{
-					sourceID: b.SourceID,
-					bookID:   b.BookID,
-					summary:  b,
-				},
-			})
-		}
 	}
 	a.browserCaptureCurrentIntoTab(t)
 }

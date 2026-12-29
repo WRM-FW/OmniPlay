@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"douyin/internal/dy"
-	"douyin/internal/hg"
 	"douyin/internal/hub"
 	"douyin/internal/yt"
 	"github.com/egoist/mygo/ui"
@@ -87,17 +86,6 @@ func (a *app) ytWatched(v yt.Video) float32 {
 	return float32(v.WatchedPercent) / 100
 }
 
-// hgWatchedFrac is how much of a drama was watched, by its episodes: they are
-// a minute or two each. total is how many the card says it has.
-func hgWatchedFrac(e hg.WatchEntry, total int) float32 {
-	switch {
-	case e.EpisodeIndex <= 0:
-		return 0
-	case e.SeriesDone():
-		return 1
-	}
-	return watchedFrac(hub.Item{Episode: e.EpisodeIndex, Progress: e.Position, Duration: e.Duration}, max(total, e.EpisodeCount))
-}
 
 var watchBarPresets = append(slices.Clone(browserGroupColorPresets),
 	browserGroupColorPreset{label: "红色", hex: "#ef4444"},

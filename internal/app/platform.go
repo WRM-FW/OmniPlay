@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"strings"
 	"time"
-
 	"douyin/internal/dy"
 	"douyin/internal/media"
 	"douyin/internal/tiktok"
@@ -22,7 +21,7 @@ type platformSnapshot struct {
 }
 
 // isTikTok tells whether TikTok's state is the live one: only in MyTikTok.
-// Elsewhere Douyin's is, which MyHongguo leaves untouched under it.
+// Elsewhere Douyin's is, untouched under the other modes.
 func (a *app) isTikTok() bool {
 	return a.mode == modeTikTok
 }
@@ -97,9 +96,8 @@ func regionDefaultLang(region string) string {
 	}
 }
 
-// applyProxySetting sets the shared overseas proxy for TikTok, YouTube and
-// MyLive's overseas platforms; "" auto-detects the system proxy
-// (internal/netproxy).
+// applyProxySetting sets the shared overseas proxy for TikTok and YouTube;
+// "" auto-detects the system proxy (internal/netproxy).
 func (a *app) applyProxySetting(raw string) error {
 	trimmed := strings.TrimSpace(raw)
 	upstream, err := tiktok.ParseProxy(trimmed)
@@ -114,29 +112,6 @@ func (a *app) applyProxySetting(raw string) error {
 	if a.yt != nil && a.yt.svc != nil {
 		if err := a.yt.svc.SetProxy(trimmed); err != nil {
 			return err
-		}
-	}
-	if a.ml != nil {
-		if err := a.ml.overseasProxy.Set(trimmed); err != nil {
-			return err
-		}
-	}
-	if a.tv != nil && a.tv.svc != nil {
-		if sp, ok := a.tv.svc.(interface{ SetProxy(string) error }); ok {
-			if err := sp.SetProxy(trimmed); err != nil {
-				return err
-			}
-		}
-	}
-	if a.pluginReg != nil {
-		if err := a.pluginReg.SetProxy(trimmed); err != nil {
-			return err
-		}
-	}
-	for _, p := range a.plugins {
-		if p != nil {
-			p.proxyURL = trimmed
-			p.initImages(a)
 		}
 	}
 	if a.proxyURL != trimmed {
@@ -606,9 +581,9 @@ func douyinSave(c *dy.Client) func(dy.Video, bool) error {
 
 // swapVideoState trades the short-video surface's state (pages, account, and
 // where writes go) between Douyin's and TikTok's, as switchMode enters or
-// leaves MyTikTok, whose media it has released already. Leaving MyTikTok for
-// MyHongguo brings Douyin's back too, so that Douyin's answers arriving there
-// land in the live state, as isTikTok tells them.
+// leaves MyTikTok, whose media it has released already. Leaving MyTikTok
+// brings Douyin's back too, so that Douyin's answers arriving there land in
+// the live state, as isTikTok tells them.
 func (a *app) swapVideoState(toTikTok bool) {
 	snap := &platformSnapshot{
 		pages:    a.pages,

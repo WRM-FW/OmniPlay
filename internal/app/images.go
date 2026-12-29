@@ -15,7 +15,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/image/draw"
 )

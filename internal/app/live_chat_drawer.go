@@ -2,12 +2,13 @@ package app
 
 import (
 	"fmt"
+	"math"
+	"strconv"
 	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 
-	livepkg "douyin/internal/live"
 )
 
 type liveChatKind uint8
@@ -223,7 +224,7 @@ func liveChatRow(c *ui.Context, m liveChatItem) {
 			tag := "[SC]"
 			switch {
 			case m.Price > 0:
-				tag = "SC " + livepkg.FormatSuperChatPrice(m.Price)
+				tag = "SC " + formatSuperChatPrice(m.Price)
 			case m.Badge != "":
 				tag = m.Badge
 			}
@@ -294,4 +295,17 @@ func liveChatRow(c *ui.Context, m liveChatItem) {
 			ui.RichText(c, spans...).FontSize(12.5).TextColor(pal.text).MaxLines(4).Label(tl(label.String()))
 		}
 	})
+}
+
+// formatSuperChatPrice is a concise yuan badge label such as "¥50" or
+// "¥19.9"; it lived in the removed aggregate-live package.
+func formatSuperChatPrice(price float64) string {
+	if math.IsNaN(price) || math.IsInf(price, 0) || price <= 0 {
+		return "SC"
+	}
+	p := math.Round(price*100) / 100
+	if math.Abs(p-math.Round(p)) < 1e-9 {
+		return fmt.Sprintf("¥%d", int64(math.Round(p)))
+	}
+	return "¥" + strconv.FormatFloat(p, 'f', -1, 64)
 }

@@ -6,7 +6,6 @@ import (
 	"slices"
 	"unicode"
 	"unicode/utf8"
-
 	"github.com/egoist/mygo/ui"
 )
 

@@ -4,7 +4,6 @@ import (
 	"image"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 )
 

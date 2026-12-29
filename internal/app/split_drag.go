@@ -63,7 +63,7 @@ func (a *app) sideDropOf(m appMode) (sideDrop, string) {
 		return dropKeep, title + " 已在主栏"
 	case m == a.mode:
 		if a.movable(m) {
-			return dropPin, onOff(m == modeFanqie, "把主栏的 "+title+" 放到副栏", "把主栏在播的 "+title+" 挪到副栏")
+			return dropPin, "把主栏在播的 " + title + " 挪到副栏"
 		}
 		return dropRefuse, title + " 现在没有在播：先在主栏打开视频"
 	case sideable(m) && a.split.on:
@@ -83,7 +83,7 @@ func (a *app) dropMode(m appMode) {
 	act, say := a.sideDropOf(m)
 	switch act {
 	case dropBeside, dropPin:
-		if !a.split.on { // splitOpen would choose the side itself, and leaves MyFanqie in the main pane
+		if !a.split.on { // splitOpen would choose the side itself
 			a.split.on, a.split.zoomed, a.split.sideMuted, a.split.sideVolumeSet = true, false, false, false
 			a.split.setSide(modeNone)
 		}
@@ -105,10 +105,6 @@ func (a *app) splitSwapIn(m appMode) {
 	if m == modeTikTok && a.ensureTikTokClient() == nil {
 		return // its toast says why; switchMode would leave the main pane's mode on both sides
 	}
-	out := a.mode
-	if out == modeLive {
-		a.liveDetachCellSurfaces()
-	}
 	if !a.split.on {
 		a.split.on, a.split.zoomed = true, false
 		a.split.setSide(modeNone)
@@ -123,7 +119,7 @@ func (a *app) splitSwapIn(m appMode) {
 	if leftYT {
 		a.ytWeb.touch()
 	}
-	a.switchMode(m) // leaves out alone: it is the side now
+	a.switchMode(m) // the old main is the side now
 	a.syncSplitWindowTitle()
 }
 

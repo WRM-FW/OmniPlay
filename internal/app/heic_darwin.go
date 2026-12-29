@@ -10,7 +10,6 @@ import (
 	"structs"
 	"sync"
 	"unsafe"
-
 	"github.com/ebitengine/purego"
 )
 
@@ -137,7 +136,7 @@ func imageIOThumbnail(src uintptr, limit int64) uintptr {
 }
 
 // decodeNativeImage decodes OS-supported image formats that Go's standard image
-// package does not register (such as HEIC/HEIF used by Hongguo covers) via
+// package does not register (such as HEIC/HEIF covers) via
 // macOS ImageIO + CoreGraphics without external binaries or temp files.
 func decodeNativeImage(data []byte, maxEdge int) (*image.RGBA, error) {
 	if len(data) == 0 {

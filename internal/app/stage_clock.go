@@ -4,7 +4,6 @@ import (
 	"sync"
 	"time"
 	_ "time/tzdata"
-
 	"github.com/egoist/mygo/ui"
 )
 

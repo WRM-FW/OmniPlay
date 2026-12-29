@@ -1,16 +1,25 @@
-# MyDouyin
+# OmniPlay
 
-Go desktop + Android TV client (`internal/core`, `tv/android`).
+Windows-only Go desktop app: aggregate home + 哔哩哔哩 / YouTube / 抖音 / TikTok.
+Derived from margbug01/MyDouyin (Apache-2.0, see NOTICE); other modes and
+platforms were removed — do not re-add them.
 
-## Testing & Verification
+## Facts
 
-- **Iterating / subagent tasks**: run targeted package & `-run` tests first (e.g. `go test -short ./internal/<pkg> -run ...`), verify `internal/app` compiles (`go test -c ./internal/app -o /dev/null`), and run `GOOS=windows GOARCH=amd64 go vet` on touched packages.
-- **Before merging / when touching shared `internal/app` code**: run `go test -short . ./internal/...`.
-- **Android (`tv/android`)**: only run when Android files changed; prefer targeted `./gradlew :app:testDebugUnitTest --tests '*TargetTest*'` and avoid `--stop` so the Gradle daemon stays warm (local default `testParallelForks` is `2`; override with `-PtestParallelForks=N` if needed).
-- **iOS**: only run when iOS files changed; prefer `-only-testing` for targeted checks.
+- Name/identifier/version: `mygo.json` — OmniPlay, `dev.wrmfw.omniplay`, 0.1.0.
+- No automatic updates and no sponsor links; new versions are manual downloads
+  from GitHub Releases (WRM-FW/OmniPlay).
+- Logo is scheme B (superellipse stacked frames + play triangle):
+  `resources/icon.{svg,png,ico}` and `icon-light`/`icon-dark`; the dark cut is
+  the exe/tray static icon.
+- UI: Windows 11 Fluent (Mica/Acrylic, Segoe UI Variable, system accent and
+  light/dark), NavigationView-style left rail: 主页 / 哔哩哔哩 / YouTube /
+  抖音 / TikTok.
 
-## Mode & Plugin Icon Spec (No Square White Corners)
+## Build & verify
 
-- **Unified Porcelain Geometry (`icon.svg`)**: `width="1024" height="1024" viewBox="64 64 896 896"`, outer squircle `<clipPath id="sqClip"><rect x="64" y="64" width="896" height="896" rx="206" /></clipPath>`, cool porcelain silver-white base (`#D7E0EC → #EEF2F8 → #DCE4F0`), `5px` specular rim (`x="66.5" y="66.5" width="891" height="891" rx="203.5"`), elevated pure-white porcelain cushion (`#FFFFFF → #FCFDFE → #F1F5FB`) with neutral slate shadow (`dy="22" stdDeviation="26" flood-color="#0F172A" flood-opacity="0.16"`), sculpted obsidian accents (`#354361 → #161D2E → #070A12`) + brand color.
-- **Vector Portability**: never use `<text>` tags (convert glyphs to pure vector `<path>`s); use `gradientUnits="userSpaceOnUse"` on stroked paths; pre-compute global coordinates instead of combining `scale()`/`rotate()` with `filterUnits="userSpaceOnUse"`.
-- **Transparent-Corner PNG Export (`icon.png`, `128×128`)**: **NEVER** use macOS `qlmanage -t` or `sips` to rasterize SVG icons—they composite onto an opaque `#FFFFFF` square canvas, causing visible square white corners and white halos on dark desktop surfaces. Always rasterize onto a cleared transparent RGBA canvas (`alpha == 0` outside `rx=206`), bump the plugin's `manifest.json` patch `"version"` so installed on-disk seeds upgrade, and verify with `go test -short ./internal/plugin ./internal/app -run 'TestBuiltinPluginIcons|TestModeLogosTransparentCorners'`.
+- Go 1.27.3. Cross-compile check: `GOOS=windows GOARCH=amd64 go build -o OmniPlay.exe .`
+- Packaged build with embedded icon: `scripts/build-windows.ps1` (MyGo).
+- Run targeted tests for touched packages; before merging shared
+  `internal/app` changes run `go test -short . ./internal/...` and
+  `GOOS=windows GOARCH=amd64 go vet` on touched packages.

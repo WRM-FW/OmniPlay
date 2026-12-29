@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 	"unicode/utf16"
-
 	"github.com/egoist/mygo"
 )
 
@@ -95,8 +94,8 @@ func TestTaskMgrDisguiseNormalizationAndNaming(t *testing.T) {
 	if d := normalizeTaskMgrDisguise("", ""); d.windowTitle("MyDouyin") != "MyDouyin" {
 		t.Fatalf("empty windowTitle = %q, want fallback", d.windowTitle("MyDouyin"))
 	}
-	if d := normalizeTaskMgrDisguise("", ""); d.trayName() != "MyDouyin" {
-		t.Fatalf("empty trayName = %q, want MyDouyin", d.trayName())
+	if d := normalizeTaskMgrDisguise("", ""); d.trayName() != "OmniPlay" {
+		t.Fatalf("empty trayName = %q, want OmniPlay", d.trayName())
 	}
 	if d := normalizeTaskMgrDisguise("", "文档中心"); d.trayName() != "文档中心" {
 		t.Fatalf("branch-only trayName = %q, want 文档中心", d.trayName())
@@ -439,10 +438,10 @@ func TestTaskMgrWindowTitlesAndTray(t *testing.T) {
 
 	host.setAlwaysShowTray(true)
 	tr := (*created)[0]
-	if tr.tip != "MyDouyin" {
-		t.Fatalf("initial tray tip = %q, want MyDouyin", tr.tip)
+	if tr.tip != "OmniPlay" {
+		t.Fatalf("initial tray tip = %q, want OmniPlay", tr.tip)
 	}
-	if host.windowTitle() != "MyDouyin" || host.splitWindowTitle() != "MyDouyin 副屏窗口" {
+	if host.windowTitle() != "抖音" || host.splitWindowTitle() != "OmniPlay 副屏窗口" {
 		t.Fatalf("brand titles changed unexpectedly: (%q, %q)", host.windowTitle(), host.splitWindowTitle())
 	}
 
@@ -451,7 +450,7 @@ func TestTaskMgrWindowTitlesAndTray(t *testing.T) {
 	host.syncAllWindows()
 
 	// Brand titles stay intact while OS titles follow disguise.
-	if host.windowTitle() != "MyDouyin" || host.splitWindowTitle() != "MyDouyin 副屏窗口" {
+	if host.windowTitle() != "抖音" || host.splitWindowTitle() != "OmniPlay 副屏窗口" {
 		t.Fatalf("in-app brand titles should stay unchanged: (%q, %q)", host.windowTitle(), host.splitWindowTitle())
 	}
 	if got := host.osWindowTitle(tl(host.windowTitle())); got != "工作台" {
@@ -489,7 +488,7 @@ func TestTaskMgrWindowTitlesAndTray(t *testing.T) {
 	// Clearing both restores default tray tooltip and open menu label.
 	host.taskMgrName = ""
 	host.syncAllWindows()
-	if tr.tip != "MyDouyin" || !hasMenuLabel(host.trayMenuItems(), "打开 MyDouyin") || pip.title != "MyDouyin 小窗" {
+	if tr.tip != "OmniPlay" || !hasMenuLabel(host.trayMenuItems(), "打开 OmniPlay") || pip.title != "OmniPlay 小窗" {
 		t.Fatalf("restored state mismatch: tip=%q pip=%q", tr.tip, pip.title)
 	}
 }

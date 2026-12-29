@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
 	"douyin/internal/dy"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -32,10 +31,10 @@ const (
 )
 
 type dyDownloadJob struct {
-	Platform       string // platformDouyin, platformTikTok, platformHongguo, platformBili, platformRenren or platformPlugin: whose client fetches it
-	ID             string // the post's, the 红果 or 人人 episode's, or a plugin's "<plugin>/<episode token>"
-	Series         string // a 红果 episode's series (hg_download.go), a 人人 one's drama (rr_download.go), a plugin video's plugin (plugin_download.go)
-	Author         string // the author, or the 红果 series' or 人人 drama's title
+	Platform       string // platformDouyin, platformTikTok or platformBili: whose client fetches it
+	ID             string // the post's, or a Bilibili episode's job ID
+	Series         string // a Bilibili batch's series key (bili_download.go)
+	Author         string // the author, or a Bilibili series' title
 	Title          string
 	Album          bool
 	Dst            string // the file, or a 图文 post's folder
@@ -55,8 +54,8 @@ type dyDownloadJob struct {
 	batch  bool // 下载全部's, saved one after another
 	queued bool // a batch's, waiting its turn
 
-	quality string // a 红果 episode's definition, "" for 智能
-	toasts  bool   // a 红果 episode saved alone, whose toasts tell how it goes
+	quality string // a Bilibili episode's definition, "" for 智能
+	toasts  bool   // an episode saved alone, whose toasts tell how it goes
 }
 
 type dyDownloads struct {
@@ -76,8 +75,6 @@ type dyDownloads struct {
 	saveDanmakuSub     bool            // persisted: 下载时保存字幕与弹幕 (#473)
 	danmakuFormat      string          // persisted: 弹幕保存格式 "", "both", "ass", "xml" (#473)
 	convertingASS      bool            // batch XML -> ASS conversion running in background (#473)
-	hgDetailPickSeries string          // 红果 detail page single-episode download pick mode
-	hgWholeLoading     map[string]bool // 红果 seriesIDs currently resolving multi-season episodes
 }
 
 // dls are the downloads, which every window has together. Only whether
@@ -85,7 +82,7 @@ type dyDownloads struct {
 func (a *app) dls() *dyDownloads { return &a.hostApp().dl }
 
 // hasActiveDownloads reports whether any download job is currently running or
-// queued across Douyin/TikTok/Hongguo/Bili or YouTube (#479).
+// queued across Douyin/TikTok/Bili or YouTube (#479).
 func (a *app) hasActiveDownloads() bool {
 	if a.dls().batch != nil {
 		return true
@@ -243,7 +240,7 @@ func (a *app) loadDyDownloads() {
 		return
 	}
 	for _, j := range jobs {
-		if j != nil && j.ID != "" && filepath.IsAbs(j.Dst) && (j.Platform == platformDouyin || j.Platform == platformTikTok || j.Platform == platformHongguo || j.Platform == platformBili || j.Platform == platformRenren || j.Platform == platformPlugin) {
+		if j != nil && j.ID != "" && filepath.IsAbs(j.Dst) && (j.Platform == platformDouyin || j.Platform == platformTikTok || j.Platform == platformBili) {
 			d.jobs = append(d.jobs, j)
 		}
 	}
@@ -364,20 +361,8 @@ func (a *app) dyClient(platform string) (dyClient, error) {
 // runDownload starts j: the post read again if its page's copy is gone,
 // then its video or pictures saved.
 func (a *app) runDownload(j *dyDownloadJob) {
-	if j.Platform == platformHongguo {
-		a.hgRunDownload(j)
-		return
-	}
 	if j.Platform == platformBili {
 		a.biliRunDownload(j)
-		return
-	}
-	if j.Platform == platformRenren {
-		a.rrRunDownload(j)
-		return
-	}
-	if j.Platform == platformPlugin {
-		a.pluginRunDownload(j)
 		return
 	}
 	if j.cancel != nil {

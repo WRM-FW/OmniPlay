@@ -7,10 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
-	"douyin/internal/plugin"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -136,7 +133,7 @@ func TestEnglishKeepsChoicesWorking(t *testing.T) {
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, settingsOpen: true, settingsWasOpen: true, settingsPage: settingsWatch})
 	tt := newTester(a)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, tl("下方"))
+	clickScrolledDrain(t, a, tt, tl("下方"))
 	tt.Frame()
 	if !a.commentsBelow {
 		t.Fatalf("评论区下方 %v", a.commentsBelow)
@@ -145,7 +142,7 @@ func TestEnglishKeepsChoicesWorking(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	tvClickScrolled(t, a, tt, tl("自动暂停"))
+	clickScrolledDrain(t, a, tt, tl("自动暂停"))
 	tt.Frame()
 	if a.blurAction != blurPause || a.current().BlurAction != blurPause {
 		t.Fatalf("自动暂停 saved as %q", a.blurAction)
@@ -237,133 +234,6 @@ func TestTlTemplates(t *testing.T) {
 	if got := ago(now.Add(-3*time.Hour), now); got != "3 h ago" {
 		t.Errorf("ago = %q", got)
 	}
-}
-
-// In English each mode's window, its dock, tabs, bars and empty pages,
-// shows no Chinese of its own: what is left is the fixtures' titles and
-// names.
-func TestEnglishModes(t *testing.T) {
-	setUILang(langEnglish)
-	defer setUILang("")
-	fixtures := []string{"@作者", "作", "作者"}
-	look := func(t *testing.T, a *app, tt *ui.Tester, frames int) {
-		t.Helper()
-		var left []string
-		for range frames {
-			select {
-			case fn := <-a.posted:
-				fn()
-			case <-time.After(10 * time.Millisecond):
-			}
-			tt.Frame()
-			for _, s := range han(tt.Texts(), fixtures...) {
-				if !contains(left, s) {
-					left = append(left, s)
-				}
-			}
-		}
-		if len(left) > 0 {
-			t.Errorf("%s shows Chinese: %q", a.mode, left)
-		}
-	}
-	t.Run("douyin", func(t *testing.T) {
-		a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 64)})
-		tt := newTester(a)
-		look(t, a, tt, 3)
-		if err := tt.Click(tl("切换模式")); err != nil { // the brand menu: every mode
-			t.Fatalf("%v; %q", err, tt.Texts())
-		}
-		look(t, a, tt, 2)
-	})
-	t.Run("bili", func(t *testing.T) {
-		a, tt, _ := newBiliTestApp(t, &stubBiliService{})
-		a.switchMode(modeBili)
-		look(t, a, tt, 20)
-	})
-	t.Run("hongguo", func(t *testing.T) {
-		a, tt := newHGTestApp(t, &stubHGService{})
-		a.switchMode(modeHongguo)
-		look(t, a, tt, 20)
-	})
-	t.Run("mytv", func(t *testing.T) {
-		a, tt, _ := newTVTestApp(t, newFakeTVService())
-		a.switchMode(modeTVBox)
-		look(t, a, tt, 20)
-	})
-	t.Run("renren", func(t *testing.T) {
-		a, tt, _ := newRRTestApp(t, &stubRRService{}, nil)
-		a.switchMode(modeRenren)
-		look(t, a, tt, 20)
-	})
-	t.Run("fanqie", func(t *testing.T) {
-		a, tt := newFQTestApp(t, nil)
-		a.switchMode(modeFanqie)
-		look(t, a, tt, 5)
-		a.fqSelectRoot(fqRootRecent)
-		look(t, a, tt, 3)
-	})
-	t.Run("mylive", func(t *testing.T) {
-		a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 64)})
-		tt := newTester(a)
-		a.switchMode(modeLive)
-		look(t, a, tt, 4)
-	})
-	t.Run("myximalaya", func(t *testing.T) {
-		a, tt, _, _ := newXMTestApp(t, &fakeXMService{})
-		a.switchMode(modeXimalaya)
-		look(t, a, tt, 4)
-		for _, r := range []xmRootKind{xmRootCategory, xmRootRank, xmRootSub} {
-			a.xmSelectRoot(r)
-			look(t, a, tt, 3)
-		}
-	})
-	t.Run("mydongpian", func(t *testing.T) {
-		a := withRoots(&app{
-			pages:  []*page{stub("推荐", 1)},
-			posted: make(chan func(), 64),
-		})
-		dm, _ := a.ensurePluginRegistry().Manifest("dongpian")
-		registerEmptyPlugin(a, dm)
-		tt := newTester(a)
-		a.switchMode(pluginMode("dongpian"))
-		look(t, a, tt, 4)
-		for _, r := range []pluginRootKind{pluginRootCatalog, pluginRootShortDrama, pluginRootCalendar, pluginRootAISearch} {
-			a.pluginSelectRoot(r)
-			look(t, a, tt, 3)
-		}
-	})
-	t.Run("novavod", func(t *testing.T) {
-		a := withRoots(&app{
-			pages:  []*page{stub("推荐", 1)},
-			posted: make(chan func(), 64),
-		})
-		dm, _ := a.ensurePluginRegistry().Manifest("dongpian")
-		registerEmptyPlugin(a, dm)
-		registerEmptyPlugin(a, plugin.Manifest{
-			ID:           "novavod",
-			Name:         "MyNova",
-			Label:        "新影视",
-			Group:        plugin.GroupVODDrama,
-			AccentColor:  "#14B8A6",
-			Capabilities: []string{plugin.CapHome, plugin.CapCatalog, plugin.CapDetail, plugin.CapSearch},
-		})
-		tt := newTester(a)
-		a.switchMode(pluginMode("novavod"))
-		look(t, a, tt, 4)
-		a.pluginSelectRoot(pluginRootCatalog)
-		look(t, a, tt, 3)
-	})
-	t.Run("hub", func(t *testing.T) {
-		a := newHubApp(t) // loads settings, Chinese in them
-		setUILang(langEnglish)
-		tt := newTester(a)
-		tt.Frame()
-		if err := tt.Click(tl("历史")); err != nil {
-			t.Fatalf("%v; %q", err, tt.Texts())
-		}
-		drainPost(t, a)
-		look(t, a, tt, 3)
-	})
 }
 
 func TestMergeEnTextPanicsOnDuplicate(t *testing.T) {

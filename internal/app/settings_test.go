@@ -1,8 +1,10 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"encoding/json"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"math"
 	"os"
 	"path/filepath"
@@ -10,10 +12,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/egoist/mygo/ui"
-
-	"douyin/internal/dy"
 )
 
 func TestVideoSheetKeepsReboundFullscreen(t *testing.T) {
@@ -60,6 +58,8 @@ func TestSettings(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	a.loadSettings(file)
+	a.mode = modeDouyin
+	a.settingsModeGroup = modeGroupOf(modeDouyin)
 	if a.autoNext || a.dmOff || a.volume != 1 || a.playSpeed() != 1 || !a.upd.auto {
 		t.Fatalf("defaults: %+v", a.current())
 	}
@@ -68,15 +68,23 @@ func TestSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.settingsOpen || a.settingsPage != settingsModes || !tt.HasText("跳过直播间") || !tt.HasText("抖音启动页") {
+	// The nav 设置 entry lands on 频道与账号 (默认启动页 / 来源 / 账号总览).
+	if !a.settingsOpen || a.settingsPage != settingsChannels || !tt.HasText("默认启动页") {
 		t.Fatalf("dialog: %q", tt.Texts())
+	}
+	if err := tt.Click("各模式专属"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.settingsPage != settingsModes || !tt.HasText("跳过直播间") || !tt.HasText("抖音启动页") {
+		t.Fatalf("modes page: %q", tt.Texts())
 	}
 	// Each page shows alone, chosen at the side.
 	if err := tt.Click("备份与关于"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("开发版") || !tt.HasText("这个版本不是正式打包的，不能自动更新") || tt.HasText("播完自动连播") {
+	if !tt.HasText("开发版") || !tt.HasText("OmniPlay 暂无自动更新，新版本请手动下载安装；设置和登录都会保留") || tt.HasText("播完自动连播") {
 		t.Fatalf("备份与关于 page: %q", tt.Texts())
 	}
 	if err := tt.Click("播放与弹幕"); err != nil {
@@ -104,6 +112,7 @@ func TestSettings(t *testing.T) {
 	}
 	next := &app{}
 	next.loadSettings(file)
+	next.mode = modeDouyin // startup lands on 主页; the speed was set for 抖音
 	if !next.autoNext || next.volume != 0.4 || next.playSpeed() != 2 || next.dmOff {
 		t.Fatalf("read back: %+v", next.current())
 	}
@@ -225,7 +234,7 @@ func TestSeeThroughMenuAndSlider(t *testing.T) {
 	if !tt.HasText("主窗口透明度") || !tt.HasText("0%") {
 		t.Fatalf("settings 外观与窗口: %q", tt.Texts())
 	}
-	tvClickScrolled(t, a, tt, "窗口透明度")
+	clickScrolledDrain(t, a, tt, "窗口透明度")
 	tt.Key(0, ui.KeyEnd)
 	tt.Frame()
 	if a.seeThrough != maxSeeThrough || a.alwaysOnTop || math.Abs(a.mainWindowOpacity()-(1-maxSeeThrough)) > 1e-6 || !tt.HasText("70%") {
@@ -277,7 +286,7 @@ func TestVolumeStepSetting(t *testing.T) {
 	}
 	a.openSettings(settingsWatch)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "音量快捷键步进")
+	clickScrolledDrain(t, a, tt, "音量快捷键步进")
 	tt.Key(0, ui.KeyHome)
 	tt.Frame()
 	if !tt.HasText("1%") {
@@ -332,7 +341,7 @@ func TestSpeedStepSetting(t *testing.T) {
 	a.openSettings(settingsWatch)
 	tt := newTester(a)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "0.5x")
+	clickScrolledDrain(t, a, tt, "0.5x")
 	tt.Frame()
 	flushTestSettings(t, a)
 	next := &app{}
@@ -374,7 +383,7 @@ func TestKeyBindingSettings(t *testing.T) {
 	a.openSettings(settingsKeys)
 	tt := newTester(a)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "修改加速的快捷键")
+	clickScrolledDrain(t, a, tt, "修改加速的快捷键")
 	tt.Frame()
 	tt.Key(ui.Shift, ui.KeyUnknown)
 	tt.Key(ui.Shift, ui.KeySlash)
@@ -392,7 +401,7 @@ func TestKeyBindingSettings(t *testing.T) {
 	if a.keyRec != nil || !a.settingsOpen || a.bound(actSpeedUp).name != "]" {
 		t.Fatalf("Esc at 交换: recording %v, 设置 open %v", a.keyRec, a.settingsOpen)
 	}
-	tvClickScrolled(t, a, tt, "修改加速的快捷键")
+	clickScrolledDrain(t, a, tt, "修改加速的快捷键")
 	tt.Frame()
 	tt.Key(0, ui.KeyJ)
 	tt.Frame()
@@ -404,7 +413,7 @@ func TestKeyBindingSettings(t *testing.T) {
 		t.Fatalf("after 交换: 加速 %q, 清屏 %q", a.bound(actSpeedUp).name, a.bound(actClear).name)
 	}
 
-	tvClickScrolled(t, a, tt, "修改减速的快捷键")
+	clickScrolledDrain(t, a, tt, "修改减速的快捷键")
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
@@ -419,7 +428,7 @@ func TestKeyBindingSettings(t *testing.T) {
 		t.Fatalf("read back: %v", next.keyOverrides)
 	}
 
-	tvClickScrolled(t, a, tt, "恢复默认")
+	clickScrolledDrain(t, a, tt, "恢复默认")
 	tt.Frame()
 	flushTestSettings(t, a)
 	if b, _ := os.ReadFile(file); strings.Contains(string(b), "keyBindings") || a.bound(actSpeedUp).name != "]" {
@@ -431,7 +440,7 @@ func TestKeyBindingSettings(t *testing.T) {
 	tt.Scroll(550, 200, 0, -5000) // back to the top of 快捷键
 	tt.Advance(time.Second)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "修改清屏的快捷键")
+	clickScrolledDrain(t, a, tt, "修改清屏的快捷键")
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.Key1)
 	tt.Frame()
@@ -449,7 +458,7 @@ func TestKeyBindingSettings(t *testing.T) {
 	if a.bound(actBoss).name != "未设置" {
 		t.Fatalf("老板键 by default: %q", a.bound(actBoss).name)
 	}
-	tvClickScrolled(t, a, tt, "修改老板键的快捷键")
+	clickScrolledDrain(t, a, tt, "修改老板键的快捷键")
 	tt.Frame()
 	tt.Key(0, ui.KeyB)
 	tt.Frame()
@@ -467,22 +476,22 @@ func TestKeyBindingSettings(t *testing.T) {
 	if again.bound(actBoss).name != a.bound(actBoss).name {
 		t.Fatalf("老板键 read back as %q", again.bound(actBoss).name)
 	}
-	tvClickScrolled(t, a, tt, "修改老板键的快捷键")
+	clickScrolledDrain(t, a, tt, "修改老板键的快捷键")
 	tt.Frame()
 	tt.Key(0, ui.KeyBackspace)
 	tt.Frame()
 	if a.keyRec != nil || a.bound(actBoss).name != "未设置" {
 		t.Fatalf("⌫ for 老板键: %q", a.bound(actBoss).name)
 	}
-	tvClickScrolled(t, a, tt, "恢复默认")
+	clickScrolledDrain(t, a, tt, "恢复默认")
 	tt.Frame()
 
-	// Rebinding a global player key onto X must swap both Douyin's X and
-	// Hongguo's X so neither disjoint mode stays in conflict with it.
+	// Rebinding a global player key onto X must swap Douyin's X so no
+	// disjoint mode stays in conflict with it.
 	a.bindKey(actSpeedUp, 0, keyCombo{0, ui.KeyX})
-	if a.bound(actSpeedUp).name != "X" || a.bound(actComments).name != "]" || a.bound(actHGComments).name != "]" {
-		t.Fatalf("swap across disjoint scopes: speedUp=%q comments=%q hgComments=%q",
-			a.bound(actSpeedUp).name, a.bound(actComments).name, a.bound(actHGComments).name)
+	if a.bound(actSpeedUp).name != "X" || a.bound(actComments).name != "]" {
+		t.Fatalf("swap across disjoint scopes: speedUp=%q comments=%q",
+			a.bound(actSpeedUp).name, a.bound(actComments).name)
 	}
 }
 
@@ -591,7 +600,7 @@ func TestSettingsSelectPopupBackgroundOpaque(t *testing.T) {
 			a.orbit.theme = theme
 			tt := newTester(a)
 			tt.Frame()
-			tvClickScrolled(t, a, tt, "TikTok 区域选择")
+			clickScrolledDrain(t, a, tt, "TikTok 区域选择")
 			tt.Frame()
 			if !tt.HasText("JP") || !tt.HasText("TW") {
 				t.Fatalf("select popup did not open: %q", tt.Texts())
@@ -614,18 +623,6 @@ func TestSettingsSelectPopupBackgroundOpaque(t *testing.T) {
 					theme, int(r.X+r.W+24), int(r.Y+r.H/2), px.R, px.G, px.B, px.A, want.R, want.G, want.B)
 			}
 		})
-	}
-}
-
-// In 红果, 频道与账号 shows 红果账号.
-func TestHongguoSettingsAccount(t *testing.T) {
-	t.Parallel()
-	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, c: &dy.Client{}, mode: modeHongguo})
-	tt := newTester(a)
-	a.openSettings(settingsChannels)
-	tt.Frame()
-	if !tt.HasText("红果账号") {
-		t.Fatalf("红果 channels page: %q", tt.Texts())
 	}
 }
 
@@ -691,7 +688,7 @@ func TestLaunchPageSetting(t *testing.T) {
 	a.openModeSettings(modeDouyin)
 	tt := newTester(a)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "抖音启动页")
+	clickScrolledDrain(t, a, tt, "抖音启动页")
 	tt.Scroll(550, 200, 0, 120)
 	tt.Advance(100 * time.Millisecond)
 	tt.Frame()
@@ -722,13 +719,12 @@ func TestSettingsSmartContextEntryAndQuickJump(t *testing.T) {
 		mode      appMode
 		wantGroup modeGroupID
 		firstCard string
-		sibCard   string
 	}{
-		{"douyin", modeDouyin, modeGroupShort, "抖音（MyDouyin）", "TikTok（MyTikTok）"},
-		{"bili", modeBili, modeGroupVideo, "哔哩哔哩（MyBili）", "YouTube（MyYouTube）"},
-		{"tvbox", modeTVBox, modeGroupVOD, "MyTV 影视（TVBox 订阅与网盘）", "人人视频（MyRenren）"},
-		{"fanqie", modeFanqie, modeGroupRead, "番茄小说（MyFanqie）", "喜马拉雅（MyXimalaya）"},
-		{"hongguo", modeHongguo, modeGroupHongguo, "红果 · 播放与浏览", ""},
+		{"home", modeHome, modeGroupHome, "主页"},
+		{"bili", modeBili, modeGroupBili, "哔哩哔哩"},
+		{"youtube", modeYouTube, modeGroupYouTube, "YouTube"},
+		{"douyin", modeDouyin, modeGroupDouyin, "抖音"},
+		{"tiktok", modeTikTok, modeGroupTikTok, "TikTok"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -747,18 +743,8 @@ func TestSettingsSmartContextEntryAndQuickJump(t *testing.T) {
 			if !tt.HasText("当前正在使用") {
 				t.Fatalf("mode %v missing 当前正在使用 badge: %q", tc.mode, tt.Texts())
 			}
-			firstRect, ok := tt.Find(tc.firstCard)
-			if !ok {
+			if _, ok := tt.Find(tc.firstCard); !ok {
 				t.Fatalf("mode %v missing active card %q: %q", tc.mode, tc.firstCard, tt.Texts())
-			}
-			if tc.sibCard != "" {
-				sibRect, ok := tt.Find(tc.sibCard)
-				if !ok {
-					t.Fatalf("mode %v missing sibling card %q: %q", tc.mode, tc.sibCard, tt.Texts())
-				}
-				if firstRect.Y >= sibRect.Y {
-					t.Fatalf("mode %v active card %q (Y=%.1f) should appear above sibling %q (Y=%.1f)", tc.mode, tc.firstCard, firstRect.Y, tc.sibCard, sibRect.Y)
-				}
 			}
 			// Navigate to a global page, then use the header quick-jump button to return.
 			if err := tt.Click("网络与互联"); err != nil {
@@ -779,41 +765,8 @@ func TestSettingsSmartContextEntryAndQuickJump(t *testing.T) {
 	}
 }
 
-func TestSettingsHGWheelAction(t *testing.T) {
-	t.Parallel()
-	file := filepath.Join(t.TempDir(), "settings.json")
-	if err := os.WriteFile(file, []byte(`{"volume":0.5}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
-	a.loadSettings(file)
-	if a.hgWheelVolume || a.current().HGWheelAction != "episode" {
-		t.Fatal("legacy settings should keep episode navigation")
-	}
-	tt := newTester(a)
-	a.openModeSettings(modeHongguo)
-	tt.Frame()
-	for _, step := range []struct{ label, action string }{{"音量调节", "volume"}, {"上下集切换", "episode"}} {
-		if err := tt.Click(step.label); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
-		flushTestSettings(t, a)
-		raw, err := os.ReadFile(file)
-		var saved settings
-		if err != nil || json.Unmarshal(raw, &saved) != nil || saved.HGWheelAction != step.action {
-			t.Fatalf("%s saved as %q, read error %v", step.label, saved.HGWheelAction, err)
-		}
-		next := &app{}
-		next.loadSettings(file)
-		if next.hgWheelVolume != (step.action == "volume") {
-			t.Fatalf("lost %s on restart", step.label)
-		}
-	}
-}
-
-// The 6 mode-group capsules inside 各模式专属 stay on a strict single row
-// (identical Y coordinates, zero line wrap) and switch cleanly across all 6 groups.
+// The five mode capsules inside 各模式专属 stay on a strict single row
+// (identical Y coordinates, zero line wrap) and switch cleanly across all five.
 func TestSettingsSingleRowModeGroupCapsules(t *testing.T) {
 	t.Parallel()
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, c: &dy.Client{}})
@@ -827,12 +780,11 @@ func TestSettingsSingleRowModeGroupCapsules(t *testing.T) {
 		group modeGroupID
 		want  string
 	}{
-		{"短视频", modeGroupShort, "抖音启动页"},
-		{"红果", modeGroupHongguo, "红果网络与签名"},
-		{"视频社区", modeGroupVideo, "B 站空降助手"},
-		{"影视剧集", modeGroupVOD, "MyTV 片源"},
-		{"聚合直播", modeGroupLive, "五平台直播状态"},
-		{"阅读听书", modeGroupRead, "番茄小说（MyFanqie）"},
+		{"主页", modeGroupHome, "来源筛选"},
+		{"哔哩哔哩", modeGroupBili, "B 站空降助手"},
+		{"YouTube", modeGroupYouTube, "YouTube"},
+		{"抖音", modeGroupDouyin, "抖音启动页"},
+		{"TikTok", modeGroupTikTok, "TikTok 区域"},
 	}
 
 	var baseY float32
@@ -862,9 +814,8 @@ func TestSettingsSingleRowModeGroupCapsules(t *testing.T) {
 	}
 }
 
-// Hongguo network/signing is cleanly decoupled from MyTV TMDB/engine, and
-// Douyin + TikTok accounts coexist under 短视频 without state corruption.
-func TestSettingsDecoupledHongguoMyTVAndCoexistingShortAccounts(t *testing.T) {
+// Douyin + TikTok accounts coexist in settings without state corruption.
+func TestSettingsCoexistingShortAccounts(t *testing.T) {
 	t.Parallel()
 	a := withRoots(&app{
 		pages:    []*page{stub("推荐", 1)},
@@ -886,12 +837,12 @@ func TestSettingsDecoupledHongguoMyTVAndCoexistingShortAccounts(t *testing.T) {
 	}
 
 	// Collapsing sibling TikTok card hides its rows and keeps Douyin intact; clicking again expands it.
-	tvClickScrolled(t, a, tt, "TikTok（MyTikTok）")
+	clickScrolledDrain(t, a, tt, "TikTok（MyTikTok）")
 	tt.Frame()
 	if !a.settingsCollapsedMode[modeTikTok] || tt.HasText("TikTok 区域") || !tt.HasText("抖音启动页") {
 		t.Fatalf("collapsing TikTok sibling failed: collapsed=%v texts=%q", a.settingsCollapsedMode[modeTikTok], tt.Texts())
 	}
-	tvClickScrolled(t, a, tt, "TikTok（MyTikTok）")
+	clickScrolledDrain(t, a, tt, "TikTok（MyTikTok）")
 	tt.Frame()
 	if a.settingsCollapsedMode[modeTikTok] || !tt.HasText("TikTok 区域") {
 		t.Fatalf("expanding TikTok sibling failed: collapsed=%v texts=%q", a.settingsCollapsedMode[modeTikTok], tt.Texts())
@@ -909,19 +860,6 @@ func TestSettingsDecoupledHongguoMyTVAndCoexistingShortAccounts(t *testing.T) {
 		}
 	}
 
-	// Hongguo has its own network/signer card with zero MyTV coupling.
-	a.openModeSettings(modeHongguo)
-	tt.Frame()
-	if !tt.HasText("红果网络与签名") || !tt.HasText("红果签名服务地址") || tt.HasText("TMDB 密钥") {
-		t.Fatalf("Hongguo page coupling check failed: %q", tt.Texts())
-	}
-
-	// MyTV has its own TMDB/Android engine disclosure with zero Hongguo coupling.
-	a.openModeSettings(modeTVBox)
-	tt.Frame()
-	if !tt.HasText("MyTV 高级 · TMDB 与安卓源引擎") || tt.HasText("红果签名服务地址") || tt.HasText("红果匿名设备") {
-		t.Fatalf("MyTV page coupling check failed: %q", tt.Texts())
-	}
 }
 
 func TestSettingsTrayHints(t *testing.T) {
@@ -1117,7 +1055,7 @@ func TestAlwaysShowTraySettingToggleAndPersistence(t *testing.T) {
 	if !tt.HasText("托盘图标常驻") {
 		t.Fatalf("settings look page missing 托盘图标常驻: %q", tt.Texts())
 	}
-	tvClickScrolled(t, a, tt, "托盘图标常驻开关")
+	clickScrolledDrain(t, a, tt, "托盘图标常驻开关")
 	tt.Frame()
 	if !a.alwaysShowTray || len(*created) != 1 || a.tray == nil {
 		t.Fatalf("enabling 托盘图标常驻 in settings failed: alwaysShowTray=%v created=%d tray=%v", a.alwaysShowTray, len(*created), a.tray)
@@ -1134,7 +1072,7 @@ func TestAlwaysShowTraySettingToggleAndPersistence(t *testing.T) {
 		t.Fatal("reloaded settings lost alwaysShowTray")
 	}
 
-	tvClickScrolled(t, a, tt, "托盘图标常驻开关")
+	clickScrolledDrain(t, a, tt, "托盘图标常驻开关")
 	tt.Frame()
 	if a.alwaysShowTray || a.tray != nil || !(*created)[0].destroyed {
 		t.Fatalf("disabling 托盘图标常驻 in settings did not tear down tray: alwaysShowTray=%v tray=%v destroyed=%v", a.alwaysShowTray, a.tray, (*created)[0].destroyed)

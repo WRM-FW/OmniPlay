@@ -10,10 +10,8 @@ import (
 	"runtime"
 	"strings"
 	"sync/atomic"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/securestore"
 )
 
@@ -184,7 +182,7 @@ func initPortablePaths() portablePaths {
 func redirectedWebViewDir(cacheRoot string) string {
 	name := strings.TrimSpace(mygo.App.Name())
 	if name == "" {
-		name = "MyDouyin"
+		name = "OmniPlay"
 	}
 	name = strings.Map(func(r rune) rune {
 		if r < ' ' || strings.ContainsRune(`<>:"/\|?*`, r) {
@@ -854,7 +852,7 @@ func runPendingPortableMigration(st portablePaths, dstUserData string) {
 func setPortableModeFlag(enable bool) (string, error) {
 	st := currentPortablePaths()
 	if st.anchorDir == "" || isReadOnlyInstallDir(st.anchorDir) || !portableDirWritable(st.anchorDir) {
-		return "程序位于只读目录，请先将 MyDouyin 移至可写文件夹后再开启便携模式", os.ErrPermission
+		return "程序位于只读目录，请先将 OmniPlay 移至可写文件夹后再开启便携模式", os.ErrPermission
 	}
 	markerPath := filepath.Join(st.dataDir, portableMigrateFileName)
 	if enable {
@@ -880,15 +878,15 @@ func setPortableModeFlag(enable bool) (string, error) {
 			return "无法写入便携模式标记：" + err.Error(), err
 		}
 		if copied > 0 || !m.empty() {
-			return "已开启便携数据模式并迁移现有数据，重启 MyDouyin 后生效", nil
+			return "已开启便携数据模式并迁移现有数据，重启 OmniPlay 后生效", nil
 		}
-		return "已开启便携数据模式，重启 MyDouyin 后生效", nil
+		return "已开启便携数据模式，重启 OmniPlay 后生效", nil
 	}
 	if err := os.Remove(st.flagPath); err != nil && !os.IsNotExist(err) {
 		return "无法关闭便携模式：" + err.Error(), err
 	}
 	_ = os.Remove(markerPath)
-	return "已关闭便携数据模式，重启 MyDouyin 后恢复默认数据目录", nil
+	return "已关闭便携数据模式，重启 OmniPlay 后恢复默认数据目录", nil
 }
 
 func compactDisplayPath(dir string) string {

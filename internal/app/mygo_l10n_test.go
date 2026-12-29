@@ -6,7 +6,6 @@ import (
 	"runtime"
 	"slices"
 	"testing"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"

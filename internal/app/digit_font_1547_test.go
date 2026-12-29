@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"runtime"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
 )
 

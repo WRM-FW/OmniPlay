@@ -6,13 +6,12 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
 )
 
-// #366: 下载位置 picked in 设置 takes every download, 红果's episodes into
-// their series' folder in it, is made again if removed, is kept across a
-// restart but not carried by a backup, and 恢复默认 puts the system's back.
+// #366: 下载位置 picked in 设置 takes every download, is made again if
+// removed, is kept across a restart but not carried by a backup, and
+// 恢复默认 puts the system's back.
 // Not parallel: the folder is the process's, as the app's.
 func TestDownloadDir(t *testing.T) {
 	t.Cleanup(func() { setDownloadDir("") })
@@ -36,9 +35,8 @@ func TestDownloadDir(t *testing.T) {
 	if got := customDownloadDir(); got != dir {
 		t.Fatalf("after a restart the folder is %q, want %q", got, dir)
 	}
-	ep, err := hgEpisodeDst("霸总/归来", 1, 80)
-	if want := filepath.Join(dir, "霸总_归来", "第001集.mp4"); err != nil || ep != want {
-		t.Fatalf("红果 episode goes to %q (%v), want %q", ep, err, want)
+	if _, err := downloadsDir(); err != nil {
+		t.Fatal(err)
 	}
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		t.Fatalf("the folder picked was not made: %v", err)

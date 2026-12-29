@@ -1,24 +1,16 @@
 package app
 
 import (
-	"fmt"
 	"math"
-	"net/http"
-	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
-	"douyin/internal/fq"
 	"douyin/internal/media"
-	"douyin/internal/tvbox"
 )
 
 // The player's keys are Douyin's web player's: → or D tapped goes on 5 s;
@@ -139,29 +131,6 @@ func TestRecommendDefaultPreservesCustomP(t *testing.T) {
 	b := resolveKeys(map[string]string{"playPause": "P"})
 	if b[actPlayPause].name != "P" || len(b[actRecommend].combos) != 0 {
 		t.Fatalf("custom P = %q, recommend = %q", b[actPlayPause].name, b[actRecommend].name)
-	}
-}
-
-// MyTV's player takes rebound keys: 播放/暂停, 网页全屏 and 加速.
-func TestReboundKeysMyTV(t *testing.T) {
-	t.Parallel()
-	svc := newFakeTVService()
-	svc.play.Subs = nil
-	a, tt, _ := newTVTestApp(t, svc)
-	a.switchMode(modeTVBox)
-	a.tvAddSubscription("", "http://nas/t4/tok")
-	waitTV(t, a, tt, "config", func() bool { return a.tv.loaded != nil })
-	a.tvOpenVod(tvbox.Vod{SiteKey: "alist", ID: "v1"})
-	waitTV(t, a, tt, "playing", func() bool { return a.tv.player != nil && a.tv.player.pl.vp != nil })
-	a.bindKey(actPlayPause, 0, keyCombo{0, ui.KeyP})
-	a.bindKey(actTheater, 0, keyCombo{0, ui.KeyT})
-	a.bindKey(actSpeedUp, 0, keyCombo{0, ui.KeyEqual})
-	for _, k := range []ui.Key{ui.KeyP, ui.KeyT, ui.KeyEqual} {
-		tt.Key(0, k)
-		tt.Frame()
-	}
-	if !a.tv.player.paused || !a.theater || a.playSpeed() != 1.25 {
-		t.Fatalf("P, T, =: paused %v, 网页全屏 %v, %gx", a.tv.player.paused, a.theater, a.playSpeed())
 	}
 }
 
@@ -288,50 +257,6 @@ func TestSpeedToggleRemembersLatestChoicePerModeAndWindow(t *testing.T) {
 	}
 }
 
-// MyTV's player takes the speed keys too, down to 0.5x, which its menu
-// offers; its live channels keep to 1x.
-func TestSpeedKeysMyTV(t *testing.T) {
-	svc := newFakeTVService()
-	svc.play.Subs = nil
-	a, tt, opened := newTVTestApp(t, svc)
-	a.switchMode(modeTVBox)
-	a.tvAddSubscription("", "http://nas/t4/tok")
-	waitTV(t, a, tt, "config", func() bool { return a.tv.loaded != nil })
-	a.tvOpenVod(tvbox.Vod{SiteKey: "alist", ID: "v1"})
-	waitTV(t, a, tt, "playing", func() bool { return a.tv.player != nil && a.tv.player.pl.vp != nil })
-	_, _, _, fp := opened.last()
-	tt.SetSize(400, 300) // Same timing constraint as TestSpeedKeys.
-	for range 2 {
-		tt.Key(0, ui.KeyBracketLeft)
-		tt.Frame()
-	}
-	fp.mu.Lock()
-	got := fp.speed
-	fp.mu.Unlock()
-	if got != 1 {
-		t.Fatalf("[ ×2 in MyTV, pressing: player at %g; want 1 until the presses stop", got)
-	}
-	time.Sleep(speedSettle)
-	tt.Frame()
-	fp.mu.Lock()
-	got = fp.speed
-	fp.mu.Unlock()
-	if a.playSpeed() != 0.5 || got != 0.5 {
-		t.Fatalf("[ ×2 in MyTV: speed %g, player at %g; want 0.5", a.playSpeed(), got)
-	}
-
-	a.tvPop()
-	a.tvSelectRoot(tvRootLive)
-	waitTV(t, a, tt, "live groups", func() bool { return a.tv.liveLoaded })
-	a.tvOpenLive(tvbox.LiveChannel{Name: "浙江卫视", URLs: []string{"http://good/zj.m3u8"}})
-	waitTV(t, a, tt, "live", func() bool { return a.tv.player != nil && a.tv.player.pl.vp != nil })
-	tt.Key(0, ui.KeyBackslash)
-	tt.Frame()
-	if a.playSpeed() != 0.5 || !tt.HasText("直播不能调倍速") {
-		t.Fatalf("\\ on live: speed %g, texts %q", a.playSpeed(), tt.Texts())
-	}
-}
-
 // S and W go to the next and previous video as ↓ and ↑ do, and type in the
 // search box rather than switching under it.
 func TestWASDSteps(t *testing.T) {
@@ -447,35 +372,23 @@ func TestShortcutSeekStartPip(t *testing.T) {
 func TestShortcutSeekStartPlayers(t *testing.T) {
 	t.Parallel()
 	const mid = 42 * time.Second
-	video := map[appMode]*fakeHGVideoPlayer{}
+	video := map[appMode]*fakeVideoPlayer{}
 	player := func(mode appMode) players {
-		video[mode] = &fakeHGVideoPlayer{dur: time.Minute, pos: mid}
+		video[mode] = &fakeVideoPlayer{dur: time.Minute, pos: mid}
 		return players{vp: video[mode]}
 	}
-	audio := newFakeXMAudioPlayer("audio", time.Minute)
-	audio.Seek(mid)
-	dp := pluginMode("dongpian")
-	plugin := &pluginApp{id: "dongpian", player: &pluginPlayer{pl: player(dp)}, stack: []*pluginPage{{kind: pluginPagePlayer}}}
 	a := withRoots(&app{
 		pages:   []*page{stub("推荐", 1)},
-		hg:      &hgApp{player: &hgPlayer{pl: player(modeHongguo)}, stack: []*hgPage{{kind: hgPagePlayer}}},
 		bili:    &biliApp{player: &biliPlayer{pl: player(modeBili)}, stack: []*biliPage{{kind: biliPagePlayer}}},
 		yt:      &ytApp{player: &ytPlayer{pl: player(modeYouTube)}, stack: []*ytPage{{kind: ytPagePlayer}}},
-		rr:      &rrApp{player: &rrPlayer{pl: player(modeRenren)}, stack: []*rrPage{{kind: rrPagePlayer}}},
-		tv:      &tvApp{player: &tvPlayer{pl: player(modeTVBox)}, stack: []*tvPage{{kind: tvPagePlayer}}},
-		xm:      &xmApp{player: xmPlayerState{active: true, audio: audio}},
-		plugins: map[string]*pluginApp{plugin.id: plugin},
 	})
 	tt := ui.NewTester(func(c *ui.Context) { a.playerKeys(c, false, false) }, 800, 450)
-	for _, mode := range []appMode{modeHongguo, modeBili, modeYouTube, modeRenren, modeTVBox, dp, modeXimalaya} {
+	for _, mode := range []appMode{modeBili, modeYouTube} {
 		a.mode, a.indicator = mode, indicator{}
 		tt.Frame()
 		tt.Key(0, ui.Key0)
 		tt.Frame()
-		pos := audio.Position()
-		if mode != modeXimalaya {
-			pos = video[mode].Position()
-		}
+		pos := video[mode].Position()
 		if pos != 0 || a.indicator.label != "回到开头" || a.indicator.value != "00:00" {
 			t.Errorf("mode %v: pos=%v indicator=%+v", mode, pos, a.indicator)
 		}
@@ -500,9 +413,8 @@ func TestShortcutSeekStartPlayers(t *testing.T) {
 
 	a.keys = defaultBindings
 	a.bili.top().kind = biliPageLive
-	a.tv.top().kind, a.tv.player.live = tvPageLive, true
-	a.yt.player.video.IsLive, plugin.player.stream.IsLive = true, true
-	for _, mode := range []appMode{modeBili, modeTVBox, modeYouTube, dp, modeLive} {
+	a.yt.player.video.IsLive = true
+	for _, mode := range []appMode{modeBili, modeYouTube} {
 		a.mode, a.indicator = mode, indicator{}
 		if video[mode] != nil {
 			video[mode].setPos(mid)
@@ -527,7 +439,7 @@ func TestForwardDoesNotRestartFinishedOrUnloadedPlayer(t *testing.T) {
 	if !bp.paused || a.fwd.held {
 		t.Fatal("tap before load changed playback")
 	}
-	vp := &fakeHGVideoPlayer{dur: time.Minute, pos: time.Minute}
+	vp := &fakeVideoPlayer{dur: time.Minute, pos: time.Minute}
 	bp.pl.vp, bp.finished = vp, true
 	tt.Key(0, ui.KeyRight)
 	tt.Frame()
@@ -662,11 +574,11 @@ func TestBoostBadgeAcrossLongVideoStages(t *testing.T) {
 	const badge = "2 倍速播放中 ▸▸"
 	cases := []struct {
 		name  string
-		stage func(a *app, vp *fakeHGVideoPlayer) func(*ui.Context)
+		stage func(a *app, vp *fakeVideoPlayer) func(*ui.Context)
 	}{
 		{
 			name: "Bilibili",
-			stage: func(a *app, vp *fakeHGVideoPlayer) func(*ui.Context) {
+			stage: func(a *app, vp *fakeVideoPlayer) func(*ui.Context) {
 				bp := &biliPlayer{pl: players{vp: vp}}
 				a.mode, a.bili = modeBili, &biliApp{player: bp}
 				return func(c *ui.Context) { a.biliStage(c, a.bili, bp, false) }
@@ -674,41 +586,17 @@ func TestBoostBadgeAcrossLongVideoStages(t *testing.T) {
 		},
 		{
 			name: "YouTube",
-			stage: func(a *app, vp *fakeHGVideoPlayer) func(*ui.Context) {
+			stage: func(a *app, vp *fakeVideoPlayer) func(*ui.Context) {
 				yp := &ytPlayer{pl: players{vp: vp}}
 				a.mode, a.yt = modeYouTube, &ytApp{player: yp}
 				return func(c *ui.Context) { a.ytStage(c, a.yt, yp) }
-			},
-		},
-		{
-			name: "Renren",
-			stage: func(a *app, vp *fakeHGVideoPlayer) func(*ui.Context) {
-				rp := &rrPlayer{pl: players{vp: vp}}
-				a.mode, a.rr = modeRenren, &rrApp{player: rp}
-				return func(c *ui.Context) { a.rrStage(c, a.rr, rp, false) }
-			},
-		},
-		{
-			name: "MyTV",
-			stage: func(a *app, vp *fakeHGVideoPlayer) func(*ui.Context) {
-				tp := &tvPlayer{pl: players{vp: vp}}
-				a.mode, a.tv = modeTVBox, &tvApp{player: tp}
-				return func(c *ui.Context) { a.tvStage(c, a.tv, tp) }
-			},
-		},
-		{
-			name: "Plugin",
-			stage: func(a *app, vp *fakeHGVideoPlayer) func(*ui.Context) {
-				pl := &pluginPlayer{pl: players{vp: vp}}
-				pa := &pluginApp{id: "test", player: pl}
-				return func(c *ui.Context) { a.pluginStage(c, pa, pl, false) }
 			},
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			vp := &fakeHGVideoPlayer{dur: time.Minute}
+			vp := &fakeVideoPlayer{dur: time.Minute}
 			a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 			render := tc.stage(a, vp)
 			tt := ui.NewTester(func(c *ui.Context) {
@@ -778,16 +666,16 @@ func TestShortVideoShortcutsBlockedByModals(t *testing.T) {
 	}
 }
 
-// 红果's keys and 循环切换模式, added later (#194), take no key a user had
-// already bound elsewhere.
+// 循环切换模式, added later (#194), takes no key a user had already bound
+// elsewhere.
 func TestNewDefaultsYieldToCustomKeys(t *testing.T) {
 	t.Parallel()
 	b := resolveKeys(map[string]string{"clear": "N", "theater": "M"})
-	if b[actClear].name != "N" || len(b[actHGNextDrama].combos) != 0 || b[actTheater].name != "M" || len(b[actCycleMode].combos) != 0 {
-		t.Fatalf("clear %q 换一部 %q theater %q 循环切换模式 %q", b[actClear].name, b[actHGNextDrama].name, b[actTheater].name, b[actCycleMode].name)
+	if b[actClear].name != "N" || b[actTheater].name != "M" || len(b[actCycleMode].combos) != 0 {
+		t.Fatalf("clear %q theater %q 循环切换模式 %q", b[actClear].name, b[actTheater].name, b[actCycleMode].name)
 	}
-	if d := resolveKeys(nil); d[actHGNextDrama].name != "N" || d[actCycleMode].name != "M" || d[actSplit].name != "T" {
-		t.Fatalf("defaults: 换一部 %q 循环切换模式 %q 分屏 %q", d[actHGNextDrama].name, d[actCycleMode].name, d[actSplit].name)
+	if d := resolveKeys(nil); d[actCycleMode].name != "M" || d[actSplit].name != "T" {
+		t.Fatalf("defaults: 循环切换模式 %q 分屏 %q", d[actCycleMode].name, d[actSplit].name)
 	}
 	if b := resolveKeys(map[string]string{"like": "T"}); b[actLike].name != "T" || len(b[actSplit].combos) != 0 { // #288
 		t.Fatalf("T bound to 点赞 before 分屏 had it: 点赞 %q 分屏 %q", b[actLike].name, b[actSplit].name)
@@ -804,7 +692,7 @@ func TestMouseSideButtonBinds(t *testing.T) {
 	a.pages[1].list = a.pages[0].list
 	a.openSettings(settingsKeys)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "修改打开/关闭评论的快捷键")
+	clickScrolledDrain(t, a, tt, "修改打开/关闭评论的快捷键")
 	tt.Frame()
 	tt.Key(0, ui.KeyBack)
 	tt.Frame()
@@ -969,160 +857,3 @@ func TestSpaceHoldRepeatDoesNotFalseDoubleTapLike(t *testing.T) {
 	}
 }
 
-// #391: Non-short-video modes keep instant Space play/pause with no delay.
-func TestSpaceNonShortVideoInstantToggle(t *testing.T) {
-	t.Parallel()
-	svc := newFakeTVService()
-	svc.play.Subs = nil
-	a, tt, _ := newTVTestApp(t, svc)
-	a.switchMode(modeTVBox)
-	a.tvAddSubscription("", "http://nas/t4/tok")
-	waitTV(t, a, tt, "config", func() bool { return a.tv.loaded != nil })
-	a.tvOpenVod(tvbox.Vod{SiteKey: "alist", ID: "v1"})
-	waitTV(t, a, tt, "playing", func() bool { return a.tv.player != nil && a.tv.player.pl.vp != nil })
-	if a.tv.player.paused {
-		t.Fatal("expected MyTV player to start playing")
-	}
-	tt.Key(0, ui.KeySpace)
-	tt.Frame()
-	if !a.tv.player.paused {
-		t.Fatal("MyTV Space did not pause immediately")
-	}
-	tt.Key(0, ui.KeySpace)
-	tt.Frame()
-	if a.tv.player.paused || a.likeHeart.slot != nil {
-		t.Fatalf("MyTV second Space: paused=%v likeHeart=%+v", a.tv.player.paused, a.likeHeart)
-	}
-}
-
-func TestFQCommentAndParaBubbleShortcuts(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	const (
-		bookID = "7400000000000000487"
-		ch1ID  = "7400000000000001487"
-	)
-	var summaryHits atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/reader/" + ch1ID:
-			fmt.Fprint(w, fqReaderHTMLChapter(bookID, ch1ID, "段评测试书", "作者甲", "第一章 测试", "", "", []string{"第一段内容。"}, nil))
-		case "/novel/commentapi/idea/list/" + ch1ID + "/v1/":
-			summaryHits.Add(1)
-			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, `{"code":0,"data":{"data":{"0":{"count":42,"is_author_comment":false}}}}`)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
-	settingsPath := filepath.Join(t.TempDir(), "settings.json")
-	a, tt := newFQTestApp(t, srv)
-	a.loadSettings(settingsPath)
-	tt.SetSize(1080, 720)
-	a.switchMode(modeFanqie)
-
-	// Start with paragraph bubbles OFF so chapter load skips summary fetch until Shift+C enables it.
-	a.fqSetParaBubblesOff(true)
-	a.fqOpenChapter(fq.BuiltinSourceID, bookID, ch1ID, 1)
-	waitFQ(t, a, tt, func() bool { return a.fq.reader.chapter != nil && a.fq.reader.itemID == ch1ID }, "chapter load")
-	tt.Frame()
-	if summaryHits.Load() != 0 {
-		t.Fatalf("expected 0 summary requests while bubbles off, got %d", summaryHits.Load())
-	}
-
-	// Shift+C turns paragraph bubbles ON, shows toast, lazy-loads summary, and persists setting.
-	tt.Key(ui.Shift, ui.KeyC)
-	tt.Frame()
-	if a.fq.paraBubblesOff {
-		t.Fatal("Shift+C did not turn paragraph bubbles on")
-	}
-	if !tt.HasText("已开启段评气泡") {
-		t.Fatalf("expected toast 已开启段评气泡, texts=%q", tt.Texts())
-	}
-	waitFQ(t, a, tt, func() bool { return a.fq.reader.comments.summary != nil }, "lazy comment summary load")
-	tt.Frame()
-	if _, ok := tt.Find("段评 42"); !ok {
-		t.Fatalf("expected 段评 42 bubble after Shift+C enable, texts=%q", tt.Texts())
-	}
-
-	// Second Shift+C turns paragraph bubbles OFF, shows toast, hides bubble, and saves fqParaBubbles=false.
-	tt.Key(ui.Shift, ui.KeyC)
-	tt.Frame()
-	if !a.fq.paraBubblesOff || !tt.HasText("已关闭段评气泡") {
-		t.Fatalf("after second Shift+C: off=%v texts=%q", a.fq.paraBubblesOff, tt.Texts())
-	}
-	if _, ok := tt.Find("段评 42"); ok {
-		t.Fatal("expected 段评 42 bubble hidden after Shift+C disable")
-	}
-	flushTestSettings(t, a)
-	raw, err := os.ReadFile(settingsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(raw), `"fqParaBubbles": false`) {
-		t.Fatalf("expected fqParaBubbles=false persisted in settings.json:\n%s", raw)
-	}
-
-	// Default C toggles comments panel open and closed.
-	tt.Key(0, ui.KeyC)
-	tt.Frame()
-	if !a.fq.reader.comments.open {
-		t.Fatal("default C did not open comments panel")
-	}
-	tt.Key(0, ui.KeyC)
-	tt.Frame()
-	if a.fq.reader.comments.open {
-		t.Fatal("second C did not close comments panel")
-	}
-
-	// Custom rebinding in Settings works for both actFQComments and actFQParaBubbles.
-	a.bindKey(actFQComments, 0, keyCombo{0, ui.KeyU})
-	a.bindKey(actFQParaBubbles, 0, keyCombo{ui.Shift, ui.KeyU})
-	tt.Frame()
-
-	// Old defaults no longer trigger.
-	tt.Key(0, ui.KeyC)
-	tt.Key(ui.Shift, ui.KeyC)
-	tt.Frame()
-	if a.fq.reader.comments.open || !a.fq.paraBubblesOff {
-		t.Fatalf("old defaults still fired after rebinding: open=%v bubblesOff=%v", a.fq.reader.comments.open, a.fq.paraBubblesOff)
-	}
-
-	// New custom keys trigger both actions.
-	tt.Key(0, ui.KeyU)
-	tt.Frame()
-	if !a.fq.reader.comments.open {
-		t.Fatal("rebound U did not open comments panel")
-	}
-	tt.Key(0, ui.KeyU)
-	tt.Frame()
-	if a.fq.reader.comments.open {
-		t.Fatal("rebound U did not close comments panel")
-	}
-	tt.Key(ui.Shift, ui.KeyU)
-	tt.Frame()
-	if a.fq.paraBubblesOff || !tt.HasText("已开启段评气泡") {
-		t.Fatalf("rebound Shift+U did not toggle bubbles on: off=%v texts=%q", a.fq.paraBubblesOff, tt.Texts())
-	}
-
-	// Persist and verify reload of custom bindings.
-	flushTestSettings(t, a)
-	reloaded := &app{}
-	reloaded.loadSettings(settingsPath)
-	if reloaded.bound(actFQComments).name != "U" || reloaded.bound(actFQParaBubbles).name != "Shift + U" {
-		t.Fatalf("reloaded bindings mismatch: comments=%q bubbles=%q",
-			reloaded.bound(actFQComments).name, reloaded.bound(actFQParaBubbles).name)
-	}
-
-	// Verify 设置 → 快捷键 → 番茄小说阅读 displays both actions.
-	a.openSettings(settingsKeys)
-	tt.Frame()
-	if err := tt.Click("番茄阅读"); err != nil {
-		t.Fatalf("click 番茄阅读 scope filter in settings: %v", err)
-	}
-	tt.Frame()
-	if !tt.HasText("番茄小说阅读") || !tt.HasText("打开/收起评论面板") || !tt.HasText("开启/关闭段评气泡") {
-		t.Fatalf("settings shortcut group missing new Fanqie comment actions: %q", tt.Texts())
-	}
-}

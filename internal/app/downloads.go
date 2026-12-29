@@ -5,7 +5,6 @@ import (
 	"os"
 	"strings"
 	"sync/atomic"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )

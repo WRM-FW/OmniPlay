@@ -11,7 +11,6 @@ import (
 	"os"
 	"slices"
 	"testing"
-
 	"github.com/egoist/mygo/transfer"
 )
 

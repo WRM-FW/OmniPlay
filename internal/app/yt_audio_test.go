@@ -7,9 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/media"
 	"douyin/internal/yt"
 )
@@ -36,7 +34,7 @@ func ytAudioTestHarness(t *testing.T, formatsByID map[string][]yt.Format) (*app,
 			return ws.ServerABRURL, nil, nil
 		},
 		openYTStream: func(_ context.Context, _ string, opts media.StreamOptions, _ bool) (players, error) {
-			fp := &fakeHGVideoPlayer{opts: opts, dur: 10 * time.Minute}
+			fp := &fakeVideoPlayer{opts: opts, dur: 10 * time.Minute}
 			opened.add(fp)
 			return players{vp: fp}, nil
 		},

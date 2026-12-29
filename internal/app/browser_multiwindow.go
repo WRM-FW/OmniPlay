@@ -5,9 +5,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-
 	"douyin/internal/dy"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
@@ -110,9 +108,9 @@ func (a *app) windowsBlurred() {
 func (a *app) openWindow(r mygo.Rectangle) *app {
 	h := a.hostApp()
 	w := &app{
-		host: h, hgOpenAhead: h.hgOpenAhead, hgOneEngine: h.hgOneEngine,
+		host: h,
 		c: h.c, dir: h.dir, cacheDir: h.cacheDir, settingsFile: h.settingsFile,
-		pluginReg: h.pluginReg, hub: h.hub, accounts: h.accounts,
+		hub: h.hub, accounts: h.accounts,
 		img: h.img, photos: h.photos,
 		now: h.now, appActive: h.appActive, posted: h.posted,
 		openExternalURL: h.openExternalURL, quit: h.quit,
@@ -236,18 +234,13 @@ func (a *app) stashTabs() {
 				bw.close()
 			}
 		}
-		if t.ml != nil {
-			for _, lw := range slices.Clone(t.ml.windows) {
-				lw.close()
-			}
-		}
 		a.browserCheckpointBackgroundTab(t)
 		a.browserSuspendTabMedia(t, t.id != a.browser.activeID)
 		if h.quitting {
 			continue
 		}
 		closed := &browserTab{
-			id: h.nextBrowserTabID(), kind: browserTabMode, mode: t.mode, pluginID: t.pluginID,
+			id: h.nextBrowserTabID(), kind: browserTabMode, mode: t.mode,
 			muted: t.muted, volumeScale: t.volumeScale, volume: t.volume, volumeSet: t.volumeSet, customTitle: t.customTitle, noAutoSleep: t.noAutoSleep, omnibox: t.omnibox,
 		}
 		browserSetRestoredContext(h, closed, saved.Query, saved.TargetID)
@@ -328,20 +321,12 @@ func (a *app) placeWindow(r mygo.Rectangle) {
 // --- Moving tabs between windows ---
 
 // movesAlive tells whether t goes to another window playing on. Its players
-// know no window, but MyLive's chats, a book read aloud and MyXimalaya's
-// clock run by the window they started in: those stop, and start again where
-// they were. So does a video still loading when the window's next tab is of
-// the same mode, which would drop what comes.
+// know no window, but a Bilibili live room's chat runs by the window it
+// started in: that stops, and starts again where it was. So does a video
+// still loading when the window's next tab is of the same mode, which would
+// drop what comes.
 func (a *app) movesAlive(t, next *browserTab) bool {
-	switch t.mode {
-	case modeLive, modeFanqie, modeXimalaya:
-		return false
-	case modeBili:
-		if t.bili != nil && t.bili.live != nil {
-			return false
-		}
-	}
-	if t.plugin != nil && a.pluginHostsReader(t.plugin) {
+	if t.mode == modeBili && t.bili != nil && t.bili.live != nil {
 		return false
 	}
 	return next == nil || next.kind == browserTabMode && next.mode != t.mode || a.browserTabPlaying(t)
@@ -389,11 +374,6 @@ func (a *app) giveTab(t *browserTab, dst *app, pos int) {
 		if t.bili != nil {
 			for _, bw := range t.bili.windows {
 				bw.app = dst
-			}
-		}
-		if t.ml != nil {
-			for _, lw := range t.ml.windows {
-				lw.app = dst
 			}
 		}
 	}
@@ -751,7 +731,7 @@ func (a *app) settingsOver(c *ui.Context) {
 		if a.settingsWasOpen { // openSettings chose the page
 			h.settingsPage, h.settingsModeGroup = a.settingsPage, a.settingsModeGroup
 			h.settingsAISubOpen = h.settingsAISubOpen || a.settingsAISubOpen
-			h.settingsTVAdvOpen = h.settingsTVAdvOpen || a.settingsTVAdvOpen
+			h.settingsExtAdvOpen = h.settingsExtAdvOpen || a.settingsExtAdvOpen
 			h.settingsTaskMgrOpen = h.settingsTaskMgrOpen || a.settingsTaskMgrOpen
 		} else {
 			h.settingsPage, h.settingsModeGroup = settingsModes, modeGroupOf(a.mode)

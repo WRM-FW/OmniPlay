@@ -11,7 +11,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
 	"douyin/internal/dy"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
@@ -302,7 +301,7 @@ func TestDMNotificationTray(t *testing.T) {
 			chat := dy.Chat{ID: "x", Msgs: []dy.Message{{Text: "hello", Time: a.clockNow()}}}
 			pollTestDMs(t, a, chat)
 			icon, err := png.Decode(bytes.NewReader(tr.icon))
-			if err != nil || bytes.Equal(tr.icon, trayPNG) || tr.tip != "MyDouyin (1 条未读私信)" || len(*notices) != 0 {
+			if err != nil || bytes.Equal(tr.icon, trayPNG) || tr.tip != "OmniPlay (1 条未读私信)" || len(*notices) != 0 {
 				t.Fatalf("badge %v, tooltip %q, notices %v", err, tr.tip, *notices)
 			}
 			r, g, b, _ := icon.At(24, 7).RGBA()
@@ -325,11 +324,11 @@ func TestDMNotificationTray(t *testing.T) {
 			a.inTray = true
 			items[0].Click(nil, nil)
 			drain(t, a, func() bool { return !a.dmFetching })
-			if a.inTray || a.dms == nil || a.dms.open != -1 || !bytes.Equal(tr.icon, trIcon) || tr.tip != "MyDouyin (1 条未读私信)" {
+			if a.inTray || a.dms == nil || a.dms.open != -1 || !bytes.Equal(tr.icon, trIcon) || tr.tip != "OmniPlay (1 条未读私信)" {
 				t.Fatal("tray click should open the list with the unread mark intact")
 			}
 			a.openChat(a.dms, 0)
-			if a.inTray || a.dms == nil || !bytes.Equal(tr.icon, trayPNG) || tr.tip != "MyDouyin" || linux && tr.menu.Items()[0].Label == items[0].Label {
+			if a.inTray || a.dms == nil || !bytes.Equal(tr.icon, trayPNG) || tr.tip != "OmniPlay" || linux && tr.menu.Items()[0].Label == items[0].Label {
 				t.Fatal("opening the chat failed to restore empty tray state")
 			}
 			a.dms = nil
@@ -339,7 +338,7 @@ func TestDMNotificationTray(t *testing.T) {
 				t.Fatal("new unread missing")
 			}
 			a.resetAccount()
-			if a.dmUnread() != 0 || !bytes.Equal(tr.icon, trayPNG) || tr.tip != "MyDouyin" {
+			if a.dmUnread() != 0 || !bytes.Equal(tr.icon, trayPNG) || tr.tip != "OmniPlay" {
 				t.Fatal("logout left badge")
 			}
 		})

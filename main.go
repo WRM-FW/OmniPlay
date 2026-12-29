@@ -21,18 +21,18 @@ func main() {
 		os.Exit(code)
 	}
 	if err := app.Run(); err != nil {
-		log.Printf("douyin: fatal: %v", err)
+		log.Printf("omniplay: fatal: %v", err)
 		showStartupError(formatStartupError(err, app.LogFile()))
-		log.Print("douyin: exit process-ending")
+		log.Print("omniplay: exit process-ending")
 		exit(1)
 	}
-	log.Print("douyin: exit process-ending")
+	log.Print("omniplay: exit process-ending")
 	exit(0)
 }
 
 func formatStartupError(err error, logPath string) string {
 	if logPath == "" {
-		return fmt.Sprintf("MyDouyin 启动失败：\n%v", err)
+		return fmt.Sprintf("OmniPlay 启动失败：\n%v", err)
 	}
-	return fmt.Sprintf("MyDouyin 启动失败：\n%v\n\n日志文件：%s", err, logPath)
+	return fmt.Sprintf("OmniPlay 启动失败：\n%v\n\n日志文件：%s", err, logPath)
 }

@@ -2,11 +2,14 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+
+	"douyin/internal/hub"
 )
 
 // browser_tabs_newtab.go renders the Browser New Tab Page (Omnibox URL / search
@@ -34,8 +37,7 @@ var browserOmniboxChips = []browserOmniboxChip{
 	{key: "bili", label: "B站 b:", prefix: "b: "},
 	{key: "yt", label: "YouTube yt:", prefix: "yt: "},
 	{key: "dy", label: "抖音 dy:", prefix: "dy: "},
-	{key: "hg", label: "红果 hg:", prefix: "hg: "},
-	{key: "fq", label: "番茄 fq:", prefix: "fq: "},
+	{key: "tt", label: "TikTok tt:", prefix: "tt: "},
 }
 
 func browserStripOmniboxPrefix(raw string) (matchedPrefix, rest string) {
@@ -362,7 +364,14 @@ func (a *app) browserNewTabView(c *ui.Context) {
 
 			// Recent Cross-Platform History Strip
 			if a.hub != nil {
-				if recent := a.hub.Recent(6); len(recent) > 0 {
+				recent := a.hub.Recent(12)
+				recent = slices.DeleteFunc(recent, func(it hub.Item) bool {
+					return a.browserHubItemMode(it) == modeHome // a removed source's item
+				})
+				if len(recent) > 6 {
+					recent = recent[:6]
+				}
+				if len(recent) > 0 {
 					ui.Column(c.Key("browser-newtab-recent-sec")).Width(gridW).Gap(10).Children(func() {
 						ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 							ui.Text(c, tl("最近观看与阅读")).FontSize(13).FontWeight(boldWeight(600)).TextColor(pal.muted).Grow(1)
@@ -392,7 +401,7 @@ func (a *app) browserNewTabView(c *ui.Context) {
 								srcColor := a.hubSourceColor(it.Source)
 								meta, ep := hubItemEpisode(it)
 								if it.Episode > 0 && it.ContentKind != "movie" {
-									ep = pluginFirstNonEmpty(ep, fmt.Sprintf("EP %d", it.Episode))
+									ep = browserFirstNonEmpty(ep, fmt.Sprintf("EP %d", it.Episode))
 									if meta != "" {
 										meta = meta + " · " + ep
 									} else {

@@ -1,15 +1,10 @@
 package app
 
 import (
-	"context"
 	"math"
 	"path/filepath"
 	"testing"
 	"time"
-
-	"douyin/internal/hg"
-	livepkg "douyin/internal/live"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -148,9 +143,9 @@ func TestWheelZoomSettingsPersist(t *testing.T) {
 	tt := newTester(a)
 	a.openSettings(settingsLook)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "Ctrl + 鼠标滚轮缩放界面开关")
+	clickScrolledDrain(t, a, tt, "Ctrl + 鼠标滚轮缩放界面开关")
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "5%")
+	clickScrolledDrain(t, a, tt, "5%")
 	tt.Frame()
 	if !a.wheelZoom || a.wheelZoomStepPct() != 5 {
 		t.Fatalf("after settings: on %v, step %d", a.wheelZoom, a.wheelZoomStepPct())
@@ -173,56 +168,3 @@ func TestWheelZoomSettingsPersist(t *testing.T) {
 	flushTestSettings(t, next)
 }
 
-// #965: over 红果's picture Ctrl + wheel zooms the window instead of going
-// to another episode, and over 聚合直播's room instead of zooming the room's
-// picture (#933).
-func TestWheelZoomOverPlayers(t *testing.T) {
-	t.Parallel()
-	t.Run("hongguo", func(t *testing.T) {
-		t.Parallel()
-		svc := &playerStubHGService{
-			resolveFn: func(_ context.Context, epID string) (hg.Playback, error) {
-				return hg.Playback{
-					EpisodeID: epID,
-					Duration:  time.Minute,
-					ExpiresAt: time.Now().Add(10 * time.Minute),
-					Streams:   []hg.Stream{{Definition: "720p", Codec: "h264", URL: "https://cdn.example/" + epID + ".mp4", Height: 720}},
-				}, nil
-			},
-		}
-		a, tt, _, _ := newHGPlayerTestEnv(t, svc, time.Minute)
-		a.wheelZoom = true
-		a.switchMode(modeHongguo)
-		tt.Frame()
-		eps := []hg.Episode{{ID: "ep-1", Index: 1, Duration: time.Minute}, {ID: "ep-2", Index: 2, Duration: time.Minute}}
-		a.hgOpenPlayer(hg.Series{ID: "ser-965", Title: "缩放剧", EpisodeCount: len(eps)}, eps, 0)
-		waitUntil(t, a, tt, "ep-1 ready", func() bool {
-			return a.hg.player != nil && a.hg.player.pl.vp != nil && !a.hg.player.loading
-		})
-		full, ok := tt.Find("全屏")
-		if !ok {
-			t.Fatalf("no 全屏 button: %q", tt.Texts())
-		}
-		tt.HoldModifiers(ui.Ctrl)
-		tt.Wheel(full.X-200, full.Y-150, 0, 120)
-		tt.Frame()
-		if !zoomIs(a.zoomScale(), 0.9) || a.hg.player.epIdx != 0 {
-			t.Fatalf("Ctrl+wheel down on the picture: zoom %v, episode %d", a.zoomScale(), a.hg.player.epIdx)
-		}
-	})
-	t.Run("live", func(t *testing.T) {
-		env := newMyLiveTestEnv(t)
-		env.a.wheelZoom = true
-		env.a.switchMode(modeLive)
-		env.a.liveSetLayout(liveLayout1x1)
-		env.a.liveOpenRoomInSlot(0, livepkg.PlatformHuya, "660965", "", "缩放直播", "虎牙主播", "")
-		env.settle()
-		env.tt.HoldModifiers(ui.Ctrl)
-		env.tt.Wheel(640, 360, 0, -120)
-		env.tt.Frame()
-		cell := env.a.ensureLive().cells[0]
-		if !zoomIs(env.a.zoomScale(), 1.1) || cell.zoom.zoomed() {
-			t.Fatalf("Ctrl+wheel up on the room: window zoom %v, room zoomed %v", env.a.zoomScale(), cell.zoom.zoomed())
-		}
-	})
-}

@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -18,7 +17,6 @@ func TestWindowKeysDefaultsAndSettingsGroup1254(t *testing.T) {
 		actModeGroup3:     {{ui.Cmd, ui.Key3}},
 		actModeGroup4:     {{ui.Cmd, ui.Key4}},
 		actModeGroup5:     {{ui.Cmd, ui.Key5}},
-		actModeGroup6:     {{ui.Cmd, ui.Key6}},
 		actWindowPin:      {{ui.Cmd | ui.Shift, ui.KeyT}},
 		actSeeThroughDown: {{ui.Cmd | ui.Shift, ui.KeyBracketLeft}},
 		actSeeThroughUp:   {{ui.Cmd | ui.Shift, ui.KeyBracketRight}},
@@ -55,7 +53,7 @@ func TestWindowKeysDefaultsAndSettingsGroup1254(t *testing.T) {
 			t.Fatalf("窗口 group missing customizable action %s", keyActions[id].id)
 		}
 	}
-	for _, k := range []ui.Key{ui.Key7, ui.Key8, ui.Key9} {
+	for _, k := range []ui.Key{ui.Key6, ui.Key7, ui.Key8, ui.Key9} {
 		if what, ok := reservedKey(keyCombo{ui.Cmd, k}); ok {
 			t.Fatalf("Cmd+%v still reserved as %q", k, what)
 		}

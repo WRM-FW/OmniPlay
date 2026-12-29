@@ -6,9 +6,7 @@ import (
 	"image/draw"
 	"testing"
 	"time"
-
 	"douyin/internal/bili"
-
 	"github.com/egoist/mygo/ui"
 )
 

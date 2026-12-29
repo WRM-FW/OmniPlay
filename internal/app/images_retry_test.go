@@ -7,14 +7,9 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
-	"strings"
-	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"douyin/internal/plugin"
-	"github.com/egoist/mygo/ui"
 )
 
 // A formula in a 知乎 answer, cut down from what www.zhihu.com/equation sends.
@@ -121,83 +116,6 @@ func TestPictureRetries(t *testing.T) {
 			})
 		})
 	}
-}
-
-// 知乎's answers, read on the page and in the viewer: a formula shows at about
-// its size, and a picture that does not load says so and is a press away.
-func TestAnswerPicturesFailAndRetry(t *testing.T) {
-	var asked atomic.Int32
-	var works atomic.Bool
-	raw := testPNGBytes(t, 640, 480)
-	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 64)})
-	p := &pluginApp{id: "zhihu"}
-	p.img = newImages(func(u string) ([]byte, error) {
-		if strings.Contains(u, "equation") {
-			return []byte(formulaSVG), nil
-		}
-		asked.Add(1)
-		if works.Load() {
-			return raw, nil
-		}
-		return nil, errors.New("plugin zhihu image http 403")
-	}, a.post)
-	const pic = "https://pic1.zhimg.com/v2-1.jpg"
-	ch := &plugin.ChapterContent{Paragraphs: []string{"难道", "", "不是？", ""}, Images: []plugin.ChapterImage{
-		{Index: 1, URL: "https://www.zhihu.com/equation?tex=x"}, {Index: 3, URL: pic, Ratio: 0.75},
-	}}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(700).Children(func() { a.pluginFeedChapterContent(c, p, "answer", ch, 700) })
-		a.picViewerDialog(c)
-	}, 900, 900)
-	settle := func(what string, done func() bool) {
-		t.Helper()
-		for range 200 {
-			tt.Frame()
-			if done() {
-				return
-			}
-			select {
-			case fn := <-a.posted:
-				fn()
-			case <-time.After(10 * time.Millisecond):
-			}
-		}
-		t.Fatalf("no %s: %q", what, tt.Texts())
-	}
-	const failed = "图片加载失败，点击重试"
-	settle("failure said", func() bool { return tt.HasText(failed) })
-	settle("formula", func() bool { return p.img.m["https://www.zhihu.com/equation?tex=x"].bmp != nil })
-	tt.Frame()
-	if r, ok := tt.Find("查看图片 1/2"); !ok || r.W > 100 || r.H > 200 {
-		t.Fatalf("the formula takes %vx%v, %v", r.W, r.H, ok)
-	}
-
-	click := func(what string) {
-		t.Helper()
-		if err := tt.Click(what); err != nil {
-			t.Fatal(err)
-		}
-	}
-	const second = "查看图片 2/2"
-	click(second)
-	if a.picViewer.open {
-		t.Fatal("the press opened a picture that is not there")
-	}
-	settle("second try", func() bool { return asked.Load() == 2 && tt.HasText(failed) })
-
-	works.Store(true)
-	click(second)
-	settle("picture", func() bool { return p.img.m[pic].bmp != nil && !tt.HasText(failed) })
-
-	works.Store(false)
-	click(second)
-	if !a.picViewer.open {
-		t.Fatal("a press on the loaded picture did not open it")
-	}
-	settle("failure in the viewer", func() bool { return tt.HasText(failed) })
-	works.Store(true)
-	click("切换图片缩放")
-	settle("the whole picture", func() bool { return p.img.m["@read:"+pic].bmp != nil && !tt.HasText(failed) })
 }
 
 // A phone's 24-megapixel photo, as r/Norway's galleries have, was refused.

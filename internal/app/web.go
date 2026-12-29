@@ -12,10 +12,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
 )
 
@@ -956,7 +954,6 @@ func (a *app) finishLogin(gen int, confirmed bool) {
 		dmLoginChanged(a)
 		a.toast = "已登录"
 		a.loadAccount()
-		a.liveReloadPlatformCells("douyin")
 		go a.c.RefreshGuard()
 	})
 }

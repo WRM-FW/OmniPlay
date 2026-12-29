@@ -62,7 +62,6 @@ func (k browserWheelKey) held(mods ui.Modifiers) bool {
 
 func init() {
 	for zh, en := range map[string]string{
-		"漫画滚轮缩放已使用 Ctrl，请选 Alt、Shift 或先关闭漫画滚轮缩放": "Comic zoom uses Ctrl. Choose Alt or Shift, or turn off comic zoom first.",
 
 		"修饰键 + 鼠标滚轮切换标签页": "Modifier + Mouse Wheel Switches Tabs",
 		"按住所选按键滚动滚轮切到相邻标签页：向下滚切到右侧下一个，向上滚切到左侧上一个": "Hold the chosen key and turn the wheel to switch to a neighboring tab: down for the next tab to the right, up for the previous one to the left",
@@ -132,7 +131,7 @@ func (a *app) browserWheelSwitch(ev ui.InputEvent, overTabBar bool) bool {
 // 浏览器标签页模式 in 设置.
 func (a *app) browserWheelSwitchRows(s *settingsUI) {
 	c := s.c
-	note := onOff(a.comicWheelZoom, "漫画滚轮缩放已使用 Ctrl，请选 Alt、Shift 或先关闭漫画滚轮缩放", "按住所选按键滚动滚轮切到相邻标签页：向下滚切到右侧下一个，向上滚切到左侧上一个")
+	note := "按住所选按键滚动滚轮切到相邻标签页：向下滚切到右侧下一个，向上滚切到左侧上一个"
 	s.row("修饰键 + 鼠标滚轮切换标签页", note, func() {
 		cur := browserWheelKeys[0].label
 		opts := make([]string, len(browserWheelKeys))
@@ -144,7 +143,7 @@ func (a *app) browserWheelSwitchRows(s *settingsUI) {
 		}
 		s.seg("browserWheelSwitchKey", "修饰键 + 鼠标滚轮切换标签页选择", cur, opts, func(v string) {
 			for _, k := range browserWheelKeys {
-				if k.label == v && !(k.key == browserWheelCtrl && a.comicWheelZoom) {
+				if k.label == v {
 					a.browser.wheelKey = k.key
 				}
 			}

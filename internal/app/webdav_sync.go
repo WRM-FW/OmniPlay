@@ -13,25 +13,22 @@ import (
 	"strings"
 	"time"
 
-	"douyin/internal/comic"
-	"douyin/internal/companion"
 	"douyin/internal/davsync"
 	"douyin/internal/dy"
 	"douyin/internal/securestore"
-	"douyin/internal/xm"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
 const (
-	webdavSyncFresh = 10 * time.Minute // as in internal/core
+	webdavSyncFresh = 10 * time.Minute
 	jianguoyunURL   = "https://dav.jianguoyun.com/dav/"
 	jianguoyunHelp  = "https://help.jianguoyun.com/?p=2064"
 )
 
-// webdavSync keeps this computer and the WebDAV folder the same on its own,
-// as the phone and TV do (core.webdavSync). The first window has it.
+// webdavSync keeps this computer and the WebDAV folder the same on its
+// own. The first window has it.
 type webdavSync struct {
 	syncer davsync.Syncer
 	auto   *davsync.Auto
@@ -74,12 +71,10 @@ func (a *app) webdavSyncRun(s *webdavSync, force bool) error {
 }
 
 func (a *app) webdavSyncSets(force bool) []davsync.Set {
-	var fanqie bool
-	a.call(func() { fanqie = a.fq != nil && a.fq.svc != nil })
 	logins := davsync.LoginSet(func(ctx context.Context) ([]davsync.File, error) {
-		var ids []string
-		a.call(func() { ids = a.pluginIDs() })
-		return a.syncedLogins(ctx, ids, fanqie)
+		var files []davsync.File
+		a.call(func() { files = a.syncedLogins() })
+		return files, nil
 	}, func(_ context.Context, files []davsync.File) (err error) {
 		a.call(func() {
 			// Taking a login in closes its mode, and the video in play.
@@ -87,38 +82,34 @@ func (a *app) webdavSyncSets(force bool) []davsync.Set {
 				err = davsync.ErrLater
 				return
 			}
-			_, _, _, _, err = a.importPCCompanionFilesWithCleanup(files, pcCompanionSettings{}, nil, false, false)
+			err = a.importSessionFiles(files)
 		})
 		return err
 	})
-	logins.Takes = func(key string) bool {
-		// Its session is in the system's keychain, which is not to be asked
-		// in the background: until MyFanqie is open, nothing tells what is here.
-		return davsync.IsAccountPath(key) && (key != companionFanqieSessionPath || fanqie)
-	}
+	// Only the four platforms' sessions sync; a folder written before the
+	// OmniPlay trim may hold other modes' logins, which are left alone.
+	logins.Takes = isSessionVaultAllowedPath
 	return append([]davsync.Set{logins, a.webdavSettingsSet()}, davsync.DocSets(filepath.Dir(a.settingsFile), a.editSyncDoc)...)
 }
 
-// syncedLogins are this computer's logins as a paired TV would get them,
-// MyFanqie's only with fanqie. Douyin accounts that came from other devices
-// have no page here to be signed in on; they are kept in dy.LoginsFile and
-// go along.
-func (a *app) syncedLogins(ctx context.Context, pluginIDs []string, fanqie bool) ([]davsync.File, error) {
-	exp, err := companionExportParts(ctx, []string{companion.PartSessions}, pluginIDs, fanqie)
-	if err != nil {
-		return nil, err
-	}
+// syncedLogins are this computer's four-platform logins. Douyin accounts
+// that came from other devices have no page here to be signed in on; they
+// are kept in dy.LoginsFile and go along, merged so none is dropped.
+func (a *app) syncedLogins() []davsync.File {
+	files := a.collectSessionFiles()
 	raw, err := securestore.ReadFile(filepath.Join(filepath.Dir(a.settingsFile), dy.LoginsFile))
 	if err != nil {
-		return exp.Files, nil
+		return files
 	}
 	const rel = "Douyin/" + dy.LoginsFile
-	i := slices.IndexFunc(exp.Files, func(f davsync.File) bool { return f.Path == rel })
+	i := slices.IndexFunc(files, func(f davsync.File) bool { return f.Path == rel })
 	if i < 0 {
-		return append(exp.Files, davsync.File{Path: rel, Data: raw}), nil
+		return append(files, davsync.File{Path: rel, Data: raw})
 	}
-	exp.Files[i].Data, err = json.Marshal(dy.MergeLogins(dy.ParseLogins(raw), dy.ParseLogins(exp.Files[i].Data)))
-	return exp.Files, err
+	if merged, err := json.Marshal(dy.MergeLogins(dy.ParseLogins(raw), dy.ParseLogins(files[i].Data))); err == nil {
+		files[i].Data = merged
+	}
+	return files
 }
 
 // editSyncDoc edits a data file on the main thread, through the mode that has
@@ -139,28 +130,8 @@ func (a *app) editSyncDoc(_ context.Context, rel string, edit func([]byte) []byt
 }
 
 func (a *app) editDoc(rel string, edit func([]byte) []byte) error {
-	name := path.Base(rel)
-	switch {
-	case rel == davsync.HubDoc:
+	if rel == davsync.HubDoc {
 		return a.hub.Rewrite(edit)
-	case strings.HasPrefix(name, "tvbox-") && a.tv != nil && a.tv.store != nil:
-		return a.tv.store.Rewrite(name, edit)
-	case rel == "Douyin/"+liveFollowsFile && a.ml != nil && a.ml.follows != nil:
-		return a.ml.follows.Rewrite(edit)
-	case name == "fanqie-shelf.json" && a.fq != nil && a.fq.svc != nil:
-		return a.fq.svc.RewriteShelf(edit)
-	case name == "ximalaya-subs.json" && a.xm != nil:
-		if c, ok := a.xm.svc.(*xm.Client); ok {
-			return c.RewriteSubs(edit)
-		}
-	case (name == "comic-shelf.json" || name == "comic-progress.json") && a.pluginReg != nil:
-		if p, ok := a.pluginReg.Loaded("comic").(comic.ManagerProvider); ok {
-			return p.ComicManager().Rewrite(name, edit)
-		}
-	case strings.HasSuffix(name, "-history.json"):
-		if p := a.plugins[strings.TrimSuffix(name, "-history.json")]; p != nil && p.hist != nil {
-			return p.hist.Rewrite(edit)
-		}
 	}
 	file := filepath.Join(filepath.Dir(a.settingsFile), filepath.FromSlash(strings.TrimPrefix(rel, "Douyin/")))
 	b, err := securestore.ReadFile(file)
@@ -178,15 +149,6 @@ func (a *app) showSyncedDoc(rel string) {
 	switch path.Base(rel) {
 	case davsync.HubDoc:
 		a.hubRev++
-		a.hgTakeSyncedHistory()
-	case "fanqie-shelf.json":
-		if a.fq != nil {
-			a.fq.reloadLocal()
-		}
-	case "ximalaya-subs.json":
-		if a.xm != nil {
-			a.xm.subsLoaded = false
-		}
 	case "dislike-filter.json":
 		a.biliReloadFilter()
 	}
@@ -195,12 +157,12 @@ func (a *app) showSyncedDoc(rel string) {
 // localSettings are the settings of this computer alone, beside those a backup
 // leaves out (keepLocal): its windows, tabs, sound and screen.
 var localSettings = []string{
-	"mode", "windowBounds", "liveWindowSize", "biliWindowSize", "uiScale", "volume", "muted", "incognito",
+	"mode", "windowBounds", "biliWindowSize", "uiScale", "volume", "muted", "incognito",
 	"incognitoSources", "softwareRender", "fullScreenMaximized", "channelUses",
 	"browserSavedTabs", "browserSavedGroups", "browserSavedActive", "browserSavedWindows",
 }
 
-// sharedSettings mean the same on the phone and TV (core's sharedSettings).
+// sharedSettings mean the same on every computer.
 var sharedSettings = []string{"danmakuBlock", "tiktokRegion"}
 
 // syncedSettings is s member by member, as settings.json has it.
@@ -342,7 +304,7 @@ func (a *app) webdavSyncRows(c *ui.Context, row func(string, string, func()), bu
 			status = fmt.Sprintf(tl("上次同步 %s · 上传 %d / 拉取 %d"), st.At.Local().Format("01-02 15:04"), st.Up, st.Down)
 		}
 	}
-	row("坚果云 / WebDAV 自动同步", "启动、切回窗口和内容变动后自动比对，只传有变化的部分：登录账号（含抖音）、观看记录、收藏、书架和设置，全部用账号口令加密。电脑、手机和电视填同一个地址和口令", func() {
+	row("坚果云 / WebDAV 自动同步", "启动、切回窗口和内容变动后自动比对，只传有变化的部分：四平台登录账号、观看记录、收藏和设置，全部用账号口令加密。每台电脑填同一个地址和口令", func() {
 		on := b.dav.AutoSync
 		if ui.Switch(c.Key("davAutoSync"), &on).Label(tl("自动同步开关")).Changed() {
 			a.setAutoSync(on)

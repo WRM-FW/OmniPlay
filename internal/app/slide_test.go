@@ -1,17 +1,12 @@
 package app
 
 import (
-	"context"
 	"image"
 	"image/color"
 	"path/filepath"
 	"testing"
-	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
-	"douyin/internal/hg"
 )
 
 // solidCover is a portrait cover all in c.
@@ -62,39 +57,6 @@ func TestStepSlides(t *testing.T) {
 	}
 	if c := at(140); !isBlue(c) {
 		t.Fatalf("after the slide the top shows %v, want the blue cover", c)
-	}
-}
-
-// Hongguo's next episode slides in as the feed's next video does.
-func TestHGStepEpisodeSlides(t *testing.T) {
-	t.Parallel()
-	svc := &playerStubHGService{resolveFn: func(_ context.Context, epID string) (hg.Playback, error) {
-		return hg.Playback{EpisodeID: epID, Duration: time.Minute, ExpiresAt: time.Now().Add(time.Hour),
-			Streams: []hg.Stream{{Definition: "720p", Codec: "h264", URL: "https://cdn.example/" + epID + ".mp4", Height: 720}}}, nil
-	}}
-	a, tt, _, _ := newHGPlayerTestEnv(t, svc, time.Minute)
-	a.switchMode(modeHongguo)
-	tt.Frame()
-	a.hg.img.m["red"] = solidCover(red)
-	a.hg.img.m["blue"] = solidCover(blue)
-	a.hgOpenPlayer(hg.Series{ID: "s", Title: "滑动剧", EpisodeCount: 2},
-		[]hg.Episode{{ID: "e1", Index: 1, CoverURL: "red"}, {ID: "e2", Index: 2, CoverURL: "blue"}}, 0)
-	tt.Frame()
-	at := func(y int) color.RGBA { return tt.Image().RGBAAt(300, y) } // the stage's left, over the cover
-
-	tt.Key(0, ui.KeyDown)
-	tt.Frame()
-	tt.Advance(slideTime / 3)
-	if top, bottom := at(150), at(500); !isRed(top) || !isBlue(bottom) {
-		t.Fatalf("mid slide: top %v, bottom %v; want episode 1's red cover leaving above episode 2's blue one", top, bottom)
-	}
-	if a.hg.player.epIdx != 1 {
-		t.Fatalf("stepped to episode index %d, want 1", a.hg.player.epIdx)
-	}
-	tt.Advance(slideTime)
-	tt.Frame()
-	if a.slide != nil {
-		t.Fatal("the slide did not end")
 	}
 }
 

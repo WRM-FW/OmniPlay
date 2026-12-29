@@ -5,11 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"douyin/internal/bili"
 	"douyin/internal/hub"
-	livepkg "douyin/internal/live"
-	"github.com/egoist/mygo/ui"
 )
 
 func checkModeView(t *testing.T, a *app, mode appMode, full, theater bool) {
@@ -19,78 +16,11 @@ func checkModeView(t *testing.T, a *app, mode appMode, full, theater bool) {
 	}
 }
 
-func TestModeMemoryDouyinHongguo(t *testing.T) {
-	t.Parallel()
-	a, tt := edgeHGPlaying(t)
-	hp := a.hg.player
-	hp.pl.vp.(*fakeHGVideoPlayer).setPos(37 * time.Second)
-	a.hgTogglePlay()
-	a.switchMode(modeDouyin)
-	p := stub("视频", 2)
-	p.idx = 1
-	a.pages = append(a.pages, p)
-	s := p.list[1]
-	s.v.ID = "second"
-	ready(t, s)
-	s.dec = &paced{}
-	s.dec.done.Store(int64(23 * time.Second))
-	a.paused = true
-	a.setFullScreen(true)
-	a.switchMode(modeHongguo)
-	checkModeView(t, a, modeHongguo, false, false)
-	if s.vp != nil {
-		t.Fatal("Douyin player still open")
-	}
-	waitUntil(t, a, tt, "Hongguo reopened", func() bool { return hp.pl.vp != nil })
-	if !hp.paused || hp.pl.vp.Playing() || hp.currentPos() != 37*time.Second {
-		t.Fatalf("Hongguo returned paused=%v at %v", hp.paused, hp.currentPos())
-	}
-	a.switchMode(modeDouyin)
-	checkModeView(t, a, modeDouyin, true, true)
-	if a.cur() != p || p.list[p.idx].v.ID != "second" || s.at() != 23*time.Second || !a.paused || hp.pl.vp != nil {
-		t.Fatal("lost Douyin page, selection, position or pause, or Hongguo still open")
-	}
-	a.switchMode(modeHongguo)
-	a.theaterPrev = true
-	a.setFullScreen(true)
-	a.switchMode(modeDouyin)
-	checkModeView(t, a, modeDouyin, true, true)
-	if a.theaterPrev {
-		t.Fatal("inherited Hongguo's fullscreen toggle destination")
-	}
-	a.switchMode(modeHongguo)
-	checkModeView(t, a, modeHongguo, true, true)
-	if !a.theaterPrev {
-		t.Fatal("lost Hongguo's theater before fullscreen")
-	}
-}
-
-func TestModeMemoryEdgeAndShortcut(t *testing.T) {
-	t.Parallel()
-	a, tt := edgeHGPlaying(t)
-	a.setFullScreen(true)
-	settleEdge(tt)
-	edgeOut(tt)
-	restOn(t, tt, "其他模式")
-	if err := tt.Click("切换到 " + a.modeTitle(modeDouyin)); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	checkModeView(t, a, modeDouyin, false, false)
-	a.setFullScreen(true)
-	tt.Key(ui.Cmd, ui.Key2)
-	tt.Frame()
-	checkModeView(t, a, modeHongguo, true, true)
-	tt.Key(ui.Cmd, ui.Key1)
-	tt.Frame()
-	checkModeView(t, a, modeDouyin, true, true)
-}
-
 func TestModeMemoryTheaterAndFullscreen(t *testing.T) {
 	t.Parallel()
 	a, tt, _ := ytPlayerHarness(t, filepath.Join(t.TempDir(), "settings.json"), nil, nil)
 	yp := ytOpenAndWait(t, a, tt, "first")
-	yp.pl.vp.(*fakeHGVideoPlayer).setPos(12 * time.Second)
+	yp.pl.vp.(*fakeVideoPlayer).setPos(12 * time.Second)
 	a.ytTogglePlay()
 	a.setFullScreen(true)
 	a.switchMode(modeDouyin)
@@ -146,98 +76,6 @@ func TestModeMemoryShortFeeds(t *testing.T) {
 	checkModeView(t, a, modeDouyin, false, false)
 }
 
-func TestModeMemoryPluginIDs(t *testing.T) {
-	t.Parallel()
-	a := newPluginTestEnv(t).a
-	one, two := pluginMode("memory-one"), pluginMode("memory-two")
-	a.plugins = map[string]*pluginApp{}
-	for _, m := range []appMode{one, two} {
-		a.plugins[m.pluginID()] = &pluginApp{id: m.pluginID(), stack: []*pluginPage{{kind: pluginPagePlayer}}, player: &pluginPlayer{}}
-	}
-	a.switchMode(one)
-	a.setFullScreen(true)
-	a.switchMode(two)
-	checkModeView(t, a, two, false, false)
-	a.theater = true
-	a.switchMode(one)
-	checkModeView(t, a, one, true, true)
-	a.switchMode(two)
-	checkModeView(t, a, two, false, true)
-	a.plugins[one.pluginID()].player = nil
-	a.switchMode(one)
-	checkModeView(t, a, one, false, false)
-}
-
-func TestModeMemoryBrowseAndSplit(t *testing.T) {
-	t.Parallel()
-	a, _ := edgeHGPlaying(t)
-	a.setFullScreen(true)
-	a.switchMode(modeDouyin)
-	a.split.on = true
-	a.split.setSide(modeHongguo)
-	a.splitSwap()
-	checkModeView(t, a, modeHongguo, false, false)
-	if a.split.side != modeNone || a.hg.player == nil {
-		t.Fatal("split swap lost the player or pinned Douyin")
-	}
-	a.splitClose()
-	a.switchMode(modeDouyin)
-	a.setFullScreen(true)
-	a.switchMode(modeHongguo)
-	a.feed.grid = true
-	a.switchMode(modeDouyin)
-	checkModeView(t, a, modeDouyin, false, false)
-}
-
-func TestModeMemoryRenrenTVAndNonVideoModes(t *testing.T) {
-	t.Parallel()
-	a := withRoots(&app{
-		pages: []*page{stub("推荐", 1)},
-		rr:    &rrApp{stack: []*rrPage{{kind: rrPagePlayer}}, player: &rrPlayer{}},
-		tv:    &tvApp{stack: []*tvPage{{kind: tvPageLive}}, player: &tvPlayer{live: true}},
-		fq:    &fqApp{},
-		xm:    &xmApp{},
-	})
-	a.switchMode(modeRenren)
-	a.theater = true
-	a.switchMode(modeTVBox)
-	checkModeView(t, a, modeTVBox, false, false)
-	a.setFullScreen(true)
-	for _, m := range []appMode{modeFanqie, modeXimalaya} {
-		a.switchMode(m)
-		checkModeView(t, a, m, false, false)
-		a.setFullScreen(true)
-		a.switchMode(modeRenren)
-		checkModeView(t, a, modeRenren, false, true)
-		a.switchMode(modeTVBox)
-		checkModeView(t, a, modeTVBox, true, true)
-		a.switchMode(m)
-		checkModeView(t, a, m, false, false)
-		a.switchMode(modeTVBox)
-	}
-}
-
-func TestModeMemoryLiveGrid(t *testing.T) {
-	t.Parallel()
-	env := newMyLiveTestEnv(t)
-	a := env.a
-	a.switchMode(modeLive)
-	a.liveSetLayout(liveLayout2x2)
-	a.liveOpenRoomInSlot(1, livepkg.PlatformHuya, "660000", "", "直播", "主播", "")
-	env.settle()
-	a.liveToggleFullScreen(1)
-	a.switchMode(modeDouyin)
-	a.switchMode(modeLive)
-	checkModeView(t, a, modeLive, true, true)
-	if a.ml.maximizedSlot != 1 {
-		t.Fatal("lost maximized live cell")
-	}
-	a.liveExitFullScreen()
-	if a.ml.maximizedSlot != -1 {
-		t.Fatal("leaving fullscreen did not restore the grid")
-	}
-}
-
 func TestModeMemoryBiliLiveAndLocal(t *testing.T) {
 	t.Parallel()
 	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
@@ -260,7 +98,7 @@ func TestModeMemoryBiliLiveAndLocal(t *testing.T) {
 	a.biliPlayLocalFile(path, "offline", "", "local")
 	bp := a.bili.player
 	waitUntil(t, a, tt, "local playing", func() bool { return bp.pl.vp != nil })
-	bp.pl.vp.(*fakeHGVideoPlayer).setPos(18 * time.Second)
+	bp.pl.vp.(*fakeVideoPlayer).setPos(18 * time.Second)
 	a.biliTogglePlay()
 	a.setFullScreen(true)
 	a.switchMode(modeDouyin)

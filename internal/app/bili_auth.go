@@ -17,11 +17,9 @@ import (
 	"strings"
 	"sync"
 	"time"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	qrcode "github.com/skip2/go-qrcode"
-
 	"douyin/internal/bili"
 	"douyin/internal/securestore"
 )
@@ -604,9 +602,6 @@ func (a *app) biliStartQRFlow(appAuth bool) {
 		if a.bili != b || b.qrGen != gen {
 			return false
 		}
-		if !appAuth && a.liveBiliQRActive() {
-			return true
-		}
 		wantTab := biliAuthTabQR
 		if appAuth {
 			wantTab = biliAuthTabAppQR
@@ -983,7 +978,6 @@ func (a *app) biliResetAccountViews(b *biliApp) {
 			l.reset()
 		}
 	}
-	a.liveReloadPlatformCells("bilibili")
 
 	for _, p := range b.stack {
 		if p.post != nil {

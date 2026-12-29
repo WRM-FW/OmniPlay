@@ -2,7 +2,6 @@ package app
 
 import (
 	"testing"
-
 	"github.com/MoeForge/moejs"
 )
 

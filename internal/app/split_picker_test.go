@@ -7,56 +7,47 @@ import (
 	"os"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
-	"douyin/internal/hg"
 	"douyin/internal/hub"
 )
 
-// newSplitPickerEnv is 抖音 in the main pane with 红果 beside it playing
-// nothing: its home offers 推荐的剧, its log remembers 看过的剧, and a search
-// finds 搜到的剧. dyCanceled reports whether 抖音's video was let go.
-func newSplitPickerEnv(t *testing.T) (a *app, tt *ui.Tester, svc *playerStubHGService, streams func() []openedStreamRecord, dyCanceled func() bool) {
+// newSplitPickerEnv is 抖音 in the main pane with B站 beside it playing
+// nothing: its home offers 推荐的视频, its log remembers 看过的视频, and a
+// search finds 搜到的视频. dyCanceled reports whether 抖音's video was let go.
+func newSplitPickerEnv(t *testing.T) (a *app, tt *ui.Tester, svc *stubBiliService, opened *biliOpenedPlayers, dyCanceled func() bool) {
 	t.Helper()
 	const dur = 120 * time.Second
-	svc = &playerStubHGService{
-		stubHGService: stubHGService{
-			discoverFn: func(context.Context, string, string) (hg.Page[hg.Series], error) {
-				return hg.Page[hg.Series]{Items: []hg.Series{{ID: "ser-feed", Title: "推荐的剧"}}}, nil
-			},
-			searchFn: func(_ context.Context, q, _ string, _ hg.SearchFilter) (hg.Page[hg.Series], error) {
-				return hg.Page[hg.Series]{Items: []hg.Series{{ID: "ser-found", Title: "搜到的剧"}}}, nil
-			},
-			episodesFn: func(_ context.Context, id string) ([]hg.Episode, error) {
-				return []hg.Episode{{ID: id + "-1", Index: 1, Duration: dur}, {ID: id + "-2", Index: 2, Duration: dur}}, nil
-			},
+	svc = &stubBiliService{
+		recommendFn: func(context.Context, int) ([]bili.Video, error) {
+			return []bili.Video{{AID: 100, BVID: "BV1feed00001", CID: 1001, Title: "推荐的视频", Duration: dur,
+				Owner: bili.Author{MID: 9, Name: "讲师甲"}}}, nil
 		},
-		resolveFn: func(_ context.Context, epID string) (hg.Playback, error) {
-			return hg.Playback{
-				EpisodeID: epID, Duration: dur, ExpiresAt: time.Now().Add(10 * time.Minute),
-				Streams: []hg.Stream{{Definition: "720p", Codec: "h264", URL: "https://cdn.example/" + epID + ".mp4", Height: 720}},
+		searchFn: func(_ context.Context, _ string, _ int) ([]bili.Video, bool, error) {
+			return []bili.Video{{AID: 101, BVID: "BV1found0001", CID: 1002, Title: "搜到的视频", Duration: dur,
+				Owner: bili.Author{MID: 9, Name: "讲师甲"}}}, false, nil
+		},
+		detailFn: func(_ context.Context, bvid string) (bili.VideoDetail, error) {
+			return bili.VideoDetail{
+				Video: bili.Video{AID: 100, BVID: bvid, CID: 1001, Title: "推荐的视频", Duration: dur,
+					Owner: bili.Author{MID: 9, Name: "讲师甲"}},
+				Pages: []bili.Page{{CID: 1001, Index: 1, Part: "正片", Duration: dur}},
 			}, nil
 		},
 	}
-	a, tt, opened, mu := newHGPlayerTestEnv(t, svc, dur)
+	a, tt, opened = newBiliTestApp(t, svc)
 	a.openHubLog()
-	a.recordItem(hub.Item{Source: hub.Hongguo, ID: "ser-seen", Title: "看过的剧", Episode: 2, Duration: dur, Progress: 30 * time.Second, WatchedAt: time.Now()})
+	a.recordItem(hub.Item{Source: hub.Bili, ID: "BVseen000001", Title: "看过的视频", Duration: dur, Progress: 30 * time.Second, WatchedAt: time.Now()})
 	canceled := false
 	a.pages[0].list[0].cancel = func() { canceled = true }
-	streams = func() []openedStreamRecord {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]openedStreamRecord(nil), *opened...)
-	}
 	tt.Frame()
 	a.splitOpen()
+	a.splitSetSide(modeBili)
 	tt.Frame()
-	if !a.split.on || a.split.side != modeHongguo || a.mode != modeDouyin {
+	if !a.split.on || a.split.side != modeBili || a.mode != modeDouyin {
 		t.Fatalf("分屏 from 抖音: on %v, side %v, main %v", a.split.on, a.split.side, a.mode)
 	}
-	return a, tt, svc, streams, func() bool { return canceled }
+	return a, tt, svc, opened, func() bool { return canceled }
 }
 
 func click(t *testing.T, tt *ui.Tester, label string) {
@@ -72,8 +63,8 @@ func click(t *testing.T, tt *ui.Tester, label string) {
 func TestSplitPickerFillsTheIdleSide(t *testing.T) {
 	t.Parallel()
 	a, tt, _, _, _ := newSplitPickerEnv(t)
-	waitUntil(t, a, tt, "红果's home beside", func() bool { return tt.HasText("推荐的剧") })
-	for _, s := range []string{"副栏搜索框", "最近观看", "看过的剧", "副栏模式"} {
+	waitUntil(t, a, tt, "B站's home beside", func() bool { return tt.HasText("推荐的视频") })
+	for _, s := range []string{"副栏搜索框", "最近观看", "看过的视频", "副栏模式"} {
 		if _, ok := tt.Find(s); !ok {
 			t.Fatalf("the idle side lacks %q: %q", s, tt.Texts())
 		}
@@ -82,11 +73,11 @@ func TestSplitPickerFillsTheIdleSide(t *testing.T) {
 }
 
 // The other modes for the side are in the menu under the side bar's name,
-// not a row of buttons over its picks: one click there puts B站 beside.
+// not a row of buttons over its picks: one click there puts YouTube beside.
 func TestSplitSideModeMenuPutsAModeBeside(t *testing.T) {
 	t.Parallel()
 	a, tt, _, _, _ := newSplitPickerEnv(t)
-	if tt.HasText("副栏看 MyBili") {
+	if tt.HasText("副栏看 YouTube") {
 		t.Fatalf("the side's modes show before their menu opens: %q", tt.Texts())
 	}
 	click(t, tt, "副栏模式")
@@ -95,9 +86,9 @@ func TestSplitSideModeMenuPutsAModeBeside(t *testing.T) {
 		tt.Frame()
 		a.split.menu = sideMenuMode
 	})
-	click(t, tt, "副栏看 MyBili")
-	if a.split.side != modeBili || a.mode != modeDouyin || a.split.menu != sideMenuNone || tt.HasText("副栏看 MyYouTube") {
-		t.Fatalf("副栏看 MyBili: side %v, main %v, menu %v, texts %q", a.split.side, a.mode, a.split.menu, tt.Texts())
+	click(t, tt, "副栏看 YouTube")
+	if a.split.side != modeYouTube || a.mode != modeDouyin || a.split.menu != sideMenuNone || tt.HasText("副栏看 YouTube") {
+		t.Fatalf("副栏看 YouTube: side %v, main %v, menu %v, texts %q", a.split.side, a.mode, a.split.menu, tt.Texts())
 	}
 }
 
@@ -145,36 +136,6 @@ func sameRow(t *testing.T, tt *ui.Tester, a, b string) bool {
 	return ra.Y == rb.Y && rb.X > ra.X+ra.W/2
 }
 
-// 红果's dramas beside are posters, several to a row, where they were rows
-// of letterboxed thumbnails; what was watched is a row of its own above.
-func TestSplitPickerShowsDramaPosters(t *testing.T) {
-	t.Parallel()
-	var feed []hg.Series
-	for i := range 9 {
-		feed = append(feed, hg.Series{ID: fmt.Sprintf("ser-%d", i), Title: fmt.Sprintf("剧 %d · 闪婚后豪门老公宠我上天", i), Actors: []string{"王格格"}, CoverURL: "poster:" + coverHues[i%len(coverHues)]})
-	}
-	svc := &playerStubHGService{stubHGService: stubHGService{
-		discoverFn: func(context.Context, string, string) (hg.Page[hg.Series], error) {
-			return hg.Page[hg.Series]{Items: feed}, nil
-		},
-	}}
-	a, tt, _, _ := newHGPlayerTestEnv(t, svc, time.Minute)
-	a.openHubLog()
-	for i := range 4 {
-		a.recordItem(hub.Item{Source: hub.Hongguo, ID: fmt.Sprintf("seen-%d", i), Title: fmt.Sprintf("看过 %d", i), Cover: "poster:" + coverHues[(i+5)%len(coverHues)],
-			Episode: 3 + i, Duration: time.Minute, Progress: 20 * time.Second, WatchedAt: time.Now()})
-	}
-	a.ensureHG().img.fetch = fakeCover
-	tt.Frame()
-	a.splitOpen()
-	waitUntil(t, a, tt, "posters beside", func() bool { return tt.HasText(feed[8].Title) })
-	waitUntil(t, a, tt, "the posters", func() bool { return coversIn(a.hg.img) })
-	shotThemes(t, a, tt, "split-picker-hongguo", nil)
-	if !sameRow(t, tt, feed[0].Title, feed[1].Title) || !sameRow(t, tt, "看过 3", "看过 2") {
-		t.Fatalf("the picks are not side by side: %q", tt.Texts())
-	}
-}
-
 // B站's videos beside are 16:9 covers two or more to a row.
 func TestSplitPickerShowsBiliCovers(t *testing.T) {
 	t.Parallel()
@@ -218,7 +179,7 @@ func TestSplitPickerSearchIsTheSides(t *testing.T) {
 		t.Fatalf("typed into the side: its query %q, the main's %q, 分屏 on %v, main %v", a.split.picker.query, a.query, a.split.on, a.mode)
 	}
 	tt.Key(0, ui.KeyEnter)
-	waitUntil(t, a, tt, "the side's results", func() bool { return tt.HasText("搜到的剧") })
+	waitUntil(t, a, tt, "the side's results", func() bool { return tt.HasText("搜到的视频") })
 	if a.mode != modeDouyin || a.query != "" {
 		t.Fatalf("after the side's search: main %v, its query %q", a.mode, a.query)
 	}
@@ -228,19 +189,19 @@ func TestSplitPickerSearchIsTheSides(t *testing.T) {
 // switches, and its video is not let go.
 func TestSplitPickerPlaysBesideDouyin(t *testing.T) {
 	t.Parallel()
-	a, tt, _, streams, dyCanceled := newSplitPickerEnv(t)
+	a, tt, _, opened, dyCanceled := newSplitPickerEnv(t)
 	prev := a.split.prev
-	waitUntil(t, a, tt, "红果's home beside", func() bool { return tt.HasText("推荐的剧") })
+	waitUntil(t, a, tt, "B站's home beside", func() bool { return tt.HasText("推荐的视频") })
 	click(t, tt, "推荐的剧")
 	waitUntil(t, a, tt, "the pick playing beside", func() bool {
-		return a.hg.player != nil && a.hg.player.pl.vp != nil && !a.hg.player.loading
+		return a.bili.player != nil && a.bili.player.pl.vp != nil && !a.bili.player.loading
 	})
 	tt.Frame()
-	if a.mode != modeDouyin || a.split.side != modeHongguo || a.split.prev != prev || dyCanceled() {
+	if a.mode != modeDouyin || a.split.side != modeBili || a.split.prev != prev || dyCanceled() {
 		t.Fatalf("the pick: main %v, side %v, prev %v→%v, 抖音 let go %v", a.mode, a.split.side, prev, a.split.prev, dyCanceled())
 	}
-	if s := streams(); len(s) != 1 || !s[0].player.Playing() || !tt.HasText("推荐的剧 · 第1集") || tt.HasText("副栏搜索框") {
-		t.Fatalf("the side after the pick: %d streams, texts %q", len(s), tt.Texts())
+	if opened.len() != 1 || !opened.at(0).Playing() || tt.HasText("副栏搜索框") {
+		t.Fatalf("the side after the pick: %d streams, texts %q", opened.len(), tt.Texts())
 	}
 }
 
@@ -248,10 +209,10 @@ func TestSplitPickerPlaysBesideDouyin(t *testing.T) {
 // the side's stream and 抖音 in the main pane play on throughout.
 func TestSplitSearchTogglesThePickerOverPlayback(t *testing.T) {
 	t.Parallel()
-	a, tt, _, streams, dyCanceled := newSplitPickerEnv(t)
-	a.splitPlay(hub.Item{Source: hub.Hongguo, ID: "ser-feed", Title: "推荐的剧"})
-	waitUntil(t, a, tt, "playing beside", func() bool { return a.hg.player != nil && a.hg.player.pl.vp != nil })
-	ep := streams()[0].player
+	a, tt, _, opened, dyCanceled := newSplitPickerEnv(t)
+	a.splitPlay(hub.Item{Source: hub.Bili, ID: "BV1feed00001", Title: "推荐的视频"})
+	waitUntil(t, a, tt, "playing beside", func() bool { return a.bili.player != nil && a.bili.player.pl.vp != nil })
+	ep := opened.at(0)
 	click(t, tt, "副栏搜索")
 	if !tt.HasText("副栏搜索框") || !tt.HasText("返回播放") {
 		t.Fatalf("副栏搜索 over playback shows %q", tt.Texts())
@@ -265,7 +226,7 @@ func TestSplitSearchTogglesThePickerOverPlayback(t *testing.T) {
 	if tt.HasText("副栏搜索框") {
 		t.Fatal("副栏搜索 twice left the picker open")
 	}
-	if a.mode != modeDouyin || a.split.side != modeHongguo || ep.closed || !ep.Playing() || dyCanceled() {
+	if a.mode != modeDouyin || a.split.side != modeBili || ep.closed || !ep.Playing() || dyCanceled() {
 		t.Fatalf("after the picker: main %v, side %v, side closed %v, playing %v, 抖音 let go %v", a.mode, a.split.side, ep.closed, ep.Playing(), dyCanceled())
 	}
 }
@@ -300,10 +261,10 @@ func TestSplitSideShowsWhyItDidNotOpen(t *testing.T) {
 // A click a quarter along the side's progress bar seeks its player there.
 func TestSplitSideSeekBarSeeks(t *testing.T) {
 	t.Parallel()
-	a, tt, _, streams, _ := newSplitPickerEnv(t)
-	a.splitPlay(hub.Item{Source: hub.Hongguo, ID: "ser-feed", Title: "推荐的剧"})
+	a, tt, _, opened, _ := newSplitPickerEnv(t)
+	a.splitPlay(hub.Item{Source: hub.Bili, ID: "BV1feed00001", Title: "推荐的视频"})
 	waitUntil(t, a, tt, "playing beside", func() bool {
-		return a.hg.player != nil && a.hg.player.pl.vp != nil && !a.hg.player.loading
+		return a.bili.player != nil && a.bili.player.pl.vp != nil && !a.bili.player.loading
 	})
 	tt.Frame()
 	shot(t, tt, "split-side-seek.png")
@@ -313,7 +274,7 @@ func TestSplitSideSeekBarSeeks(t *testing.T) {
 	}
 	tt.ClickAt(r.X+r.W/4, r.Y+r.H/2)
 	tt.Frame()
-	fp := streams()[0].player
+	fp := opened.at(0)
 	fp.mu.Lock()
 	seeks := append([]time.Duration(nil), fp.seeks...)
 	fp.mu.Unlock()

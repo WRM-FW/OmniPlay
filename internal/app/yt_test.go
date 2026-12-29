@@ -13,10 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/media"
 	"douyin/internal/yt"
 )
@@ -470,7 +468,7 @@ func TestYTDisplayRejectsHDRAndResumesWithSDR(t *testing.T) {
 					return ws.ServerABRURL, nil, nil
 				},
 				openYTStream: func(_ context.Context, _ string, opts media.StreamOptions, _ bool) (players, error) {
-					fp := &fakeHGVideoPlayer{opts: opts, dur: time.Minute}
+					fp := &fakeVideoPlayer{opts: opts, dur: time.Minute}
 					opened.add(fp)
 					if tc.duringOpen && opts.SABR.Video.Itag == 571 {
 						return players{vp: fp}, media.ErrNoCompatibleDisplayVideo
@@ -581,7 +579,7 @@ func TestYTDirectVideoURLOpensSABRPlayerWithSubtitlesAndChapters(t *testing.T) {
 			return strings.Replace(ws.ServerABRURL, "rawN", "solvedN", 1), []byte("po-token-bytes"), nil
 		},
 		openYTStream: func(_ context.Context, rawURL string, opts media.StreamOptions, _ bool) (players, error) {
-			fp := &fakeHGVideoPlayer{
+			fp := &fakeVideoPlayer{
 				url:    rawURL,
 				opts:   opts,
 				dur:    5 * time.Minute,
@@ -940,7 +938,7 @@ func TestYTWatchBelowStageScrollAndStageHeight(t *testing.T) {
 			if opts.SABR == nil || opts.SABR.OnSolveN == nil {
 				t.Errorf("expected OnSolveN wired on SABRSource")
 			}
-			return players{vp: &fakeHGVideoPlayer{url: rawURL, opts: opts, dur: 4 * time.Minute, volume: 1, speed: 1}}, nil
+			return players{vp: &fakeVideoPlayer{url: rawURL, opts: opts, dur: 4 * time.Minute, volume: 1, speed: 1}}, nil
 		},
 	})
 	tt := newTester(a)
@@ -1011,7 +1009,7 @@ func TestYTWatchBelowStageScrollAndStageHeight(t *testing.T) {
 // its bounds, which panicked, so every click and drag was dropped.
 func TestYTProgressBarClickSeeks(t *testing.T) {
 	t.Parallel()
-	var fp *fakeHGVideoPlayer
+	var fp *fakeVideoPlayer
 	svc := &stubYTService{
 		watchFn: func(_ context.Context, videoID string) (*yt.WatchSession, error) {
 			return &yt.WatchSession{
@@ -1035,7 +1033,7 @@ func TestYTProgressBarClickSeeks(t *testing.T) {
 			return ws.ServerABRURL, nil, nil
 		},
 		openYTStream: func(context.Context, string, media.StreamOptions, bool) (players, error) {
-			fp = &fakeHGVideoPlayer{dur: 1000 * time.Second, volume: 1, speed: 1}
+			fp = &fakeVideoPlayer{dur: 1000 * time.Second, volume: 1, speed: 1}
 			return players{vp: fp}, nil
 		},
 	})
@@ -1156,7 +1154,7 @@ func TestYTModalOpenCountsVerify(t *testing.T) {
 // a video waiting for its first picture shows none (its cover shows).
 func TestYTSeekShowsSpinnerUntilVideoPlaysOn(t *testing.T) {
 	t.Parallel()
-	var fp *fakeHGVideoPlayer
+	var fp *fakeVideoPlayer
 	svc := &stubYTService{
 		watchFn: func(_ context.Context, videoID string) (*yt.WatchSession, error) {
 			return &yt.WatchSession{
@@ -1178,7 +1176,7 @@ func TestYTSeekShowsSpinnerUntilVideoPlaysOn(t *testing.T) {
 			return ws.ServerABRURL, nil, nil
 		},
 		openYTStream: func(context.Context, string, media.StreamOptions, bool) (players, error) {
-			fp = &fakeHGVideoPlayer{dur: 1000 * time.Second, volume: 1, speed: 1}
+			fp = &fakeVideoPlayer{dur: 1000 * time.Second, volume: 1, speed: 1}
 			return players{vp: fp}, nil
 		},
 	})
@@ -1253,7 +1251,7 @@ func TestYTWatchStartsStreamBeforeDetailArrives(t *testing.T) {
 			return ws.ServerABRURL, nil, nil
 		},
 		openYTStream: func(context.Context, string, media.StreamOptions, bool) (players, error) {
-			return players{vp: &fakeHGVideoPlayer{dur: 120 * time.Second, volume: 1, speed: 1}}, nil
+			return players{vp: &fakeVideoPlayer{dur: 120 * time.Second, volume: 1, speed: 1}}, nil
 		},
 	})
 	tt := newTester(a)
@@ -1388,7 +1386,7 @@ func TestYTHoverPrefetchDebouncesConsumesOnceAndPreconnects(t *testing.T) {
 			return ws.ServerABRURL, nil, nil
 		},
 		openYTStream: func(context.Context, string, media.StreamOptions, bool) (players, error) {
-			return players{vp: &fakeHGVideoPlayer{dur: 120 * time.Second, volume: 1, speed: 1}}, nil
+			return players{vp: &fakeVideoPlayer{dur: 120 * time.Second, volume: 1, speed: 1}}, nil
 		},
 	})
 	tt := newTester(a)
@@ -1474,7 +1472,7 @@ func ytPlayerHarness(t *testing.T, settingsFile string, formats map[string][]yt.
 			if hold != nil {
 				hold(opts)
 			}
-			fp := &fakeHGVideoPlayer{opts: opts, dur: 10 * time.Minute}
+			fp := &fakeVideoPlayer{opts: opts, dur: 10 * time.Minute}
 			opened.add(fp)
 			return players{vp: fp}, nil
 		},
@@ -1656,7 +1654,7 @@ func TestYTDefaultQualityAndOneVideosOwn(t *testing.T) {
 	}
 	a.openModeSettings(modeYouTube)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "YouTube 固定画质")
+	clickScrolledDrain(t, a, tt, "YouTube 固定画质")
 	tt.Frame()
 	if err := tt.Click("720P"); err != nil {
 		t.Fatal(err)

@@ -2,7 +2,6 @@ package app
 
 import (
 	"time"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -92,7 +91,7 @@ func (a *app) autoLoadReplies(c *ui.Context, p *autoPager, end ui.Element, rows 
 }
 
 // footPager is the autoPager of a footer shared by lists that keep no
-// pager of their own (fqListFooter), by the footer's key: a list loaded
+// pager of their own, by the footer's key: a list loaded
 // again from its start shows fewer rows, which starts its pager over.
 func (a *app) footPager(key string) *autoPager {
 	p := a.footPagers[key]

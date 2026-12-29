@@ -13,11 +13,9 @@ import (
 	"slices"
 	"time"
 	"unicode/utf8"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/image/draw"
-
 	"douyin/internal/dy"
 	"douyin/internal/media"
 )
@@ -336,7 +334,7 @@ func (a *app) dmPending(c *ui.Context, d *dms, id string) {
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
 					ui.Text(c, rawStr(item.file.Name)).SingleLine().FontSize(12.5).TextColor(pal.text)
 					if item.file.Size > 0 {
-						ui.Text(c, tl(tvHumanSize(item.file.Size))).FontSize(11).TextColor(pal.muted)
+						ui.Text(c, tl(humanSize(item.file.Size))).FontSize(11).TextColor(pal.muted)
 					}
 				})
 				if d.sending && d.sendChat == id && i == 0 {

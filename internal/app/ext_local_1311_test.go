@@ -9,8 +9,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"douyin/internal/tvbox"
 )
 
 func TestExtLocal1311SettingsRoundTripAndSwitchUI(t *testing.T) {
@@ -18,13 +16,13 @@ func TestExtLocal1311SettingsRoundTripAndSwitchUI(t *testing.T) {
 	cfgPath := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 16)})
 	a.loadSettings(cfgPath)
-	a.ext.players, a.ext.scanned = []tvbox.ExternalPlayer{{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"}}, true
+	a.ext.players, a.ext.scanned = []externalPlayer{{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"}}, true
 
 	tt := newTester(a)
 	a.openSettings(settingsWatch)
 	tt.Frame()
 
-	if !tt.HasText("本地视频与 MyTV 默认外部打开、mpv 超分 / 画面增强 / 60·90·120 补帧与启动参数") {
+	if !tt.HasText("本地视频默认外部打开、mpv 超分 / 画面增强 / 60·90·120 补帧与启动参数") {
 		t.Fatalf("updated disclosure subtitle missing from settings: %q", tt.Texts())
 	}
 	clickScrolled(t, tt, "外部播放器高级选项（4K 超分 / 插帧）")
@@ -67,7 +65,7 @@ func TestExtLocal1311SettingsRoundTripAndSwitchUI(t *testing.T) {
 func TestExtLocal1311CardAndStartBrowseLaunchExternalDirectly(t *testing.T) {
 	t.Parallel()
 	type launchCall struct {
-		player tvbox.ExternalPlayer
+		player externalPlayer
 		path   string
 		args   []string
 	}
@@ -79,14 +77,14 @@ func TestExtLocal1311CardAndStartBrowseLaunchExternalDirectly(t *testing.T) {
 		a.addLocalFolders([]string{dir})
 
 		a.ext.localDefault = true
-		a.ext.players, a.ext.scanned = []tvbox.ExternalPlayer{
+		a.ext.players, a.ext.scanned = []externalPlayer{
 			{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"},
 		}, true
 		a.ext.enhance = extEnhance{Upscale: "hq", Picture: "vivid", Interp: "60"}
 		a.ext.args = "--fullscreen"
 
 		var calls []launchCall
-		a.ext.launch = func(pl tvbox.ExternalPlayer, path string, args []string) error {
+		a.ext.launch = func(pl externalPlayer, path string, args []string) error {
 			calls = append(calls, launchCall{player: pl, path: path, args: slices.Clone(args)})
 			return nil
 		}
@@ -157,7 +155,7 @@ func TestExtLocal1311CardAndStartBrowseLaunchExternalDirectly(t *testing.T) {
 
 		// Simulate an active playing built-in video on the current page.
 		activeSlot := &slot{v: stub("推荐", 1).list[0].v}
-		fp := &fakeHGVideoPlayer{playing: true, volume: 1, speed: 1}
+		fp := &fakeVideoPlayer{playing: true, volume: 1, speed: 1}
 		activeSlot.vp = fp
 		a.pages[0].list = []*slot{activeSlot}
 		a.pages[0].idx = 0
@@ -166,12 +164,12 @@ func TestExtLocal1311CardAndStartBrowseLaunchExternalDirectly(t *testing.T) {
 		a.ext.localDefault = true
 		a.ext.id = "potplayer"
 		a.ext.args = "/autoplay"
-		a.ext.players, a.ext.scanned = []tvbox.ExternalPlayer{
+		a.ext.players, a.ext.scanned = []externalPlayer{
 			{ID: "potplayer", Name: "PotPlayer", Path: `C:\Program Files\DAUM\PotPlayer\PotPlayerMini64.exe`},
 		}, true
 
 		var got launchCall
-		a.ext.launch = func(pl tvbox.ExternalPlayer, path string, args []string) error {
+		a.ext.launch = func(pl externalPlayer, path string, args []string) error {
 			got = launchCall{player: pl, path: path, args: slices.Clone(args)}
 			return nil
 		}
@@ -235,10 +233,10 @@ func TestExtLocal1311FallbackToBuiltinOnMissingOrFailedPlayer(t *testing.T) {
 		writeVideos(t, dir, "one.mp4")
 		a.addLocalFolders([]string{dir})
 		a.ext.localDefault = true
-		a.ext.players, a.ext.scanned = []tvbox.ExternalPlayer{
+		a.ext.players, a.ext.scanned = []externalPlayer{
 			{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"},
 		}, true
-		a.ext.launch = func(tvbox.ExternalPlayer, string, []string) error {
+		a.ext.launch = func(externalPlayer, string, []string) error {
 			return errors.New("binary missing")
 		}
 
@@ -272,12 +270,12 @@ func TestExtLocal1311ManualMidPlaybackHandoffIntactWhenDefaultOff(t *testing.T) 
 	writeVideos(t, dir, "clip.mp4")
 	a.addLocalFolders([]string{dir})
 	a.ext.localDefault = false
-	a.ext.players, a.ext.scanned = []tvbox.ExternalPlayer{
+	a.ext.players, a.ext.scanned = []externalPlayer{
 		{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"},
 	}, true
 
 	directCalled := false
-	a.ext.launch = func(tvbox.ExternalPlayer, string, []string) error {
+	a.ext.launch = func(externalPlayer, string, []string) error {
 		directCalled = true
 		return nil
 	}
@@ -286,8 +284,8 @@ func TestExtLocal1311ManualMidPlaybackHandoffIntactWhenDefaultOff(t *testing.T) 
 		handoffURL  string
 		handoffArgs []string
 	)
-	a.launchExternalPlayer = func(pl tvbox.ExternalPlayer, u, title string, _ map[string]string) error {
-		_, args, err := tvbox.BuildExternalPlayerArgs(pl, u, title, nil)
+	a.launchExternalPlayer = func(pl externalPlayer, u, title string, _ map[string]string) error {
+		_, args, err := buildExternalPlayerArgs(pl, u, title, nil)
 		mu.Lock()
 		handoffURL, handoffArgs = u, args
 		mu.Unlock()
@@ -301,7 +299,7 @@ func TestExtLocal1311ManualMidPlaybackHandoffIntactWhenDefaultOff(t *testing.T) 
 	s := p.list[0]
 	// Give PlayURL an HTTP URL (as macOS localFileServer produces) and a fake player.
 	s.v.PlayURL = "http://127.0.0.1:41234/tok/clip.mp4"
-	s.vp = &fakeHGVideoPlayer{playing: true, volume: 1, speed: 1}
+	s.vp = &fakeVideoPlayer{playing: true, volume: 1, speed: 1}
 	s.resume = 18 * time.Second
 
 	if err := tt.Click(s.v.Desc); err != nil {
@@ -338,7 +336,7 @@ func TestExtLocal1311BuildLocalExtCommandFormatsPlayers(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name      string
-		pl        tvbox.ExternalPlayer
+		pl        externalPlayer
 		path      string
 		extraArgs []string
 		wantBin   string
@@ -346,7 +344,7 @@ func TestExtLocal1311BuildLocalExtCommandFormatsPlayers(t *testing.T) {
 	}{
 		{
 			name:      "potplayer_path_first",
-			pl:        tvbox.ExternalPlayer{ID: "potplayer", Name: "PotPlayer", Path: `C:\PotPlayer\PotPlayerMini64.exe`},
+			pl:        externalPlayer{ID: "potplayer", Name: "PotPlayer", Path: `C:\PotPlayer\PotPlayerMini64.exe`},
 			path:      `D:\Videos\ep01.mkv`,
 			extraArgs: []string{"/autoplay"},
 			wantBin:   `C:\PotPlayer\PotPlayerMini64.exe`,
@@ -354,7 +352,7 @@ func TestExtLocal1311BuildLocalExtCommandFormatsPlayers(t *testing.T) {
 		},
 		{
 			name:      "mpv_double_dash_before_path",
-			pl:        tvbox.ExternalPlayer{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"},
+			pl:        externalPlayer{ID: "mpv", Name: "mpv", Path: "/usr/bin/mpv"},
 			path:      "/tmp/-weird-name.mp4",
 			extraArgs: []string{"--vo=gpu-next", "--fullscreen"},
 			wantBin:   "/usr/bin/mpv",
@@ -362,7 +360,7 @@ func TestExtLocal1311BuildLocalExtCommandFormatsPlayers(t *testing.T) {
 		},
 		{
 			name:      "vlc_double_dash_before_path",
-			pl:        tvbox.ExternalPlayer{ID: "vlc", Name: "VLC", Path: "/usr/bin/vlc"},
+			pl:        externalPlayer{ID: "vlc", Name: "VLC", Path: "/usr/bin/vlc"},
 			path:      "/tmp/clip.mkv",
 			extraArgs: []string{"--fullscreen"},
 			wantBin:   "/usr/bin/vlc",
@@ -370,14 +368,14 @@ func TestExtLocal1311BuildLocalExtCommandFormatsPlayers(t *testing.T) {
 		},
 		{
 			name:     "macos_app_bundle",
-			pl:       tvbox.ExternalPlayer{ID: "iina", Name: "IINA", Path: "/Applications/IINA.app"},
+			pl:       externalPlayer{ID: "iina", Name: "IINA", Path: "/Applications/IINA.app"},
 			path:     "/Users/test/Movies/demo.mkv",
 			wantBin:  "open",
 			wantArgs: []string{"-a", "/Applications/IINA.app", "/Users/test/Movies/demo.mkv"},
 		},
 		{
 			name:      "custom_binary",
-			pl:        tvbox.ExternalPlayer{ID: tvbox.CustomPlayerID, Name: "mpvnet（自选）", Path: "/opt/myplayer"},
+			pl:        externalPlayer{ID: customPlayerID, Name: "mpvnet（自选）", Path: "/opt/myplayer"},
 			path:      "/tmp/demo.mp4",
 			extraArgs: []string{"--flag"},
 			wantBin:   "/opt/myplayer",
@@ -395,10 +393,10 @@ func TestExtLocal1311BuildLocalExtCommandFormatsPlayers(t *testing.T) {
 			}
 		})
 	}
-	if _, _, err := buildLocalExtCommand(tvbox.ExternalPlayer{}, "/tmp/a.mp4", nil); !errors.Is(err, tvbox.ErrNoExternalPlayer) {
+	if _, _, err := buildLocalExtCommand(externalPlayer{}, "/tmp/a.mp4", nil); !errors.Is(err, errNoExternalPlayer) {
 		t.Fatalf("empty player path err = %v, want ErrNoExternalPlayer", err)
 	}
-	if _, _, err := buildLocalExtCommand(tvbox.ExternalPlayer{Path: "/usr/bin/mpv"}, "  ", nil); err == nil || !strings.Contains(err.Error(), "invalid") {
+	if _, _, err := buildLocalExtCommand(externalPlayer{Path: "/usr/bin/mpv"}, "  ", nil); err == nil || !strings.Contains(err.Error(), "invalid") {
 		t.Fatalf("empty file path err = %v", err)
 	}
 }

@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -119,13 +118,6 @@ func (p *biliPlayer) rotationTarget() rotationTarget {
 
 func (a *app) rotationVideo() (rotationTarget, videoPlayer) {
 	switch {
-	case a.hgPlaying() && a.hg.player != nil:
-		p := a.hg.player
-		vp := p.pl.vp
-		if a.pipOn {
-			vp = nil
-		}
-		return rotationTarget{p, p.epIdx}, vp
 	case a.biliPlaying() && a.bili.player != nil:
 		p := a.bili.player
 		vp := p.pl.vp
@@ -142,20 +134,6 @@ func (a *app) rotationVideo() (rotationTarget, videoPlayer) {
 	case a.ytPlaying() && a.yt.player != nil:
 		p := a.yt.player
 		return rotationTarget{p, 0}, p.pl.vp
-	case a.rrPlaying() && a.rr.player != nil:
-		p := a.rr.player
-		return rotationTarget{p, p.epIdx}, p.pl.vp
-	case (a.tvPlaying() || a.tvLivePlaying()) && a.tv.player != nil:
-		p := a.tv.player
-		return rotationTarget{p, p.epIdx}, p.pl.vp
-	case a.pluginPlaying():
-		if p := a.activePlugin(); p != nil && p.player != nil {
-			pl := p.player
-			if pl.isAudioStage() {
-				return rotationTarget{}, nil
-			}
-			return rotationTarget{pl, pl.epIdx}, pl.pl.vp
-		}
 	}
 	if s := a.shownVideo(); s != nil && !s.v.IsAlbum() {
 		if a.listen || a.pipOn {

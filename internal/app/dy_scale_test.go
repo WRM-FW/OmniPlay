@@ -5,9 +5,7 @@ import (
 	"image/color"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
 	"douyin/internal/media"
 )

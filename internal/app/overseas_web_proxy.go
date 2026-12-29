@@ -13,9 +13,7 @@ import (
 	"net/url"
 	"sync/atomic"
 	"time"
-
 	"golang.org/x/net/proxy"
-
 	"douyin/internal/netproxy"
 )
 

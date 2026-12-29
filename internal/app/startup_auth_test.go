@@ -13,9 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo"
-
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 )

@@ -3,7 +3,6 @@ package app
 import (
 	"math"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
 )
 

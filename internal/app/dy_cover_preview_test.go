@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
 )
 

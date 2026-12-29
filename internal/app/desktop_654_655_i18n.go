@@ -12,5 +12,4 @@ func init() {
 	enText["宽屏大卡（3 列）"] = "Large cards (3 columns)"
 	enText["左边缘弹出平台菜单"] = "Platform menu at the left edge"
 	enText["左边缘弹出平台菜单开关"] = "Platform menu at the left edge switch"
-	enText["鼠标停在窗口最左边时，弹出抖音、红果、长视频等平台图标。关闭后不再弹出，仍可用左上角的平台菜单或快捷键切换"] = "Rest the pointer at the window's far left to bring out the platform icons. When off they stay away, and the menu at top left and the shortcuts still switch platforms"
 }

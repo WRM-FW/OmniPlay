@@ -2,7 +2,6 @@ package app
 
 import (
 	"slices"
-
 	"github.com/egoist/mygo/ui"
 )
 

@@ -7,7 +7,6 @@ import (
 	"image/color"
 	"image/png"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
 )
 

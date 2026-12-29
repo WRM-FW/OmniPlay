@@ -15,44 +15,34 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
-	"douyin/internal/hg"
 	"douyin/internal/tiktok"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
-// MyTikTok is the brand menu's third mode: its state is swapped in on entry
-// and Douyin's put back on leaving, MyHongguo included.
+// TikTok's short-video state is swapped in on entry and Douyin's put back
+// on leaving, whichever other mode is entered next.
 func TestMyTikTokModeIsolatesState(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // tiktok.New reads TikTok/cookies.json under it
 
-	home := &page{title: "引力场", grid: true}
+	home := &page{title: "推荐", grid: true}
 	a := withRoots(&app{
-		home:     home,
-		pages:    []*page{home},
-		me:       dy.User{Name: "DouyinUser"},
-		hgDirect: true,
-		newHGService: func(hg.Config) (hg.Service, error) {
-			return &fakeHGService{}, nil
-		},
+		mode:  modeDouyin,
+		home:  home,
+		pages: []*page{home},
+		me:    dy.User{Name: "DouyinUser"},
 	})
 	a.signedIn = true
 	tt := newTester(a)
 	tt.Frame()
 
-	if err := tt.Click("切换模式"); err != nil {
+	if err := tt.Click("TikTok"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("切换到 MyTikTok"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if a.mode != modeTikTok || !a.isTikTok() || a.windowTitle() != "MyTikTok" {
-		t.Fatalf("brand menu did not enter MyTikTok: mode=%v title=%q", a.mode, a.windowTitle())
+	if a.mode != modeTikTok || !a.isTikTok() || a.windowTitle() != "TikTok" {
+		t.Fatalf("navigation did not enter TikTok: mode=%v title=%q", a.mode, a.windowTitle())
 	}
 	if a.cur() != a.ttFeed {
 		t.Fatalf("expected current page to be ttFeed, got %v", a.cur())
@@ -64,21 +54,21 @@ func TestMyTikTokModeIsolatesState(t *testing.T) {
 		t.Fatalf("TikTok's streams should go with its headers through its proxy, got %+v", opts)
 	}
 
-	// MyHongguo from MyTikTok puts Douyin's state back live, where Douyin's
-	// answers arriving meanwhile are written.
-	tt.Key(ui.Cmd, ui.Key2)
-	tt.Frame()
-	if a.mode != modeHongguo || a.isTikTok() || !a.signedIn || a.me.Name != "DouyinUser" {
-		t.Fatalf("Douyin state not live in MyHongguo: mode=%v signedIn=%v me=%+v", a.mode, a.signedIn, a.me)
-	}
-	// Cmd+1 returns to the Short Video group's remembered mode (MyTikTok),
-	// pressing Cmd+1 again flips to MyDouyin, and once more returns to MyTikTok.
+	// Leaving TikTok for the aggregate home puts Douyin's state back live,
+	// where Douyin's answers arriving meanwhile are written.
 	tt.Key(ui.Cmd, ui.Key1)
+	tt.Frame()
+	if a.mode != modeHome || a.isTikTok() || !a.signedIn || a.me.Name != "DouyinUser" {
+		t.Fatalf("Douyin state not live on the home page: mode=%v signedIn=%v me=%+v", a.mode, a.signedIn, a.me)
+	}
+	// Ctrl/Cmd+5 returns to TikTok, Ctrl/Cmd+4 flips to Douyin, and
+	// Ctrl/Cmd+5 returns to TikTok again.
+	tt.Key(ui.Cmd, ui.Key5)
 	tt.Frame()
 	if a.mode != modeTikTok || a.cur() != a.ttFeed || a.signedIn {
-		t.Fatalf("Cmd+1 did not return to remembered TikTok: mode=%v cur=%v signedIn=%v", a.mode, a.cur(), a.signedIn)
+		t.Fatalf("Cmd+5 did not return to TikTok: mode=%v cur=%v signedIn=%v", a.mode, a.cur(), a.signedIn)
 	}
-	tt.Key(ui.Cmd, ui.Key1)
+	tt.Key(ui.Cmd, ui.Key4)
 	tt.Frame()
 	if a.mode != modeDouyin || a.cur() != home || !a.signedIn || a.me.Name != "DouyinUser" {
 		t.Fatalf("Douyin snapshot not restored: mode=%v cur=%v signedIn=%v me=%+v", a.mode, a.cur(), a.signedIn, a.me)
@@ -86,10 +76,10 @@ func TestMyTikTokModeIsolatesState(t *testing.T) {
 	if opts := a.videoOptions(dy.Video{ID: "1"}); opts.Client != nil || a.liveOptions().Client != nil {
 		t.Fatal("Douyin's streams must not take TikTok's proxy")
 	}
-	tt.Key(ui.Cmd, ui.Key1)
+	tt.Key(ui.Cmd, ui.Key5)
 	tt.Frame()
 	if a.mode != modeTikTok || a.cur() != a.ttFeed || a.signedIn {
-		t.Fatalf("second Cmd+1 did not flip TikTok's state back: mode=%v cur=%v signedIn=%v", a.mode, a.cur(), a.signedIn)
+		t.Fatalf("second Cmd+5 did not flip TikTok's state back: mode=%v cur=%v signedIn=%v", a.mode, a.cur(), a.signedIn)
 	}
 }
 
@@ -107,7 +97,7 @@ func TestSettingsPersistPlatformProxyAndRegion(t *testing.T) {
 	b := &app{}
 	b.loadSettings(file)
 	if b.mode != modeTikTok {
-		t.Fatalf("reloaded mode = %v, want MyTikTok", b.mode)
+		t.Fatalf("reloaded mode = %v, want TikTok", b.mode)
 	}
 	if b.proxyURL != "socks5://127.0.0.1:1080" {
 		t.Fatalf("reloaded proxyURL = %q", b.proxyURL)

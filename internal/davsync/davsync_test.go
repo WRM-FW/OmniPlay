@@ -134,8 +134,8 @@ func TestOnlyLoginsAreSealedOrOpened(t *testing.T) {
 		"Douyin/youtube-accounts.json":       true,
 		"Douyin/accounts.json":               false, // names WebView sessions of one computer
 		"Douyin/huya-cookies.json":           true,
-		"Douyin/dongpian-session.json":       true, // a plugin's
-		"Douyin/fanqie/fanqie-session.json":  true,
+		"Douyin/youtube-session.json":        true,
+		"Douyin/fanqie/fanqie-session.json":  false, // a removed mode
 		"TikTok/cookies.json":                true,
 		"Douyin/settings.json":               false,
 		"Douyin/webdav.json":                 false,

@@ -5,7 +5,6 @@ import (
 	"math"
 	"testing"
 	"time"
-
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 )
@@ -251,7 +250,7 @@ func TestDanmakuSpeedChangeContinuityDouyinAndBili(t *testing.T) {
 
 	t.Run("BiliFly_1x_to_2x_frame_stepping_no_stall", func(t *testing.T) {
 		t.Parallel()
-		vp := &fakeHGVideoPlayer{dur: 2 * time.Minute, pos: 10 * time.Second}
+		vp := &fakeVideoPlayer{dur: 2 * time.Minute, pos: 10 * time.Second}
 		bp := &biliPlayer{
 			video: bili.Video{BVID: "BV1speed"},
 			pl:    players{vp: vp},
@@ -569,7 +568,7 @@ func TestDanmakuSeekContinuityDouyinAndBili(t *testing.T) {
 		t.Parallel()
 		a := &app{mode: modeBili, dmMergeOff: true}
 		a.speeds[modeBili] = 1
-		vp := &fakeHGVideoPlayer{pos: 10 * time.Second, dur: 2 * time.Minute}
+		vp := &fakeVideoPlayer{pos: 10 * time.Second, dur: 2 * time.Minute}
 		bp := &biliPlayer{
 			pl: players{vp: vp},
 			danmaku: []bili.Danmaku{

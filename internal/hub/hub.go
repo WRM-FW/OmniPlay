@@ -1,13 +1,13 @@
-// Package hub is the layer the five modes share: one item type for what they
+// Package hub is the layer the four platforms share: one item type for what they
 // search, one timeline of what was watched, and the searches typed into them.
 // It holds no network of its own; each mode brings a Provider.
 package hub
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 )
@@ -16,106 +16,32 @@ import (
 type Source string
 
 const (
-	Douyin   Source = "douyin"
-	Hongguo  Source = "hongguo"
-	TikTok   Source = "tiktok"
-	Bili     Source = "bili"
-	YouTube  Source = "youtube"
-	Renren   Source = "renren"
-	TVBox    Source = "tvbox"
-	Fanqie   Source = "fanqie"
-	Live     Source = "live"
-	Ximalaya Source = "ximalaya"
-	Dongpian Source = "dongpian"
-	Weread   Source = "weread"
+	Bili    Source = "bili"
+	YouTube Source = "youtube"
+	Douyin  Source = "douyin"
+	TikTok  Source = "tiktok"
 )
 
-var builtinSources = []Source{Douyin, Hongguo, TikTok, Bili, YouTube, Renren, TVBox, Fanqie, Live, Ximalaya, Dongpian, Weread}
+var builtinSources = []Source{Bili, YouTube, Douyin, TikTok}
 
-var (
-	sourceMu       sync.RWMutex
-	dynamicSources []Source
-	dynamicLabels  = map[Source]string{}
-)
+// Sources is every platform the hub can list, in NavigationView order.
+func Sources() []Source { return slices.Clone(builtinSources) }
 
-// RegisterSource registers or updates a dynamic plugin source and its UI label.
-// It is idempotent: re-registering an existing source updates its label without
-// duplicating it in Sources().
-func RegisterSource(src Source, label string) {
-	src = Source(strings.TrimSpace(string(src)))
-	label = strings.TrimSpace(label)
-	if src == "" {
-		return
-	}
-	sourceMu.Lock()
-	defer sourceMu.Unlock()
-	if label != "" {
-		dynamicLabels[src] = label
-	}
-	if !slices.Contains(builtinSources, src) && !slices.Contains(dynamicSources, src) {
-		dynamicSources = append(dynamicSources, src)
-	}
-}
-
-// UnregisterSource removes a dynamically registered external plugin source.
-// Built-in sources remain in Sources() and revert to their built-in labels.
-func UnregisterSource(src Source) {
-	src = Source(strings.TrimSpace(string(src)))
-	if src == "" {
-		return
-	}
-	sourceMu.Lock()
-	defer sourceMu.Unlock()
-	delete(dynamicLabels, src)
-	dynamicSources = slices.DeleteFunc(dynamicSources, func(s Source) bool { return s == src })
-}
-
-// Sources is every mode the hub can list, in the order the UI shows them:
-// built-ins followed by dynamically registered plugin sources.
-func Sources() []Source {
-	sourceMu.RLock()
-	defer sourceMu.RUnlock()
-	out := make([]Source, 0, len(builtinSources)+len(dynamicSources))
-	out = append(out, builtinSources...)
-	out = append(out, dynamicSources...)
-	return out
-}
+// Valid reports whether s is one of the four platforms; records saved by
+// the ten-mode original for removed modes are not.
+func (s Source) Valid() bool { return slices.Contains(builtinSources, s) }
 
 // Label is the source's name in the app's chrome.
 func (s Source) Label() string {
-	sourceMu.RLock()
-	lbl := dynamicLabels[s]
-	sourceMu.RUnlock()
-	if lbl != "" {
-		return lbl
-	}
 	switch s {
-	case Douyin, "":
-		return "抖音"
-	case Hongguo:
-		return "红果"
-	case TikTok:
-		return "TikTok"
 	case Bili:
-		return "B站"
+		return "哔哩哔哩"
 	case YouTube:
 		return "YouTube"
-	case Renren:
-		return "人人视频"
-	case TVBox:
-		return "影视"
-	case Fanqie:
-		return "番茄"
-	case Live:
-		return "直播"
-	case Ximalaya:
-		return "喜马拉雅"
-	case Dongpian:
-		return "懂片帝"
-	case Weread:
-		return "微信读书"
+	case TikTok:
+		return "TikTok"
 	default:
-		return string(s)
+		return "抖音"
 	}
 }
 
@@ -141,8 +67,7 @@ type Item struct {
 	Progress      time.Duration `json:"pos,omitempty"` // where playback stopped; 0 unknown
 	WatchedAt     time.Time     `json:"at,omitempty"`
 	SavedAt       time.Time     `json:"savedAt,omitempty"`
-	// RewoundAt is when a Hongguo drama was last taken back by hand (选集,
-	// 从头播放): records from before it do not move it on again.
+	// RewoundAt is kept for records the ten-mode original saved.
 	RewoundAt time.Time `json:"rewoundAt,omitzero"`
 }
 
@@ -214,6 +139,11 @@ func SearchAll(ctx context.Context, ps []Provider, q string, perSource int, done
 			sec := Section{Source: p.Source()}
 			got := make(chan answer, 1)
 			go func() {
+				defer func() { // a provider panic is that source's error, not the page's
+					if r := recover(); r != nil {
+						got <- answer{nil, fmt.Errorf("%v", r)}
+					}
+				}()
 				items, err := p.Search(ctx, q)
 				got <- answer{items, err}
 			}()
@@ -244,6 +174,11 @@ func RecentAll(ctx context.Context, ps []Provider) ([]Item, []error) {
 		wg.Add(1)
 		go func(i int, p Provider) {
 			defer wg.Done()
+			defer func() {
+				if r := recover(); r != nil {
+					got[i], errs[i] = nil, fmt.Errorf("%v", r)
+				}
+			}()
 			got[i], errs[i] = p.Recent(ctx)
 		}(i, p)
 	}
@@ -320,13 +255,6 @@ func mergeItemWith(a, b Item, keepMaxProgress bool) Item {
 		m.ContentKind = a.ContentKind
 	}
 	m.Live = a.Live || b.Live
-	// A drama goes on from the further of two devices' records, however much
-	// newer the other is, unless the newer is a rewind chosen after it (#1026).
-	if m.Source == Hongguo && keepMaxProgress && hongguoAhead(a, b) &&
-		(b.RewoundAt.IsZero() || b.RewoundAt.Before(a.WatchedAt)) {
-		m.Episode, m.Ref, m.Progress, m.Duration, m.RewoundAt = a.Episode, a.Ref, a.Progress, a.Duration, a.RewoundAt
-		return m
-	}
 	sameEpisode := (b.Episode == 0 || a.Episode == 0 || b.Episode == a.Episode) &&
 		(b.Ref == 0 || a.Ref == 0 || b.Ref == a.Ref)
 	if !sameEpisode {
@@ -344,20 +272,12 @@ func mergeItemWith(a, b Item, keepMaxProgress bool) Item {
 	if m.Duration == 0 {
 		m.Duration = a.Duration
 	}
-	// Hongguo has already reconciled cloud history. A newer seek, including zero, wins.
-	if m.Source == Hongguo {
-		return m
-	}
 	if keepMaxProgress {
 		m.Progress = max(a.Progress, b.Progress)
 	} else if m.Progress == 0 {
 		m.Progress = a.Progress
 	}
 	return m
-}
-
-func hongguoAhead(a, b Item) bool {
-	return a.Episode > b.Episode || a.Episode == b.Episode && a.Progress > b.Progress
 }
 
 // newer orders the timeline: later first, the undated last.

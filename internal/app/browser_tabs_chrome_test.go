@@ -390,19 +390,19 @@ func TestBrowserTabsChromeSettingsPanelControls(t *testing.T) {
 func TestBrowserTabsSwitchFromNonShortToDouyinAndCloseNonLastTab(t *testing.T) {
 	t.Parallel()
 	a := newBrowserChromeTestApp()
-	// Start on a non-short-video mode (matches user starting in Hongguo/Bili).
-	a.mode = modeHongguo
-	a.ensureHG()
+	// Start on a non-short-video mode (matches user starting in YouTube/Bili).
+	a.mode = modeYouTube
+	a.ensureYT()
 	a.setBrowserMode(true)
-	tHG := a.browser.tabs[0]
+	tYT := a.browser.tabs[0]
 	tDY := a.openModeBrowserTab(modeDouyin, true)
 	tBili := a.openModeBrowserTab(modeBili, true)
-	// Order is [tHG (active), tBili, tDY].
+	// Order is [tYT (active), tBili, tDY].
 
 	tt := newTester(a)
 	tt.Frame()
 
-	// Clicking the Douyin tab in the top bar switches from modeHongguo (p == nil)
+	// Clicking the Douyin tab in the top bar switches from modeYouTube (p == nil)
 	// to modeDouyin before content() runs in the same frame; must not nil-panic.
 	dyTitle := a.browserTabTitle(tDY)
 	if err := tt.Click(dyTitle); err != nil {
@@ -413,15 +413,15 @@ func TestBrowserTabsSwitchFromNonShortToDouyinAndCloseNonLastTab(t *testing.T) {
 		t.Fatalf("after clicking Douyin tab: active=%d mode=%v, want %d/%v", a.browser.activeID, a.mode, tDY.id, modeDouyin)
 	}
 
-	// Switch back to Hongguo, then middle-click the FIRST tab (tHG) while 3 tabs
+	// Switch back to YouTube, then middle-click the FIRST tab (tYT) while 3 tabs
 	// exist: mutating a.browser.tabs mid-loop must not panic with index out of range.
-	hgTitle := a.browserTabTitle(tHG)
-	if err := tt.Click(hgTitle); err != nil {
-		t.Fatalf("click Hongguo tab (%q): %v", hgTitle, err)
+	ytTitle := a.browserTabTitle(tYT)
+	if err := tt.Click(ytTitle); err != nil {
+		t.Fatalf("click YouTube tab (%q): %v", ytTitle, err)
 	}
 	tt.Frame()
-	if a.browser.activeID != tHG.id || a.mode != modeHongguo {
-		t.Fatalf("after clicking Hongguo tab: active=%d mode=%v", a.browser.activeID, a.mode)
+	if a.browser.activeID != tYT.id || a.mode != modeYouTube {
+		t.Fatalf("after clicking YouTube tab: active=%d mode=%v", a.browser.activeID, a.mode)
 	}
 
 	// Closing the middle tab (tBili) via close button while another tab follows it
@@ -438,22 +438,22 @@ func TestBrowserTabsSwitchFromNonShortToDouyinAndCloseNonLastTab(t *testing.T) {
 		t.Fatalf("after middle-closing middle tab: len=%d, want 2", len(a.browser.tabs))
 	}
 
-	// Now close active tHG (index 0) while tDY (index 1) is next: activates Douyin
-	// from modeHongguo in the same frame AND shrinks tabs mid-loop.
-	hgRect, ok := tt.Find(hgTitle)
+	// Now close active tYT (index 0) while tDY (index 1) is next: activates Douyin
+	// from modeYouTube in the same frame AND shrinks tabs mid-loop.
+	ytRect, ok := tt.Find(ytTitle)
 	if !ok {
-		t.Fatalf("expected Hongguo tab (%q) in top bar", hgTitle)
+		t.Fatalf("expected YouTube tab (%q) in top bar", ytTitle)
 	}
-	tt.PressButton(2, hgRect.X+hgRect.W/2, hgRect.Y+hgRect.H/2)
-	tt.ReleaseButton(2, hgRect.X+hgRect.W/2, hgRect.Y+hgRect.H/2)
+	tt.PressButton(2, ytRect.X+ytRect.W/2, ytRect.Y+ytRect.H/2)
+	tt.ReleaseButton(2, ytRect.X+ytRect.W/2, ytRect.Y+ytRect.H/2)
 	tt.Frame()
 	if a.browser.activeID != tDY.id || a.mode != modeDouyin {
-		t.Fatalf("after closing Hongguo tab: active=%d mode=%v, want %d/%v", a.browser.activeID, a.mode, tDY.id, modeDouyin)
+		t.Fatalf("after closing YouTube tab: active=%d mode=%v, want %d/%v", a.browser.activeID, a.mode, tDY.id, modeDouyin)
 	}
 
 	// Repeat close-non-last-tab and non-short -> Douyin switch in vertical sidebar.
 	a.setBrowserTabLayout(browserTabsSide)
-	tHG2 := a.openModeBrowserTab(modeHongguo, false)
+	tHome := a.openModeBrowserTab(modeHome, false)
 	_ = a.openModeBrowserTab(modeYouTube, true)
 	tt.Frame()
 	if err := tt.Click(a.browserTabTitle(tDY)); err != nil {
@@ -463,31 +463,31 @@ func TestBrowserTabsSwitchFromNonShortToDouyinAndCloseNonLastTab(t *testing.T) {
 	if a.browser.activeID != tDY.id || a.mode != modeDouyin {
 		t.Fatalf("sidebar switch to Douyin failed: active=%d mode=%v", a.browser.activeID, a.mode)
 	}
-	// Middle-close tHG2 (not the last tab in sidebar).
-	hg2Rect, ok := tt.Find(a.browserTabTitle(tHG2))
+	// Middle-close tHome (not the last tab in sidebar).
+	homeRect, ok := tt.Find(a.browserTabTitle(tHome))
 	if !ok {
-		t.Fatalf("expected tHG2 in sidebar")
+		t.Fatalf("expected tHome in sidebar")
 	}
-	tt.PressButton(2, hg2Rect.X+hg2Rect.W/2, hg2Rect.Y+hg2Rect.H/2)
-	tt.ReleaseButton(2, hg2Rect.X+hg2Rect.W/2, hg2Rect.Y+hg2Rect.H/2)
+	tt.PressButton(2, homeRect.X+homeRect.W/2, homeRect.Y+homeRect.H/2)
+	tt.ReleaseButton(2, homeRect.X+homeRect.W/2, homeRect.Y+homeRect.H/2)
 	tt.Frame()
 	if len(a.browser.tabs) != 2 {
 		t.Fatalf("sidebar after middle-close: len=%d, want 2", len(a.browser.tabs))
 	}
 }
 
-func TestBrowserTabsHongguoPlusNewTabLaunchDouyinAndCloseFirstViaButton(t *testing.T) {
+func TestBrowserTabsYouTubePlusNewTabLaunchDouyinAndCloseFirstViaButton(t *testing.T) {
 	t.Parallel()
 	a := newBrowserChromeTestApp()
-	a.mode = modeHongguo
-	a.ensureHG()
+	a.mode = modeYouTube
+	a.ensureYT()
 	a.setBrowserMode(true)
-	tHG := a.browser.tabs[0]
+	tYT := a.browser.tabs[0]
 
 	tt := newTester(a)
 	tt.Frame()
 
-	// Click '+' to add a new tab while on Hongguo.
+	// Click '+' to add a new tab while on YouTube.
 	if err := tt.Click("新建标签页"); err != nil {
 		t.Fatalf("click + new tab: %v", err)
 	}
@@ -506,9 +506,9 @@ func TestBrowserTabsHongguoPlusNewTabLaunchDouyinAndCloseFirstViaButton(t *testi
 		t.Fatalf("after clicking 抖音 card: tab=%+v mode=%v", tDY, a.mode)
 	}
 
-	// Switch back to Hongguo tab, then click '+' again, then switch directly to Douyin tab.
-	if err := tt.Click(a.browserTabTitle(tHG)); err != nil {
-		t.Fatalf("click Hongguo tab: %v", err)
+	// Switch back to YouTube tab, then click '+' again, then switch directly to Douyin tab.
+	if err := tt.Click(a.browserTabTitle(tYT)); err != nil {
+		t.Fatalf("click YouTube tab: %v", err)
 	}
 	tt.Frame()
 	if err := tt.Click("新建标签页"); err != nil {

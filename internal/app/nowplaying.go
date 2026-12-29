@@ -6,7 +6,6 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
-
 	"github.com/egoist/mygo"
 )
 
@@ -105,8 +104,8 @@ func (n *nowPlayingShown) hostOrDefault() nowPlayingHost {
 }
 
 // syncNowPlaying tells the system what mediaSession finds, if it changed.
-// view runs it each frame; what changes playback while no frame comes, as
-// Ximalaya in the tray, runs it too.
+// view runs it each frame; what changes playback while no frame comes runs
+// it too.
 func (a *app) syncNowPlaying() {
 	if len(a.hostApp().windows) > 0 && a.mediaWindow() != a {
 		a.dropNowPlaying()
@@ -252,20 +251,12 @@ func (a *app) mediaCommand(cmd mygo.MediaCommand, pos time.Duration) {
 }
 
 // mediaSession is the player the media keys go to, false while none is.
-// A video playing in the main pane comes first, then the audiobook, which
-// plays on from other modes, then a paused video. 老板键 and 隐身 hide the app, from the system's controls too.
+// 老板键 and 隐身 hide the app, from the system's controls too.
 func (a *app) mediaSession() (mediaSession, bool) {
 	if a.quitting || a.bossHidden || a.stealth.hidMain {
 		return mediaSession{}, false
 	}
-	video, ok := a.videoSession()
-	if ok && video.playing {
-		return video, true
-	}
-	if _, s, ok := a.bookSession(); ok {
-		return s, true
-	}
-	return video, ok
+	return a.videoSession()
 }
 
 // videoSession is the main pane's video player, false while it shows none.
@@ -273,8 +264,7 @@ func (a *app) videoSession() (mediaSession, bool) {
 	if a.isShortVideo() {
 		return a.shortVideoSession()
 	}
-	shows := a.hgPlaying() || a.biliPlaying() || a.biliLivePlaying() || a.ytPlaying() || a.rrPlaying() ||
-		a.tvPlaying() || a.tvLivePlaying() || a.pluginPlaying() || a.mode == modeLive && a.livePlaying()
+	shows := a.biliPlaying() || a.biliLivePlaying() || a.ytPlaying()
 	if !shows {
 		return mediaSession{}, false
 	}

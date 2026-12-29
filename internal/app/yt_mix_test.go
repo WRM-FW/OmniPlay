@@ -5,7 +5,6 @@ import (
 	"io"
 	"path/filepath"
 	"testing"
-
 	"douyin/internal/yt"
 )
 
@@ -78,7 +77,7 @@ func TestYTMixPlayback(t *testing.T) {
 		t.Fatal("autoplay was not saved")
 	}
 	finish := func() {
-		fp := a.yt.player.pl.vp.(*fakeHGVideoPlayer)
+		fp := a.yt.player.pl.vp.(*fakeVideoPlayer)
 		fp.Seek(fp.Duration())
 		tt.Frame()
 	}
@@ -150,7 +149,7 @@ func TestYTRelatedAutoAdvance(t *testing.T) {
 	if err := tt.Click("自动连播开关"); err != nil {
 		t.Fatal(err)
 	}
-	p.pl.vp.(*fakeHGVideoPlayer).err = io.EOF
+	p.pl.vp.(*fakeVideoPlayer).err = io.EOF
 	tt.Frame()
 	waitYTPost(t, a, tt, func() bool { return a.yt.player.video.ID == "B" && a.yt.player.pl.vp != nil })
 	p = a.yt.player

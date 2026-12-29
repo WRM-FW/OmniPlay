@@ -4,13 +4,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/dy"
 	"douyin/internal/hub"
-	"douyin/internal/plugin"
 )
 
 var iconPencil = strokeIcon(`<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>`)
@@ -347,18 +345,10 @@ func (a *app) removeFromBookmarkFolder(it hub.Item) {
 	a.toast = "已移出收藏夹"
 }
 
-// hubSourceReady reports whether src can be opened here: a built-in mode, or
-// a plugin that is installed. A work outlives the plugin it was saved from.
+// hubSourceReady reports whether src can be opened here: one of the four
+// platforms. Records the ten-mode original saved for removed modes cannot.
 func (a *app) hubSourceReady(src hub.Source) bool {
-	if src == "" || slices.Contains(builtinHubSources, src) {
-		return true
-	}
-	reg := a.ensurePluginRegistry()
-	if reg == nil {
-		return false
-	}
-	_, ok := reg.Manifest(string(src))
-	return ok
+	return src == "" || src.Valid()
 }
 
 // hubSourceMissing says why it cannot be opened, and reports whether that
@@ -367,19 +357,10 @@ func (a *app) hubSourceMissing(it hub.Item) bool {
 	if a.hubSourceReady(it.Source) {
 		return false
 	}
-	a.toast = "「" + a.hubSourceLabel(it.Source) + "」插件没有启用，在「设置 → 插件市场」安装后就能打开"
+	a.toast = "这条记录来自已移除的模式，OmniPlay 打不开"
 	return true
 }
 
-// marketPluginLabels names the official plugins, for the works of one that
-// is not installed.
-var marketPluginLabels = sync.OnceValue(func() map[string]string {
-	out := map[string]string{}
-	for _, m := range plugin.SeedMarketItems() {
-		out[m.ID] = m.Label
-	}
-	return out
-})
 
 // dyContentKind is v's hub.Item.ContentKind, "" while v is not loaded.
 func dyContentKind(v dy.Video) string {
@@ -387,7 +368,7 @@ func dyContentKind(v dy.Video) string {
 	case v.Live != nil:
 		return ""
 	case v.IsAlbum() || v.AwemeType == 68 || v.AwemeType == 2:
-		return plugin.ContentKindGallery
+		return "gallery"
 	case v.PlayURL != "":
 		return "video"
 	}

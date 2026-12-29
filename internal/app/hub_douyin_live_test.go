@@ -3,10 +3,8 @@ package app
 import (
 	"context"
 	"testing"
-
 	"douyin/internal/dy"
 	"douyin/internal/hub"
-
 	"github.com/egoist/mygo/ui"
 )
 

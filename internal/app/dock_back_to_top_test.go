@@ -6,12 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/tvbox"
 	"douyin/internal/yt"
 )
 
@@ -269,51 +266,6 @@ func TestDockBackToTopBiliAndYouTubeGrids(t *testing.T) {
 		}
 	})
 
-	t.Run("MyTVMineScroll", func(t *testing.T) {
-		t.Parallel()
-		a, tt, _ := newTVTestApp(t, &fakeTVService{})
-		a.switchMode(modeTVBox)
-		tv := a.ensureTV()
-		tv.root = tvRootMine
-		for i := range 24 {
-			_ = tv.store.SaveHistory(tvbox.HistoryEntry{
-				SiteKey:   "site1",
-				VodID:     fmt.Sprintf("vod-%d", i+1),
-				Title:     fmt.Sprintf("影片 %d", i+1),
-				UpdatedAt: time.Now().Add(-time.Duration(i) * time.Minute),
-			})
-		}
-		settleDockFrames(tt)
-
-		if info, ok := tt.Access("回到顶部"); ok {
-			t.Fatalf("expected no back-to-top at top of MyTV mine scroll, got %+v", info.Bounds)
-		}
-
-		tv.mineScroll.Y = 360
-		settleDockFrames(tt)
-
-		btn, ok := tt.Access("回到顶部")
-		if !ok {
-			t.Fatalf("expected 回到顶部 on scrolled MyTV mine view (Y=%v)", tv.mineScroll.Y)
-		}
-		dock := dockPillRect(t, tt, []string{"历史", "点播", "发现", "网盘", "直播", "我的", "片源"})
-		assertBackToTopBelowDock(t, btn.Bounds, dock, 760)
-
-		if err := tt.Click("回到顶部"); err != nil {
-			t.Fatalf("click 回到顶部 on MyTV mine: %v", err)
-		}
-		for range 12 {
-			tt.Advance(100 * time.Millisecond)
-			tt.Frame()
-		}
-
-		if tv.mineScroll.Y > 1 {
-			t.Fatalf("expected MyTV mine scroll back at top after click, got Y=%v", tv.mineScroll.Y)
-		}
-		if info, ok := tt.Access("回到顶部"); ok {
-			t.Fatalf("expected MyTV 回到顶部 hidden at top, got %+v", info.Bounds)
-		}
-	})
 }
 
 func TestDockBackToTopCrampedWindowStackedDock(t *testing.T) {

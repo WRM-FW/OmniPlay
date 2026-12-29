@@ -6,7 +6,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
 	"douyin/internal/bili"
 )
 
@@ -19,7 +18,7 @@ func TestBiliDanmakuPreservesColorAndPinnedModes1194(t *testing.T) {
 	bp := a.bili.player
 	waitUntil(t, a, tt, "stream ready", func() bool { return bp.pl.vp != nil })
 
-	fp := bp.pl.vp.(*fakeHGVideoPlayer)
+	fp := bp.pl.vp.(*fakeVideoPlayer)
 	fp.mu.Lock()
 	fp.pos = 10 * time.Second
 	fp.playing = true

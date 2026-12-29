@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"douyin/internal/companion"
 	"douyin/internal/dy"
 )
 
@@ -20,7 +19,6 @@ import (
 // the session does.
 var loginDevice = map[string]string{
 	"Douyin/bilibili-session.json": "Douyin/bilibili-device.json",
-	"Douyin/hongguo-session.json":  "Douyin/hongguo-device.json",
 }
 
 // LoginSet is the logins, a row for each account file. files is what this
@@ -98,9 +96,6 @@ func signedIn(f File) bool {
 	case f.Path == "Douyin/cookies.json" || f.Path == "TikTok/cookies.json":
 		var cs []dy.Cookie
 		return json.Unmarshal(f.Data, &cs) == nil && dy.LoggedIn(cs)
-	}
-	if id, ok := companion.PluginSessionIDFromPath(f.Path); ok {
-		return companion.InspectPluginSession(id, f.Data).LoggedIn
 	}
 	return len(f.Data) > 0
 }

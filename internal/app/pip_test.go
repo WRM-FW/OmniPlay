@@ -6,11 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
-	livepkg "douyin/internal/live"
 )
 
 func TestPipTooltip(t *testing.T) {
@@ -169,87 +166,6 @@ func TestPipSpeed(t *testing.T) {
 				t.Fatal("speed control on live video")
 			}
 		})
-	}
-}
-
-func TestPipSpeedPlayers(t *testing.T) {
-	t.Parallel()
-	for _, mode := range []appMode{modeTikTok, modeHongguo, modeBili} {
-		t.Run(mode.String(), func(t *testing.T) {
-			a := withRoots(&app{mode: mode, pages: []*page{stub("推荐", 1)}})
-			var vp *fakeHGVideoPlayer
-			switch mode {
-			case modeTikTok:
-				ready(t, a.feed.list[0])
-			case modeHongguo:
-				vp = &fakeHGVideoPlayer{dur: time.Minute, playing: true}
-				a.ensureHG()
-				a.hg.stack = []*hgPage{{kind: hgPagePlayer}}
-				a.hg.player = &hgPlayer{pl: players{vp: vp}}
-			case modeBili:
-				a, _ = biliPipApp(t)
-				vp = a.bili.player.pl.vp.(*fakeHGVideoPlayer)
-			}
-			a.setPip(true)
-			a.setSpeed(mode, 1.25)
-			pt := newPipTester(a, 360, 220)
-			pt.Move(100, 100)
-			pt.Frame()
-			click(t, pt, "倍速：1.25x")
-			click(t, pt, "1.75x")
-			checkRate := func(want float64) {
-				t.Helper()
-				rate, playing := math.Float64frombits(a.speedBits.Load()), !a.paused
-				if vp != nil {
-					vp.mu.Lock()
-					rate, playing = vp.speed, vp.playing
-					vp.mu.Unlock()
-				}
-				if !playing || rate != want || a.playSpeed() != 1.75 {
-					t.Fatalf("want %gx: playing=%v rate=%g base=%g", want, playing, rate, a.playSpeed())
-				}
-			}
-			checkRate(1.75)
-			pt.KeyDown(ui.KeyRight)
-			pt.Frame()
-			pt.Advance(350 * time.Millisecond)
-			pt.Frame()
-			checkRate(2)
-			pt.KeyUp(ui.KeyRight)
-			pt.Frame()
-			checkRate(1.75)
-		})
-	}
-}
-
-func TestMyLivePipVolume(t *testing.T) {
-	t.Parallel()
-	env := newMyLiveTestEnv(t)
-	a := env.a
-	a.switchMode(modeLive)
-	a.liveOpenRoomInSlot(0, livepkg.PlatformHuya, "1001", "", "", "", "")
-	env.settle()
-	a.volumeStepPct = 1
-	a.liveSetCellVolume(a.ml, 0, 0.5)
-	env.tt.Key(ui.Shift, ui.KeyMinus)
-	if v := a.ml.cells[0].volume; v != .49 {
-		t.Fatalf("volume down in grid = %g", v)
-	}
-	a.liveTogglePip(0)
-	pt := newPipTester(a, 480, 270)
-	pt.Move(240, 100)
-	pt.Frame()
-	if _, ok := pt.Find("倍速：1.0x"); ok {
-		t.Fatal("speed control on MyLive")
-	}
-	pt.Key(ui.Shift, ui.KeyEqual)
-	if v := a.ml.cells[0].volume; v != .5 || a.volume != 1 {
-		t.Fatalf("volume up in PiP: cell %g, main %g", v, a.volume)
-	}
-	pt.HoldModifiers(ui.Alt)
-	pt.Wheel(240, 100, 0, 40)
-	if v := a.ml.cells[0].volume; v != 0.45 || a.volume != 1 {
-		t.Fatalf("Alt+wheel in a single room: cell %g, main %g", v, a.volume)
 	}
 }
 

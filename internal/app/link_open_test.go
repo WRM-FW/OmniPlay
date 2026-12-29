@@ -2,15 +2,11 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
-
 	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/plugin"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -55,7 +51,7 @@ func TestLinkToAnotherChannelOpensThere(t *testing.T) {
 			a, tt, opened := linkTestApp(t, linkTestYT)
 			a.setBrowserMode(true)
 			a.setBrowserTabOpenPosition(pos)
-			a.openModeBrowserTab(modeRenren, true)
+			a.openModeBrowserTab(modeBili, true)
 			from := a.browserActiveTab()
 			tt.Frame()
 			if err := tt.Click(linkTestYT); err != nil {
@@ -177,22 +173,7 @@ func TestShortLinkIsReadBeforeItOpens(t *testing.T) {
 
 func TestLinkNamesContent(t *testing.T) {
 	t.Parallel()
-	reg, err := plugin.NewRegistry(plugin.RegistryOptions{ProfileDir: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := &app{pluginReg: reg}
-	for _, id := range []string{"twitter", "xhs", "ins"} {
-		b, ok := plugin.BuiltinBundle(id)
-		if !ok {
-			t.Fatalf("no bundle %s", id)
-		}
-		var m plugin.Manifest
-		if err := json.Unmarshal(b.ManifestJSON, &m); err != nil {
-			t.Fatal(err)
-		}
-		reg.RegisterCustom(m, nil)
-	}
+	a := &app{}
 	for link, want := range map[string]bool{
 		"https://www.bilibili.com/video/BV1xx411c7mD":                         true,
 		"https://www.bilibili.com/video/av170001":                             true,
@@ -206,50 +187,17 @@ func TestLinkNamesContent(t *testing.T) {
 		"https://www.douyin.com/hot":                                          false,
 		"https://www.tiktok.com/@someone/video/7300000000000000000":           true,
 		"https://www.tiktok.com/about":                                        false,
-		"https://fanqienovel.com/page/7100000000000000000":                    true,
-		"https://fanqienovel.com/writer":                                      false,
-		"https://hongguoduanju.com/detail?series_id=7601365416262257726":      true,
-		"https://x.com/someone/status/1869987654321098765":                    true,
-		"https://x.com/i/article/1869987654321098765":                         false,
-		"https://x.com/someone":                                               false,
-		"https://www.xiaohongshu.com/explore/65f0a1b2c3d4e5f601234567":        true,
-		"https://www.xiaohongshu.com/user/profile/65f0a1b2c3d4e5f601234567":   false,
-		"https://www.instagram.com/p/Cabcdefghij/":                            true,
+		"https://fanqienovel.com/page/7100000000000000000":                    false,
+		"https://hongguoduanju.com/detail?series_id=7601365416262257726":      false,
+		"https://x.com/someone/status/1869987654321098765":                    false,
+		"https://www.xiaohongshu.com/explore/65f0a1b2c3d4e5f601234567":        false,
+		"https://www.instagram.com/p/Cabcdefghij/":                            false,
 		"https://example.com/video/BV1xx411c7mD":                              false,
 		"https://example.com/?next=https://www.bilibili.com/video/BV1xx411c7": false,
 	} {
 		if got := a.linkNamesContent(link); got != want {
 			t.Errorf("%s: %v, want %v", link, got, want)
 		}
-	}
-	a.pluginReg = nil
-	if a.linkNamesContent("https://x.com/someone/status/1869987654321098765") {
-		t.Error("a post opens in a plugin that is not installed")
-	}
-}
-
-// A post's address opens in the installed plugin, and a preview card in the
-// plugin's timeline opens in the channel it leads to.
-func TestLinksIntoAndOutOfAPlugin(t *testing.T) {
-	env := newPluginTestEnv(t)
-	a := env.a
-	var opened []string
-	a.openExternalURL = func(u string) error { opened = append(opened, u); return nil }
-	registerFakeTwitterPlugin(t, a, &fakeTwitterHostPlugin{details: map[string]plugin.WorkDetail{
-		"1869987654321098765": {Card: plugin.CatalogCard{ID: "1869987654321098765", Title: "a post", ContentKind: plugin.ContentKindGallery}},
-	}})
-	a.followLink(modeDouyin, "https://x.com/elonmusk/status/1869987654321098765", 0)
-	if a.mode != pluginMode("twitter") || a.activePlugin() == nil || a.activePlugin().top() == nil || a.browser.on {
-		t.Fatalf("mode %v, browser mode %v, opened %q", a.mode, a.browser.on, opened)
-	}
-	p := a.activePlugin()
-	card := &plugin.LinkCard{Title: "a video", URL: linkTestYT}
-	tt := ui.NewTester(func(c *ui.Context) { a.pluginTimelineLinkCard(c, p, "card", card, 400, false) }, 480, 300)
-	if err := tt.Click("a video"); err != nil {
-		t.Fatal(err)
-	}
-	if ytPlaying(a) != "dQw4w9WgXcQ" || len(opened) != 0 {
-		t.Fatalf("mode %v, opened %q", a.mode, opened)
 	}
 }
 
@@ -277,24 +225,15 @@ func TestCaptionWebLink(t *testing.T) {
 	}
 }
 
-func TestTimelineTextWebLink(t *testing.T) {
+func TestDescTextWebLink(t *testing.T) {
 	t.Parallel()
-	segs := timelineSegs("read https://example.com/a#b, thanks @bob #go", nil)
+	text := "read https://example.com/a#b, thanks @bob #go"
 	var got []string
-	for _, s := range segs {
-		if s.kind != noteSegText {
-			got = append(got, s.text)
-		}
+	for _, l := range splitDescLinks(text) {
+		got = append(got, text[l.start:l.end])
 	}
 	if want := []string{"https://example.com/a#b", "@bob", "#go"}; !slices.Equal(got, want) {
 		t.Fatalf("links %q, want %q", got, want)
-	}
-	var whole strings.Builder
-	for _, s := range segs {
-		whole.WriteString(s.text)
-	}
-	if whole.String() != "read https://example.com/a#b, thanks @bob #go" {
-		t.Fatalf("text changed: %q", whole.String())
 	}
 }
 

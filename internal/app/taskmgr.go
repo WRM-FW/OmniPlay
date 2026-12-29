@@ -7,7 +7,6 @@ import (
 	"os"
 	"runtime"
 	"strings"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -68,7 +67,7 @@ func (d taskMgrDisguise) trayName() string {
 	if d.BranchName != "" {
 		return d.BranchName
 	}
-	return "MyDouyin"
+	return "OmniPlay"
 }
 
 func isWindowsReservedDeviceName(stem string) bool {
@@ -140,7 +139,6 @@ func (a *app) syncAllWindows() {
 		}
 	}
 	seenBili := map[*biliWindow]struct{}{}
-	seenLive := map[*liveWindow]struct{}{}
 	syncBili := func(wins []*biliWindow) {
 		for _, bw := range wins {
 			if bw == nil {
@@ -156,20 +154,6 @@ func (a *app) syncAllWindows() {
 			}
 		}
 	}
-	syncLive := func(owner *app, wins []*liveWindow) {
-		for _, lw := range wins {
-			if lw == nil || lw.win == nil {
-				continue
-			}
-			if _, ok := seenLive[lw]; ok {
-				continue
-			}
-			seenLive[lw] = struct{}{}
-			lw.win.SetTitle(owner.osWindowTitle(lw.cell.displayTitle()))
-			setIcon(lw.win)
-		}
-	}
-
 	for _, w := range h.allWindows() {
 		if w.win != nil {
 			w.win.SetTitle(w.osWindowTitle(tl(w.windowTitle())))
@@ -184,15 +168,12 @@ func (a *app) syncAllWindows() {
 				SetTitle(string)
 				SetIcon([]byte) error
 			}); ok {
-				st.SetTitle(w.osWindowTitle(tl("MyDouyin 小窗")))
+				st.SetTitle(w.osWindowTitle(tl("OmniPlay 小窗")))
 				setIcon(st)
 			}
 		}
 		if w.bili != nil {
 			syncBili(w.bili.windows)
-		}
-		if w.ml != nil {
-			syncLive(w, w.ml.windows)
 		}
 		for _, t := range w.browser.tabs {
 			if t == nil {
@@ -200,9 +181,6 @@ func (a *app) syncAllWindows() {
 			}
 			if t.bili != nil {
 				syncBili(t.bili.windows)
-			}
-			if t.ml != nil {
-				syncLive(w, t.ml.windows)
 			}
 		}
 	}
@@ -272,7 +250,7 @@ func (a *app) taskMgrSettingsSection(s *settingsUI) {
 
 		procNote := "显示在任务管理器进程列表主行及托盘提示，修改后需重启生效"
 		if draftProc != "" {
-			procNote = fmt.Sprintf(tl("应用后将自动重启；进程文件名将显示为 %s"), taskMgrDisguise{ProcessName: draftProc}.exeFilename("MyDouyin.exe"))
+			procNote = fmt.Sprintf(tl("应用后将自动重启；进程文件名将显示为 %s"), taskMgrDisguise{ProcessName: draftProc}.exeFilename("OmniPlay.exe"))
 		}
 		s.row("任务管理器名称", procNote, func() {
 			in := ui.TextInput(c.Key("taskMgrName"), &a.taskMgrNameDraft).Bind(&a.taskMgrNameBox).Width(200).Height(28).

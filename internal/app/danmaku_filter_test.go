@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
 	"github.com/egoist/mygo/ui"
 )
@@ -162,7 +161,7 @@ func TestDanmakuFilterSettings(t *testing.T) {
 		t.Fatalf("settings open %v on %v, popover open %v", a.settingsOpen, a.settingsPage, a.dmSettingsOpen)
 	}
 	for _, word := range []string{"剧透", "广告"} {
-		tvClickScrolled(t, a, tt, "添加屏蔽词")
+		clickScrolledDrain(t, a, tt, "添加屏蔽词")
 		tt.Type(word)
 		tt.Key(0, ui.KeyEnter)
 		tt.Frame()
@@ -170,9 +169,9 @@ func TestDanmakuFilterSettings(t *testing.T) {
 	if !slices.Equal(a.dmBlock, []string{"剧透", "广告"}) || a.dmBlockText != "" {
 		t.Fatalf("blocked %q, box %q", a.dmBlock, a.dmBlockText)
 	}
-	tvClickScrolled(t, a, tt, "移除屏蔽词 广告")
+	clickScrolledDrain(t, a, tt, "移除屏蔽词 广告")
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "合并重复弹幕开关")
+	clickScrolledDrain(t, a, tt, "合并重复弹幕开关")
 	tt.Frame()
 	flushTestSettings(t, a)
 	b, _ := os.ReadFile(file)
@@ -237,7 +236,7 @@ func TestDanmakuMergeTextCount(t *testing.T) {
 // top edge, still clear of the bar under the picture.
 func TestDanmakuBandOverTopBar(t *testing.T) {
 	t.Parallel()
-	vp := &fakeHGVideoPlayer{} // 720x1280
+	vp := &fakeVideoPlayer{} // 720x1280
 	stage := ui.Rect{W: 360, H: 1000}
 	a := &app{}
 	if top, h := a.danmakuBand(vp, stage); top != 180 || h != 640 {

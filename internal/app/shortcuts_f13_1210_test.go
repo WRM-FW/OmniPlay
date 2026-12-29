@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
 )
 

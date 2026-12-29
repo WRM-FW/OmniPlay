@@ -4,13 +4,11 @@ import (
 	"context"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 
-func biliChapterTestApp(t *testing.T, chaps []bili.Chapter, startAt time.Duration, multiPart bool) (*app, *biliPlayer, *fakeHGVideoPlayer, *ui.Tester) {
+func biliChapterTestApp(t *testing.T, chaps []bili.Chapter, startAt time.Duration, multiPart bool) (*app, *biliPlayer, *fakeVideoPlayer, *ui.Tester) {
 	t.Helper()
 	pages := []bili.Page{{CID: 5131, Index: 1, Part: "P1", Duration: 3 * time.Minute}}
 	if multiPart {
@@ -54,7 +52,7 @@ func biliChapterTestApp(t *testing.T, chaps []bili.Chapter, startAt time.Duratio
 		return bp != nil && bp.pl.vp != nil && bp.infoLoaded && bp.detailLoaded
 	})
 	bp := a.bili.player
-	vp, ok := bp.pl.vp.(*fakeHGVideoPlayer)
+	vp, ok := bp.pl.vp.(*fakeVideoPlayer)
 	if !ok {
 		t.Fatalf("unexpected bili video player type %T", bp.pl.vp)
 	}

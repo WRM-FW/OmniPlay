@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"douyin/internal/dy"
-	"douyin/internal/hg"
 )
 
 func init() {
@@ -90,15 +89,15 @@ func (a *app) setBrowserTabLayout(layout browserTabLayout) {
 
 func (a *app) browserBootstrapInitialTab() {
 	id := a.nextBrowserTabID()
+	mode := a.mode
+	if !mode.valid() {
+		mode = modeHome
+	}
 	tab := &browserTab{
 		id:           id,
 		kind:         browserTabMode,
-		mode:         a.mode,
-		pluginID:     a.activePluginID,
+		mode:         mode,
 		lastActiveAt: a.clockNow(),
-	}
-	if a.mode.isPlugin() && tab.pluginID == "" {
-		tab.pluginID = a.resolvePluginID(a.mode)
 	}
 	a.browserCaptureCurrentIntoTab(tab)
 	a.browser.tabs = []*browserTab{tab}
@@ -112,28 +111,15 @@ func (a *app) browserTabHasSession(t *browserTab) bool {
 		return false
 	}
 	switch t.mode {
+	case modeHome:
+		return true // the aggregate home keeps its state on app, not per tab
 	case modeBili:
 		return t.bili != nil
 	case modeYouTube:
 		return t.yt != nil
-	case modeHongguo:
-		return t.hg != nil
-	case modeFanqie:
-		return t.fq != nil
-	case modeRenren:
-		return t.rr != nil
-	case modeTVBox:
-		return t.tv != nil
-	case modeLive:
-		return t.ml != nil
-	case modeXimalaya:
-		return t.xm != nil
 	case modeDouyin, modeTikTok:
 		return t.short != nil
 	default:
-		if t.mode.isPlugin() {
-			return t.plugin != nil
-		}
 		return false
 	}
 }
@@ -145,13 +131,6 @@ func (a *app) browserDetachTabSession(t *browserTab) {
 	t.short = nil
 	t.bili = nil
 	t.yt = nil
-	t.hg = nil
-	t.fq = nil
-	t.rr = nil
-	t.tv = nil
-	t.ml = nil
-	t.xm = nil
-	t.plugin = nil
 }
 
 func (a *app) browserCaptureCurrentIntoTab(t *browserTab) {
@@ -159,10 +138,8 @@ func (a *app) browserCaptureCurrentIntoTab(t *browserTab) {
 		return
 	}
 	t.mode = a.mode
-	if a.mode.isPlugin() {
-		t.pluginID = a.resolvePluginID(a.mode)
-	} else {
-		t.pluginID = ""
+	if !t.mode.valid() {
+		t.mode = modeHome
 	}
 	switch a.mode {
 	case modeBili:
@@ -180,36 +157,6 @@ func (a *app) browserCaptureCurrentIntoTab(t *browserTab) {
 				a.browser.sharedYT = a.yt
 			}
 			a.browserSyncYTAuthOut(a.yt)
-		}
-	case modeHongguo:
-		t.hg = a.hg
-		if a.hg != nil && a.browser.sharedHG == nil {
-			a.browser.sharedHG = a.hg
-		}
-	case modeFanqie:
-		t.fq = a.fq
-		if a.fq != nil && a.browser.sharedFQ == nil {
-			a.browser.sharedFQ = a.fq
-		}
-	case modeRenren:
-		t.rr = a.rr
-		if a.rr != nil && a.browser.sharedRR == nil {
-			a.browser.sharedRR = a.rr
-		}
-	case modeTVBox:
-		t.tv = a.tv
-		if a.tv != nil && a.browser.sharedTV == nil {
-			a.browser.sharedTV = a.tv
-		}
-	case modeLive:
-		t.ml = a.ml
-		if a.ml != nil && a.browser.sharedML == nil {
-			a.browser.sharedML = a.ml
-		}
-	case modeXimalaya:
-		t.xm = a.xm
-		if a.xm != nil && a.browser.sharedXM == nil {
-			a.browser.sharedXM = a.xm
 		}
 	case modeDouyin:
 		stacks := a.stacks
@@ -269,19 +216,6 @@ func (a *app) browserCaptureCurrentIntoTab(t *browserTab) {
 			liveChat:    a.liveChat,
 			theater:     a.theater,
 			theaterPrev: a.theaterPrev,
-		}
-	default:
-		if a.mode.isPlugin() {
-			p := a.activePlugin()
-			t.plugin = p
-			if p != nil {
-				if a.browser.sharedPlugins == nil {
-					a.browser.sharedPlugins = map[string]*pluginApp{}
-				}
-				if a.browser.sharedPlugins[t.pluginID] == nil {
-					a.browser.sharedPlugins[t.pluginID] = p
-				}
-			}
 		}
 	}
 }
@@ -390,170 +324,6 @@ func (a *app) browserEnsureSharedYT() *ytApp {
 	return s
 }
 
-func (a *app) browserEnsureSharedHG() *hgApp {
-	if a.host != nil {
-		return a.host.browserEnsureSharedHG()
-	}
-	if a.browser.sharedHG != nil {
-		return a.browser.sharedHG
-	}
-	if a.hg != nil {
-		a.browser.sharedHG = a.hg
-		return a.hg
-	}
-	prev := a.hg
-	a.hg = nil
-	s := a.ensureHG()
-	a.browser.sharedHG = s
-	a.hg = prev
-	return s
-}
-
-func (a *app) browserEnsureSharedFQ() *fqApp {
-	if a.host != nil {
-		return a.host.browserEnsureSharedFQ()
-	}
-	if a.browser.sharedFQ != nil {
-		return a.browser.sharedFQ
-	}
-	if a.fq != nil {
-		a.browser.sharedFQ = a.fq
-		return a.fq
-	}
-	prev := a.fq
-	a.fq = nil
-	s := a.ensureFQ()
-	a.browser.sharedFQ = s
-	a.fq = prev
-	return s
-}
-
-func (a *app) browserEnsureSharedRR() *rrApp {
-	if a.host != nil {
-		return a.host.browserEnsureSharedRR()
-	}
-	if a.browser.sharedRR != nil {
-		return a.browser.sharedRR
-	}
-	if a.rr != nil {
-		a.browser.sharedRR = a.rr
-		return a.rr
-	}
-	prev := a.rr
-	a.rr = nil
-	s := a.ensureRR()
-	a.browser.sharedRR = s
-	a.rr = prev
-	return s
-}
-
-func (a *app) browserEnsureSharedTV() *tvApp {
-	if a.host != nil {
-		return a.host.browserEnsureSharedTV()
-	}
-	if a.browser.sharedTV != nil {
-		return a.browser.sharedTV
-	}
-	if a.tv != nil {
-		a.browser.sharedTV = a.tv
-		return a.tv
-	}
-	prev := a.tv
-	a.tv = nil
-	s := a.ensureTV()
-	a.browser.sharedTV = s
-	a.tv = prev
-	return s
-}
-
-func (a *app) browserEnsureSharedML() *liveApp {
-	if a.host != nil {
-		return a.host.browserEnsureSharedML()
-	}
-	if a.browser.sharedML != nil {
-		return a.browser.sharedML
-	}
-	if a.ml != nil {
-		a.browser.sharedML = a.ml
-		return a.ml
-	}
-	// ensureLive calls ensureBili().svc and ensureYT().svc; preserve foreground pointers.
-	prevML, prevBili, prevYT := a.ml, a.bili, a.yt
-	a.ml = nil
-	s := a.ensureLive()
-	a.browser.sharedML = s
-	if a.browser.sharedBili == nil && a.bili != nil {
-		a.browser.sharedBili = a.bili
-	}
-	if a.browser.sharedYT == nil && a.yt != nil {
-		a.browser.sharedYT = a.yt
-	}
-	a.ml = prevML
-	if prevBili != nil {
-		a.bili = prevBili
-	}
-	if prevYT != nil {
-		a.yt = prevYT
-	}
-	return s
-}
-
-func (a *app) browserEnsureSharedXM() *xmApp {
-	if a.host != nil {
-		return a.host.browserEnsureSharedXM()
-	}
-	if a.browser.sharedXM != nil {
-		return a.browser.sharedXM
-	}
-	if a.xm != nil {
-		a.browser.sharedXM = a.xm
-		return a.xm
-	}
-	prev := a.xm
-	a.xm = nil
-	s := a.ensureXM()
-	a.browser.sharedXM = s
-	a.xm = prev
-	return s
-}
-
-func (a *app) browserEnsureSharedPlugin(id string) *pluginApp {
-	if a.host != nil {
-		return a.host.browserEnsureSharedPlugin(id)
-	}
-	id = strings.TrimSpace(id)
-	if id == "" {
-		return nil
-	}
-	if a.browser.sharedPlugins == nil {
-		a.browser.sharedPlugins = map[string]*pluginApp{}
-	}
-	if s := a.browser.sharedPlugins[id]; s != nil {
-		return s
-	}
-	if a.plugins != nil && a.plugins[id] != nil {
-		a.browser.sharedPlugins[id] = a.plugins[id]
-		return a.plugins[id]
-	}
-	var prev *pluginApp
-	if a.plugins != nil {
-		prev = a.plugins[id]
-		delete(a.plugins, id)
-	}
-	s := a.ensurePlugin(id)
-	if s != nil {
-		a.browser.sharedPlugins[id] = s
-	}
-	if a.plugins != nil {
-		if prev != nil {
-			a.plugins[id] = prev
-		} else {
-			delete(a.plugins, id)
-		}
-	}
-	return s
-}
-
 // --- Isolated per-tab instance constructors ---
 
 func (a *app) browserNewBiliInstance() *biliApp {
@@ -589,124 +359,6 @@ func (a *app) browserNewYTInstance() *ytApp {
 		y.account = shared.account
 	}
 	return y
-}
-
-func (a *app) browserNewHGInstance() *hgApp {
-	shared := a.browserEnsureSharedHG()
-	h := newHGApp(a.hgConfig())
-	a.startInstance(h)
-	if shared != nil {
-		h.svc = shared.svc
-		h.hist = shared.hist
-		h.res = shared.res
-		h.img = shared.img
-		h.err = shared.err
-		h.shareChats = shared.shareChats
-		h.auth.api = shared.auth.api
-		h.auth.checked = shared.auth.checked
-		h.auth.gen = shared.auth.gen
-		h.auth.signedIn = shared.auth.signedIn
-		h.auth.account = shared.auth.account
-	}
-	return h
-}
-
-func (a *app) browserNewFQInstance() *fqApp {
-	shared := a.browserEnsureSharedFQ()
-	f := newFQApp(a.fqConfig())
-	a.startInstance(f)
-	if shared != nil {
-		f.svc = shared.svc
-		f.img = shared.img
-		f.imgHTTP = shared.imgHTTP
-		f.err = shared.err
-		if f.svc != nil {
-			f.reloadLocal()
-		}
-	}
-	return f
-}
-
-func (a *app) browserNewRRInstance() *rrApp {
-	shared := a.browserEnsureSharedRR()
-	r := newRRApp(a.rrConfig())
-	a.startInstance(r)
-	if shared != nil {
-		r.svc = shared.svc
-		r.img = shared.img
-		r.authChecked = shared.authChecked
-		r.signedIn = shared.signedIn
-		r.account = shared.account
-	}
-	return r
-}
-
-func (a *app) browserNewTVInstance() *tvApp {
-	shared := a.browserEnsureSharedTV()
-	if shared == nil {
-		return newTVApp(a.tvConfig(), nil, nil)
-	}
-	tv := newTVApp(a.tvConfig(), shared.svc, shared.store)
-	a.startInstance(tv)
-	tv.img = shared.img
-	tv.activeSub = shared.activeSub
-	tv.activeSubID = shared.activeSubID
-	tv.activeSiteKey = shared.activeSiteKey
-	tv.loaded = shared.loaded
-	return tv
-}
-
-func (a *app) browserNewLiveInstance() *liveApp {
-	shared := a.browserEnsureSharedML()
-	l := a.newLiveGrid()
-	if shared != nil {
-		l.hub = shared.hub
-		l.ytSvc = shared.ytSvc
-		l.svc = shared.svc
-		l.follows = shared.follows
-		l.httpClient = shared.httpClient
-		l.mediaClient = shared.mediaClient
-		l.img = shared.img
-		l.err = shared.err
-		_ = l.overseasProxy.Set(a.proxyURL)
-		l.overseasClient = shared.overseasClient
-		l.overseasMedia = shared.overseasMedia
-		shared.cookieMu.RLock()
-		l.huyaCookieStr = shared.huyaCookieStr
-		l.douyuCookieStr = shared.douyuCookieStr
-		l.huyaLoggedIn = shared.huyaLoggedIn
-		l.douyuLoggedIn = shared.douyuLoggedIn
-		shared.cookieMu.RUnlock()
-	}
-	return l
-}
-
-func (a *app) browserNewXMInstance() *xmApp {
-	shared := a.browserEnsureSharedXM()
-	if shared == nil {
-		return newXMApp(a.xmConfig(), nil)
-	}
-	x := newXMApp(a.xmConfig(), shared.svc)
-	a.startInstance(x)
-	x.img = shared.img
-	x.signedIn = shared.signedIn
-	x.session = shared.session
-	return x
-}
-
-func (a *app) browserNewPluginInstance(id string) *pluginApp {
-	shared := a.browserEnsureSharedPlugin(id)
-	if shared == nil {
-		return nil
-	}
-	p := newPluginApp(id, shared.manifest, shared.inst, shared.hist, shared.proxyURL)
-	p.img = shared.img
-	p.bookSource = shared.bookSource
-	p.authChecked = shared.authChecked
-	p.authInfo = shared.authInfo
-	p.webSession = shared.webSession
-	a.startInstance(p)
-	return p
 }
 
 func (a *app) browserNewShortSession(m appMode) *shortTabSession {
@@ -788,6 +440,9 @@ func (a *app) browserNewShortSession(m appMode) *shortTabSession {
 }
 
 func (a *app) browserEnsureTabSession(t *browserTab) {
+	if t != nil && t.kind == browserTabMode && !t.mode.valid() {
+		t.mode = modeHome
+	}
 	if t == nil || t.kind != browserTabMode || a.browserTabHasSession(t) {
 		return
 	}
@@ -796,27 +451,8 @@ func (a *app) browserEnsureTabSession(t *browserTab) {
 		t.bili = a.browserNewBiliInstance()
 	case modeYouTube:
 		t.yt = a.browserNewYTInstance()
-	case modeHongguo:
-		t.hg = a.browserNewHGInstance()
-	case modeFanqie:
-		t.fq = a.browserNewFQInstance()
-	case modeRenren:
-		t.rr = a.browserNewRRInstance()
-	case modeTVBox:
-		t.tv = a.browserNewTVInstance()
-	case modeLive:
-		t.ml = a.browserNewLiveInstance()
-	case modeXimalaya:
-		t.xm = a.browserNewXMInstance()
 	case modeDouyin, modeTikTok:
 		t.short = a.browserNewShortSession(t.mode)
-	default:
-		if t.mode.isPlugin() {
-			if t.pluginID == "" {
-				t.pluginID = a.resolvePluginID(t.mode)
-			}
-			t.plugin = a.browserNewPluginInstance(t.pluginID)
-		}
 	}
 }
 
@@ -831,23 +467,7 @@ func (a *app) splitUsesImg(im *images) bool {
 		return a.bili != nil && a.bili.img == im
 	case modeYouTube:
 		return a.yt != nil && a.yt.img == im
-	case modeHongguo:
-		return a.hg != nil && a.hg.img == im
-	case modeFanqie:
-		return a.fq != nil && a.fq.img == im
-	case modeRenren:
-		return a.rr != nil && a.rr.img == im
-	case modeTVBox:
-		return a.tv != nil && a.tv.img == im
-	case modeLive:
-		return a.ml != nil && a.ml.img == im
-	case modeXimalaya:
-		return a.xm != nil && a.xm.img == im
 	default:
-		if a.split.side.isPlugin() {
-			p := a.plugins[a.resolvePluginID(a.split.side)]
-			return p != nil && p.img == im
-		}
 		return false
 	}
 }
@@ -868,15 +488,7 @@ func (a *app) browserOtherTabSharesImg(excludeID uint64, im *images) bool {
 		if t == nil || t == own {
 			continue
 		}
-		if (t.bili != nil && t.bili.img == im) ||
-			(t.yt != nil && t.yt.img == im) ||
-			(t.hg != nil && t.hg.img == im) ||
-			(t.fq != nil && t.fq.img == im) ||
-			(t.rr != nil && t.rr.img == im) ||
-			(t.tv != nil && t.tv.img == im) ||
-			(t.ml != nil && t.ml.img == im) ||
-			(t.xm != nil && t.xm.img == im) ||
-			(t.plugin != nil && t.plugin.img == im) {
+		if (t.bili != nil && t.bili.img == im) || (t.yt != nil && t.yt.img == im) {
 			return true
 		}
 	}
@@ -969,59 +581,6 @@ func (a *app) browserDetachTabVisuals(t *browserTab) {
 			y.accountOpen = false
 			y.downloadsOpen, y.downloadOptionsOpen = false, false
 			y.downloadOptions = nil
-		}
-	case modeHongguo:
-		if h := t.hg; h != nil && a.hg == h {
-			a.hgCloseAuthDialogs()
-		}
-	case modeFanqie:
-		if f := t.fq; f != nil && a.fq == f {
-			a.fqCloseDialogs()
-		}
-	case modeRenren:
-		if r := t.rr; r != nil {
-			if a.rr == r {
-				a.rrCloseLogin()
-			}
-			r.accountOpen = false
-		}
-	case modeTVBox:
-		if tv := t.tv; tv != nil {
-			if a.tv == tv {
-				a.tvClosePanLogin()
-			}
-			tv.subDialogOpen = false
-			tv.siteMenuOpen = false
-		}
-	case modeLive:
-		if l := t.ml; l != nil {
-			if a.ml == l {
-				a.liveCloseAuthDialog()
-			}
-			l.dmSettingsOpen = false
-			for _, cell := range l.cells {
-				if cell == nil {
-					continue
-				}
-				cell.menuOpen = ""
-				cell.surface.hide()
-				cell.surface.player = nil
-			}
-		}
-	case modeXimalaya:
-		if x := t.xm; x != nil {
-			if a.xm == x {
-				a.xmCloseLogin()
-			}
-			x.accountOpen = false
-			x.manuscriptOpen = false
-			x.commentsOpen = false
-		}
-	default:
-		if t.mode.isPlugin() && t.plugin != nil {
-			t.plugin.closeWebLogin()
-			t.plugin.stopQR()
-			t.plugin.authOpen = false
 		}
 	}
 }
@@ -1146,200 +705,6 @@ func (a *app) browserSuspendTabMedia(t *browserTab, backgroundOnly bool) {
 		if !backgroundOnly {
 			a.dropPicture(modeYouTube)
 		}
-	case modeHongguo:
-		h := t.hg
-		if h == nil {
-			return
-		}
-		if !backgroundOnly && a.hg == h {
-			a.setPip(false)
-			a.hgCloseAuthDialogs()
-		}
-		h.closeStackPrefetch()
-		if hp := h.player; hp != nil {
-			if !backgroundOnly && a.hg == h {
-				a.hgCheckpoint(true)
-			}
-			if (hp.pl.vp != nil || hp.pl.live != nil || hp.pl.ap != nil) && !hp.finished {
-				hp.resume = hp.currentPos()
-			}
-			hp.releasePlayer()
-			hp.closePrefetch()
-		}
-		if !backgroundOnly && a.hg == h {
-			a.hgFlushDeferredUploads(h, h.auth.gen)
-		}
-		if !a.browserOtherTabSharesImg(t.id, h.img) {
-			h.img.clear()
-		}
-		if !backgroundOnly {
-			a.dropPicture(modeHongguo)
-		}
-	case modeFanqie:
-		f := t.fq
-		if f == nil {
-			return
-		}
-		if a.fq == f {
-			a.fqTTSStop()
-			if !backgroundOnly {
-				a.fqCloseDialogs()
-				a.fqReaderCheckpoint()
-			}
-		} else if f.tts.engine != nil {
-			f.tts.engine.Stop()
-		}
-		if !a.browserOtherTabSharesImg(t.id, f.img) {
-			f.img.clear()
-		}
-		if !backgroundOnly {
-			a.dropPicture(modeFanqie)
-		}
-	case modeRenren:
-		r := t.rr
-		if r == nil {
-			return
-		}
-		if !backgroundOnly && a.rr == r {
-			a.rrCloseLogin()
-			a.rrCheckpoint(true)
-		}
-		r.accountOpen = false
-		if rp := r.player; rp != nil {
-			if (rp.pl.vp != nil || rp.pl.live != nil || rp.pl.ap != nil) && !rp.finished {
-				rp.resume = rp.currentPos()
-			}
-			rp.releasePlayer()
-		}
-		if !a.browserOtherTabSharesImg(t.id, r.img) {
-			r.img.clear()
-		}
-		if !backgroundOnly {
-			a.dropPicture(modeRenren)
-		}
-	case modeTVBox:
-		tv := t.tv
-		if tv == nil {
-			return
-		}
-		if !backgroundOnly && a.tv == tv {
-			a.tvClosePanLogin()
-			a.tvCheckpoint(true)
-		}
-		tv.subDialogOpen = false
-		tv.siteMenuOpen = false
-		if tp := tv.player; tp != nil {
-			if (tp.pl.vp != nil || tp.pl.live != nil || tp.pl.ap != nil) && !tp.finished {
-				tp.resume = tp.currentPos()
-			}
-			tp.releasePlayer()
-		}
-		if !a.browserOtherTabSharesImg(t.id, tv.img) {
-			tv.img.clear()
-		}
-		if !backgroundOnly {
-			a.dropPicture(modeTVBox)
-		}
-	case modeLive:
-		l := t.ml
-		if l == nil {
-			return
-		}
-		if !backgroundOnly && a.ml == l {
-			a.liveCloseAuthDialog()
-			a.liveClosePip()
-		}
-		l.modeSuspended = true
-		if l.dyChat != nil && !l.dyChat.sending() {
-			a.setMyLiveDouyinPage(l, "") // the account leaves the room with the viewer
-		}
-		l.dmSettingsOpen = false
-		for _, cell := range l.cells {
-			if cell == nil {
-				continue
-			}
-			cell.menuOpen = ""
-			cell.surface.hide()
-			cell.surface.player = nil
-			if cell.hasRoom() && (cell.pl.vp != nil || cell.loading || cell.wsCancel != nil) {
-				cell.suspendForOcclusion()
-				cell.stopDanmaku()
-			}
-		}
-		if l.img != nil && len(l.windows) == 0 && !a.browserOtherTabSharesImg(t.id, l.img) {
-			l.img.clear()
-		}
-		if !backgroundOnly {
-			a.dropPicture(modeLive)
-		}
-	case modeXimalaya:
-		x := t.xm
-		if x == nil {
-			return
-		}
-		if !backgroundOnly && a.xm == x {
-			a.xmCloseLogin()
-			a.xmCheckpoint(true)
-		}
-		x.accountOpen = false
-		x.manuscriptOpen = false
-		x.commentsOpen = false
-		pl := &x.player
-		if pl.bgStop != nil {
-			close(pl.bgStop)
-			pl.bgStop = nil
-		}
-		if pl.cancel != nil {
-			pl.cancel()
-			pl.cancel = nil
-		}
-		if pl.audio != nil {
-			if !pl.ended {
-				pl.resume = pl.position()
-			}
-			pl.audio.Close()
-			pl.audio = nil
-		}
-		pl.loading = false
-		if !a.browserOtherTabSharesImg(t.id, x.img) {
-			x.img.clear()
-		}
-		if !backgroundOnly {
-			a.dropPicture(modeXimalaya)
-		}
-	default:
-		if t.mode.isPlugin() && t.plugin != nil {
-			p := t.plugin
-			p.closeWebLogin()
-			a.pluginStopWebSign(p)
-			a.pluginComicCloseWebModal(p)
-			p.stopQR()
-			p.authOpen = false
-			if p.ai.cancel != nil {
-				p.ai.cancel()
-				p.ai.cancel = nil
-				p.ai.loading = false
-			}
-			if !backgroundOnly {
-				a.pluginCheckpointFor(p, true)
-				if top := p.top(); top != nil && top.kind == pluginPageReader && a.pluginHostsReader(p) {
-					top.readerBook = a.fq.reader.bookID
-					a.pluginCloseReader(p)
-				}
-			}
-			if pl := p.player; pl != nil {
-				if (pl.pl.vp != nil || pl.pl.live != nil || pl.pl.ap != nil) && !pl.finished {
-					pl.resume = pl.currentPos()
-				}
-				pl.releasePlayer()
-			}
-			if !a.browserOtherTabSharesImg(t.id, p.img) {
-				p.img.clear()
-			}
-			if !backgroundOnly {
-				a.dropPicture(pluginMode(p.id))
-			}
-		}
 	}
 }
 
@@ -1435,15 +800,10 @@ func (a *app) browserInstallTabPointers(t *browserTab) {
 	if (a.mode == modeTikTok) != (t.mode == modeTikTok) {
 		a.browserSwapShortPlatform(t.mode == modeTikTok)
 	}
-	a.mode = t.mode
-	if t.mode.isPlugin() {
-		if t.pluginID == "" {
-			t.pluginID = a.resolvePluginID(t.mode)
-		}
-		a.activePluginID = t.pluginID
-	} else {
-		a.activePluginID = ""
+	if !t.mode.valid() {
+		t.mode = modeHome
 	}
+	a.mode = t.mode
 	switch t.mode {
 	case modeBili:
 		a.bili = t.bili
@@ -1451,18 +811,6 @@ func (a *app) browserInstallTabPointers(t *browserTab) {
 	case modeYouTube:
 		a.yt = t.yt
 		a.browserSyncYTAuthIn(t.yt)
-	case modeHongguo:
-		a.hg = t.hg
-	case modeFanqie:
-		a.fq = t.fq
-	case modeRenren:
-		a.rr = t.rr
-	case modeTVBox:
-		a.tv = t.tv
-	case modeLive:
-		a.ml = t.ml
-	case modeXimalaya:
-		a.xm = t.xm
 	case modeDouyin:
 		if s := t.short; s != nil {
 			a.pages = s.pages
@@ -1521,19 +869,12 @@ func (a *app) browserInstallTabPointers(t *browserTab) {
 			a.theater = s.theater
 			a.theaterPrev = s.theaterPrev
 		}
-	default:
-		if t.mode.isPlugin() && t.plugin != nil {
-			if a.plugins == nil {
-				a.plugins = map[string]*pluginApp{}
-			}
-			a.plugins[t.pluginID] = t.plugin
-		}
 	}
 }
 
 func (a *app) browserModeSupportsPip(m appMode) bool {
 	switch m {
-	case modeDouyin, modeTikTok, modeHongguo, modeBili, modeLive:
+	case modeDouyin, modeTikTok, modeBili:
 		return true
 	default:
 		return false
@@ -1548,9 +889,6 @@ func (a *app) browserMountLiveTab(t *browserTab) {
 	a.browserEnsureTabSession(t)
 	a.browserInstallTabPointers(t)
 	a.syncThemeSource()
-	if t.mode == modeLive && t.ml != nil {
-		t.ml.modeSuspended = false
-	}
 	a.recordGroupMode(prevMode)
 	a.split.prev = prevMode
 	a.recordGroupMode(t.mode)
@@ -1578,9 +916,6 @@ func (a *app) browserMountTab(t *browserTab, returning bool) {
 	a.browserEnsureTabSession(t)
 	a.browserInstallTabPointers(t)
 	a.syncThemeSource()
-	if t.mode == modeLive && t.ml != nil {
-		t.ml.modeSuspended = false
-	}
 	a.recordGroupMode(prevMode)
 	a.split.prev = prevMode
 	a.recordGroupMode(t.mode)
@@ -1637,13 +972,6 @@ func (a *app) browserTeardownToClassic() {
 	a.browser.quick = browserQuickPanel{}
 	a.browser.sharedBili = nil
 	a.browser.sharedYT = nil
-	a.browser.sharedHG = nil
-	a.browser.sharedFQ = nil
-	a.browser.sharedRR = nil
-	a.browser.sharedTV = nil
-	a.browser.sharedML = nil
-	a.browser.sharedXM = nil
-	a.browser.sharedPlugins = nil
 	a.setVolume(a.volume, a.muted)
 }
 
@@ -1692,6 +1020,9 @@ func (a *app) insertBrowserTabAfterActive(tab *browserTab) {
 }
 
 func (a *app) openModeBrowserTab(m appMode, background bool) *browserTab {
+	if !m.valid() {
+		m = modeHome // a removed mode's tab falls back to the aggregate home
+	}
 	if !a.browser.on {
 		a.setBrowserMode(true)
 	}
@@ -1699,9 +1030,6 @@ func (a *app) openModeBrowserTab(m appMode, background bool) *browserTab {
 		id:   a.nextBrowserTabID(),
 		kind: browserTabMode,
 		mode: m,
-	}
-	if m.isPlugin() {
-		tab.pluginID = a.resolvePluginID(m)
 	}
 	a.browserEnsureTabSession(tab)
 	a.insertBrowserTabAfterActive(tab)
@@ -2085,188 +1413,6 @@ func (a *app) browserTabTitle(t *browserTab) string {
 			}
 		}
 
-	case modeHongguo:
-		h := t.hg
-		if active && a.hg != nil {
-			h = a.hg
-		}
-		if h != nil {
-			if h.player != nil {
-				if title := browserTabSnippet(h.player.series.Title, 28); title != "" {
-					return title
-				}
-			}
-			if top := h.top(); top != nil {
-				switch top.kind {
-				case hgPageSearch:
-					if top.search != nil && strings.TrimSpace(top.search.query) != "" {
-						return searchPrefix + browserTabSnippet(top.search.query, 24)
-					}
-				case hgPageDetail:
-					if title := browserTabSnippet(browserFirstNonEmpty(top.series.Title, top.title), 28); title != "" {
-						return title
-					}
-				case hgPagePerson:
-					if title := browserTabSnippet(browserFirstNonEmpty(top.person.Name, top.title), 28); title != "" {
-						return title
-					}
-				default:
-					if title := browserTabSnippet(top.title, 28); title != "" {
-						return title
-					}
-				}
-			}
-		}
-
-	case modeFanqie:
-		f := t.fq
-		if active && a.fq != nil {
-			f = a.fq
-		}
-		if f != nil {
-			if top := f.top(); top != nil {
-				switch top.kind {
-				case fqPageSearch:
-					if top.search != nil && strings.TrimSpace(top.search.query) != "" {
-						return searchPrefix + browserTabSnippet(top.search.query, 24)
-					}
-				case fqPageDetail:
-					var detailTitle string
-					if top.detail != nil {
-						if top.detail.detail != nil {
-							detailTitle = top.detail.detail.Title
-						}
-						detailTitle = browserFirstNonEmpty(detailTitle, top.detail.summary.Title)
-					}
-					if title := browserTabSnippet(browserFirstNonEmpty(detailTitle, top.title), 28); title != "" {
-						return title
-					}
-				case fqPageReader:
-					var chTitle string
-					if f.reader.chapter != nil {
-						chTitle = f.reader.chapter.Title
-					}
-					if title := browserTabSnippet(browserFirstNonEmpty(top.title, chTitle), 28); title != "" {
-						return title
-					}
-				}
-			}
-		}
-
-	case modeRenren:
-		r := t.rr
-		if active && a.rr != nil {
-			r = a.rr
-		}
-		if r != nil {
-			if r.player != nil {
-				if title := browserTabSnippet(browserFirstNonEmpty(r.player.detail.Drama.Title, r.player.drama.Title), 28); title != "" {
-					return title
-				}
-			}
-			if top := r.top(); top != nil {
-				if top.kind == rrPageSearch && strings.TrimSpace(top.query) != "" {
-					return searchPrefix + browserTabSnippet(top.query, 24)
-				}
-				if title := browserTabSnippet(top.title, 28); title != "" {
-					return title
-				}
-			}
-		}
-
-	case modeTVBox:
-		tv := t.tv
-		if active && a.tv != nil {
-			tv = a.tv
-		}
-		if tv != nil {
-			if tv.player != nil {
-				if title := browserTabSnippet(tv.player.title(), 28); title != "" {
-					return title
-				}
-			}
-			if top := tv.top(); top != nil {
-				if top.kind == tvPageSearch && top.search != nil && strings.TrimSpace(top.search.query) != "" {
-					return searchPrefix + browserTabSnippet(top.search.query, 24)
-				}
-				if title := browserTabSnippet(top.title, 28); title != "" {
-					return title
-				}
-			}
-		}
-
-	case modeLive:
-		l := t.ml
-		if active && a.ml != nil {
-			l = a.ml
-		}
-		if l != nil {
-			if l.focusedSlot >= 0 && l.focusedSlot < len(l.cells) {
-				if cell := l.cells[l.focusedSlot]; cell != nil && cell.hasRoom() {
-					if title := browserTabSnippet(browserFirstNonEmpty(cell.title, cell.anchor), 28); title != "" {
-						return title
-					}
-				}
-			}
-			for _, cell := range l.cells {
-				if cell != nil && cell.hasRoom() {
-					if title := browserTabSnippet(browserFirstNonEmpty(cell.title, cell.anchor), 28); title != "" {
-						return title
-					}
-				}
-			}
-			if l.discoverOpen && strings.TrimSpace(l.discoverKeyword) != "" {
-				return searchPrefix + browserTabSnippet(l.discoverKeyword, 24)
-			}
-		}
-
-	case modeXimalaya:
-		x := t.xm
-		if active && a.xm != nil {
-			x = a.xm
-		}
-		if x != nil {
-			if x.player.active {
-				if title := browserTabSnippet(browserFirstNonEmpty(x.player.track.Title, x.player.album.Title), 28); title != "" {
-					return title
-				}
-			}
-			if top := x.top(); top != nil {
-				if top.kind == xmPageSearch && top.search != nil && strings.TrimSpace(top.search.keyword) != "" {
-					return searchPrefix + browserTabSnippet(top.search.keyword, 24)
-				}
-				if top.kind == xmPageDetail && top.detail != nil {
-					if title := browserTabSnippet(browserFirstNonEmpty(top.detail.album.Title, top.title), 28); title != "" {
-						return title
-					}
-				}
-			}
-		}
-
-	default:
-		if t.mode.isPlugin() {
-			p := t.plugin
-			if active {
-				if ap := a.activePlugin(); ap != nil {
-					p = ap
-				}
-			}
-			if p != nil {
-				if p.player != nil {
-					if title := browserTabSnippet(browserFirstNonEmpty(p.player.detail.Card.Title, p.player.card.Title), 28); title != "" {
-						return title
-					}
-				}
-				if top := p.top(); top != nil {
-					if top.kind == pluginPageSearch && strings.TrimSpace(top.query) != "" {
-						return searchPrefix + browserTabSnippet(top.query, 24)
-					}
-					if title := browserTabSnippet(browserFirstNonEmpty(top.readerCard.Title, top.title), 28); title != "" {
-						return title
-					}
-				}
-			}
-		}
 	}
 
 	if t.customTitle != "" {
@@ -2325,79 +1471,7 @@ func (a *app) browserTabPlaying(t *browserTab) bool {
 		}
 		yp := y.player
 		return !yp.paused && !yp.finished && (yp.pl.vp != nil || yp.pl.live != nil || yp.pl.ap != nil)
-	case modeHongguo:
-		h := t.hg
-		if active && a.hg != nil {
-			h = a.hg
-		}
-		if h == nil || h.player == nil {
-			return false
-		}
-		hp := h.player
-		return !hp.paused && !hp.finished && (hp.pl.vp != nil || hp.pl.live != nil || hp.pl.ap != nil)
-	case modeRenren:
-		r := t.rr
-		if active && a.rr != nil {
-			r = a.rr
-		}
-		if r == nil || r.player == nil {
-			return false
-		}
-		rp := r.player
-		return !rp.paused && !rp.finished && (rp.pl.vp != nil || rp.pl.live != nil || rp.pl.ap != nil)
-	case modeTVBox:
-		tv := t.tv
-		if active && a.tv != nil {
-			tv = a.tv
-		}
-		if tv == nil || tv.player == nil {
-			return false
-		}
-		tp := tv.player
-		return !tp.paused && !tp.finished && (tp.pl.vp != nil || tp.pl.live != nil || tp.pl.ap != nil)
-	case modeLive:
-		l := t.ml
-		if active && a.ml != nil {
-			l = a.ml
-		}
-		if l == nil || l.modeSuspended {
-			return false
-		}
-		for _, cell := range l.cells {
-			if cell == nil || cell.paused {
-				continue
-			}
-			if (cell.pl.vp != nil && cell.pl.vp.Playing()) || (cell.pl.vp == nil && cell.pl.live != nil) {
-				return true
-			}
-		}
-		return false
-	case modeXimalaya:
-		x := t.xm
-		if active && a.xm != nil {
-			x = a.xm
-		}
-		return x != nil && x.player.active && !x.player.paused && !x.player.ended && x.player.audio != nil
-	case modeFanqie:
-		f := t.fq
-		if active && a.fq != nil {
-			f = a.fq
-		}
-		return f != nil && f.tts.state.Active && !f.tts.state.Paused
 	default:
-		if t.mode.isPlugin() {
-			p := t.plugin
-			if active {
-				if ap := a.activePlugin(); ap != nil {
-					p = ap
-				}
-			}
-			if p == nil || p.player == nil {
-				return false
-			}
-			pl := p.player
-			return !pl.paused && !pl.finished && (pl.pl.vp != nil || pl.pl.live != nil || pl.pl.ap != nil)
-		}
 		return false
 	}
 }
@@ -2596,106 +1670,6 @@ func (a *app) browserCloneTabContext(src, dst *browserTab) {
 			}
 		}
 
-	case modeHongguo:
-		sh, dh := src.hg, a.hg
-		if sh == nil || dh == nil {
-			return
-		}
-		dh.root = sh.root
-		dh.discChannel = sh.discChannel
-		if top := sh.top(); top != nil && top.kind == hgPageSearch && top.search != nil && strings.TrimSpace(top.search.query) != "" {
-			q := strings.TrimSpace(top.search.query)
-			if dh.svc != nil {
-				a.hgSearch(q)
-			} else {
-				dh.stack = append(dh.stack, &hgPage{
-					kind:  hgPageSearch,
-					title: top.title,
-					search: &hgSearchState{
-						query:   q,
-						filter:  top.search.filter,
-						results: map[hg.SearchFilter]*hgSeriesList{},
-					},
-				})
-			}
-		}
-
-	case modeFanqie:
-		sf, df := src.fq, a.fq
-		if sf == nil || df == nil {
-			return
-		}
-		df.root = sf.root
-		df.mallTab = sf.mallTab
-		df.shelfTab = sf.shelfTab
-		if top := sf.top(); top != nil && top.kind == fqPageSearch && top.search != nil && strings.TrimSpace(top.search.query) != "" {
-			q := strings.TrimSpace(top.search.query)
-			if df.svc != nil {
-				a.fqSearch(q)
-			} else {
-				df.stack = append(df.stack, &fqPage{
-					kind:   fqPageSearch,
-					title:  top.title,
-					search: &fqSearchState{query: q, list: newFQBookList()},
-				})
-			}
-		}
-
-	case modeRenren:
-		sr, dr := src.rr, a.rr
-		if sr == nil || dr == nil {
-			return
-		}
-		dr.root = sr.root
-		dr.chanIdx = sr.chanIdx
-		if top := sr.top(); top != nil && top.kind == rrPageSearch && strings.TrimSpace(top.query) != "" {
-			q := strings.TrimSpace(top.query)
-			if dr.svc != nil {
-				a.rrSearch(q)
-			} else {
-				dr.stack = append(dr.stack, &rrPage{kind: rrPageSearch, title: top.title, query: q, search: newRRDramaList()})
-			}
-		}
-
-	case modeTVBox:
-		st, dt := src.tv, a.tv
-		if st == nil || dt == nil {
-			return
-		}
-		dt.root = st.root
-		dt.catID = st.catID
-		if top := st.top(); top != nil && top.kind == tvPageSearch && top.search != nil && strings.TrimSpace(top.search.query) != "" {
-			q := strings.TrimSpace(top.search.query)
-			if dt.svc != nil {
-				a.tvSearch(q)
-			} else {
-				dt.stack = append(dt.stack, &tvPage{kind: tvPageSearch, title: top.title, search: &tvSearchState{query: q}})
-			}
-		}
-
-	case modeLive:
-		sl, dl := src.ml, a.ml
-		if sl == nil || dl == nil {
-			return
-		}
-		dl.layout = sl.layout
-		dl.platformFilter = sl.platformFilter
-		dl.onlyLive = sl.onlyLive
-
-	case modeXimalaya:
-		sx, dx := src.xm, a.xm
-		if sx == nil || dx == nil {
-			return
-		}
-		dx.root = sx.root
-		if top := sx.top(); top != nil && top.kind == xmPageSearch && top.search != nil && strings.TrimSpace(top.search.keyword) != "" {
-			q := strings.TrimSpace(top.search.keyword)
-			if dx.svc != nil {
-				a.xmSearch(q)
-			} else {
-				dx.stack = append(dx.stack, &xmPage{kind: xmPageSearch, title: top.title, search: &xmSearchState{keyword: q, albums: newXMAlbumList(), tracks: newXMTrackList()}})
-			}
-		}
 	}
 }
 
@@ -2847,7 +1821,7 @@ func (a *app) browserBackgroundTabOf(s any) *browserTab {
 			continue
 		}
 		switch s {
-		case t.bili, t.yt, t.hg, t.fq, t.rr, t.tv, t.xm, t.plugin:
+		case t.bili, t.yt:
 			return t
 		}
 	}
@@ -2869,17 +1843,6 @@ func (a *app) browserWithTab(t *browserTab, fn func()) {
 		defer swapIn(&a.bili, t.bili)()
 	case modeYouTube:
 		defer swapIn(&a.yt, t.yt)()
-	case modeHongguo:
-		defer swapIn(&a.hg, t.hg)()
-	case modeRenren:
-		defer swapIn(&a.rr, t.rr)()
-	case modeTVBox:
-		defer swapIn(&a.tv, t.tv)()
-	default:
-		if p, ok := a.plugins[t.pluginID]; ok {
-			a.plugins[t.pluginID] = t.plugin
-			defer func() { a.plugins[t.pluginID] = p }()
-		}
 	}
 	fn()
 }
@@ -2895,7 +1858,7 @@ func swapIn[T any](p *T, v T) func() {
 // background tab, foreground state and active playback are never disrupted:
 // only state pointers on app are temporarily swapped, any media decoder opened
 // by fn on t is immediately suspended while preserving t's updated page stack
-// and target video/book/query, and foreground pointers are restored verbatim.
+// and target video/query, and foreground pointers are restored verbatim.
 func (a *app) browserRunInTab(t *browserTab, fn func()) {
 	if t == nil || fn == nil {
 		return
@@ -2927,33 +1890,11 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 
 	// Shallow snapshot of foreground pointers without suspending foreground playback.
 	savedMode := a.mode
-	savedPluginID := a.activePluginID
 	savedQuery := a.query
 	savedSwitching := a.browser.switching
 	savedMainVideo := a.mainVideo
 	savedBili := a.bili
 	savedYT := a.yt
-	savedHG := a.hg
-	savedFQ := a.fq
-	savedRR := a.rr
-	savedTV := a.tv
-	savedML := a.ml
-	savedXM := a.xm
-
-	var (
-		savedPluginMapNil bool
-		savedPluginHad    bool
-		savedPluginPtr    *pluginApp
-	)
-	if t.mode.isPlugin() {
-		if t.pluginID == "" {
-			t.pluginID = a.resolvePluginID(t.mode)
-		}
-		savedPluginMapNil = a.plugins == nil
-		if a.plugins != nil {
-			savedPluginPtr, savedPluginHad = a.plugins[t.pluginID]
-		}
-	}
 
 	// Snapshot foreground short-video fields when background tab uses short-video state.
 	swappedShort := t.mode == modeDouyin || t.mode == modeTikTok
@@ -3011,32 +1952,11 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 
 	// Install target tab pointers (without calling swapVideoState on live pages).
 	a.mode = t.mode
-	if t.mode.isPlugin() {
-		a.activePluginID = t.pluginID
-		if a.plugins == nil {
-			a.plugins = map[string]*pluginApp{}
-		}
-		a.plugins[t.pluginID] = t.plugin
-	} else {
-		a.activePluginID = ""
-	}
 	switch t.mode {
 	case modeBili:
 		a.bili = t.bili
 	case modeYouTube:
 		a.yt = t.yt
-	case modeHongguo:
-		a.hg = t.hg
-	case modeFanqie:
-		a.fq = t.fq
-	case modeRenren:
-		a.rr = t.rr
-	case modeTVBox:
-		a.tv = t.tv
-	case modeLive:
-		a.ml = t.ml
-	case modeXimalaya:
-		a.xm = t.xm
 	case modeDouyin, modeTikTok:
 		if (savedMode == modeTikTok) != (t.mode == modeTikTok) {
 			a.browserSwapShortPlatform(t.mode == modeTikTok)
@@ -3092,28 +2012,11 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 		a.browserSuspendTabMedia(t, true)
 
 		a.mode = savedMode
-		a.activePluginID = savedPluginID
 		a.query = savedQuery
 		a.browser.switching = savedSwitching
 		a.mainVideo = savedMainVideo
 		a.bili = savedBili
 		a.yt = savedYT
-		a.hg = savedHG
-		a.fq = savedFQ
-		a.rr = savedRR
-		a.tv = savedTV
-		a.ml = savedML
-		a.xm = savedXM
-
-		if t.mode.isPlugin() {
-			if savedPluginMapNil {
-				a.plugins = nil
-			} else if savedPluginHad {
-				a.plugins[t.pluginID] = savedPluginPtr
-			} else {
-				delete(a.plugins, t.pluginID)
-			}
-		}
 		if swappedShort {
 			a.pages = savedPages
 			a.stacks = savedStacks
@@ -3167,7 +2070,7 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 // --- Mode Switching Inside Active Tab ---
 
 // browserHandleModeSwitch intercepts changeMainMode while Browser Mode is active
-// so switching platforms from brandSwitcher, edgeDock, or New Tab Page converts
+// so switching platforms from the NavigationView or New Tab Page converts
 // ONLY the active tab into a fresh isolated session of next without clobbering
 // sibling tabs' instances.
 func (a *app) browserHandleModeSwitch(next appMode, returning bool) bool {
@@ -3178,11 +2081,10 @@ func (a *app) browserHandleModeSwitch(next appMode, returning bool) bool {
 	if cur == nil {
 		return false
 	}
-	nextPluginID := ""
-	if next.isPlugin() {
-		nextPluginID = a.resolvePluginID(next)
+	if !next.valid() {
+		next = modeHome
 	}
-	if cur.kind == browserTabMode && cur.mode == next && (!next.isPlugin() || cur.pluginID == nextPluginID) && a.browserTabHasSession(cur) {
+	if cur.kind == browserTabMode && cur.mode == next && a.browserTabHasSession(cur) {
 		if !returning {
 			a.applyModeStage(modeMemory{})
 		}
@@ -3191,11 +2093,6 @@ func (a *app) browserHandleModeSwitch(next appMode, returning bool) bool {
 	if next == modeTikTok && a.tt == nil && a.ensureTikTokClient() == nil {
 		return true
 	}
-	if a.bookOverlap && (cur.mode == modeXimalaya || cur.mode == modeFanqie) && a.browserTabPlaying(cur) {
-		a.openModeBrowserTab(next, false) // the audiobook plays on in its own tab (#1469)
-		return true
-	}
-
 	if cur.kind == browserTabMode && a.browserTabHasSession(cur) {
 		a.browserCaptureCurrentIntoTab(cur)
 		a.browserSuspendTabMedia(cur, false)
@@ -3205,7 +2102,6 @@ func (a *app) browserHandleModeSwitch(next appMode, returning bool) bool {
 	a.browserClearTransientUI()
 	cur.kind = browserTabMode
 	cur.mode = next
-	cur.pluginID = nextPluginID
 	cur.customTitle = ""
 	cur.stage = modeMemory{}
 	cur.forward = nil

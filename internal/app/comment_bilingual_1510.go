@@ -9,7 +9,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/aisub"
-	"douyin/internal/plugin"
 	"douyin/internal/yt"
 )
 
@@ -42,13 +41,6 @@ func (a *app) setCommentBilingual(on bool) {
 		}
 		for _, t := range cf.trans {
 			t.show = on && t.text != ""
-		}
-	}
-	for _, p := range a.plugins {
-		for key := range p.tl.transFetched {
-			if strings.HasPrefix(key, "cm:") {
-				p.pluginShowReplyTrans(key, on)
-			}
 		}
 	}
 	a.saveSettings()
@@ -214,131 +206,12 @@ func ytTranslateCues(svc yt.Service, custom aisub.Config, useCustom bool, cues [
 
 // ---------- X ----------
 
-// pluginCommentTrans is the queue over one post's replies: comment IDs. What
-// comes back is kept with the plugin's other translations (pluginTimeline).
-type pluginCommentTrans struct {
-	queue   []hostTransJob // key is the comment's ID
-	running []string
-	auto    bool // the queue is 自动双语's
-	seen    int  // how many comments were loaded when last queued
-	failRun int
-}
 
-func (p *pluginApp) pluginShowReplyTrans(key string, show bool) {
-	if p.tl.transOverride == nil {
-		p.tl.transOverride = map[string]int8{}
-	}
-	p.tl.transOverride[key] = onOff[int8](show, 1, -1)
-}
 
-// eachLoaded calls fn for every comment that has come, replies too.
-func (cm *pluginComments) eachLoaded(fn func(plugin.CommentItem)) {
-	for _, it := range cm.items {
-		fn(it)
-		replies := it.Replies
-		if rs := cm.expanded[it.ID]; rs != nil {
-			replies = rs.items
-		}
-		for _, r := range replies {
-			fn(r.CommentItem)
-		}
-	}
-}
 
-// pluginReplyTransBar draws the bar over a post's replies, where the plugin
-// translates, and moves their queue on.
-func (a *app) pluginReplyTransBar(c *ui.Context, p *pluginApp, key string, cm *pluginComments) {
-	if !p.supportsTranslate() || len(cm.items) == 0 {
-		return
-	}
-	q := &cm.trans
-	a.pluginReapReplyTrans(p, q)
-	if a.commentTransBar(c, key, len(q.queue)+len(q.running) > 0, tlPx(24, p.uiScale())) {
-		q.auto = false
-		if !a.pluginQueueReplies(p, cm, true) {
-			a.toast = "没有需要翻译的评论"
-		}
-	}
-	if a.commentBilingual {
-		n := 0
-		cm.eachLoaded(func(plugin.CommentItem) { n++ })
-		if n != q.seen {
-			q.seen, q.auto = n, true
-			a.pluginQueueReplies(p, cm, false)
-		}
-	} else {
-		q.seen = 0
-		if q.auto {
-			q.queue = nil
-		}
-	}
-	parallel := onOff(p.tl.host.svc != nil, commentTransParallel*hostTransBatch, commentTransParallel)
-	for len(q.running) < parallel && len(q.queue) > 0 {
-		id, text := q.queue[0].key, q.queue[0].text
-		q.queue = q.queue[1:]
-		q.running = append(q.running, id)
-		a.pluginTimelineFetchTranslation(p, "cm:"+id, id, text)
-	}
-}
 
-// pluginReapReplyTrans takes the replies answered off q.
-func (a *app) pluginReapReplyTrans(p *pluginApp, q *pluginCommentTrans) {
-	q.running = slices.DeleteFunc(q.running, func(id string) bool {
-		key := "cm:" + id
-		if p.tl.transBusy[key] {
-			return false
-		}
-		if p.tl.transErr[key] != "" {
-			q.failRun++
-		} else {
-			q.failRun = 0
-			if q.auto && !a.commentBilingual { // turned off meanwhile
-				p.pluginShowReplyTrans(key, false)
-			}
-		}
-		return true
-	})
-	if q.failRun >= pluginTransMaxFailRun {
-		q.queue, q.failRun = nil, 0
-	}
-}
 
-// pluginQueueReplies is ytQueueComments for a post's replies.
-func (a *app) pluginQueueReplies(p *pluginApp, cm *pluginComments, all bool) (found bool) {
-	target := a.ytCommentTarget()
-	cm.eachLoaded(func(it plugin.CommentItem) {
-		key := "cm:" + it.ID
-		body := strings.TrimSpace(timelineReplyCard(it).Description)
-		switch {
-		case it.ID == "":
-			return
-		case pluginTimelineResolveTrans(p, key, body, it.Translation).tr != nil:
-			if all {
-				found = true
-				p.pluginShowReplyTrans(key, true)
-			}
-			return
-		case p.tl.transFetched[key] != nil, p.tl.transBusy[key], slices.ContainsFunc(cm.trans.queue, func(j hostTransJob) bool { return j.key == it.ID }),
-			!all && p.tl.transErr[key] != "",
-			!it.Translatable && !timelineLooksForeignText(body), !ytCommentNeedsTranslation(body, target):
-			return
-		}
-		cm.trans.queue = append(cm.trans.queue, hostTransJob{key: it.ID, text: body})
-		found = true
-	})
-	return found
-}
 
-// pluginReplyBilingual is a reply's view with 自动双语 on: the original stays
-// and under is its translation, "" for none or one the reader has hidden.
-func (a *app) pluginReplyBilingual(p *pluginApp, cacheKey, body string, tv timelineTransView) (view timelineTransView, under string) {
-	if !a.commentBilingual || tv.tr == nil || p.tl.transOverride[cacheKey] < 0 ||
-		!ytCommentNeedsTranslation(body, a.ytCommentTarget()) {
-		return tv, ""
-	}
-	tv.showTrans, tv.text = true, body
-	return tv, strings.TrimSpace(tv.tr.Text)
-}
 
 func init() {
 	enText = mergeEnText(enText, map[string]string{

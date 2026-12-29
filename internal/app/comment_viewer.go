@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
 	"douyin/internal/dy"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
@@ -45,6 +44,43 @@ type picViewer struct {
 	// Cmd held, or over one zoomed in, it zooms as over a lone picture.
 	wheelSteps bool
 	wheel      wheelTurn
+}
+
+// wheelTurnGap is how long the wheel rests between two turns of it.
+const wheelTurnGap = 600 * time.Millisecond
+
+// wheelTurn counts the wheel out in steps: one notch, or a trackpad swipe
+// past a threshold, is one, the next no sooner than wait after it, and a
+// swipe's momentum steps no further.
+type wheelTurn struct {
+	acc      float32
+	at       time.Time // the last step
+	last     time.Time // the last event
+	pictures bool      // this turn, with no wheelTurnGap in it, has stepped a picture
+}
+
+func (w *wheelTurn) step(ev ui.InputEvent, now time.Time, wait time.Duration) int {
+	if now.Sub(w.last) >= wheelTurnGap {
+		w.pictures = false
+	}
+	w.last = now
+	if ev.Momentum || now.Sub(w.at) < wait {
+		return 0
+	}
+	if w.acc += ev.DY; ev.Precise && w.acc <= 80 && w.acc >= -80 {
+		return 0
+	}
+	delta := onOff(w.acc > 0, 1, -1)
+	w.acc, w.at = 0, now
+	return delta
+}
+
+// noteWheelWait and pictureWheelWait are the least time between two steps of
+// the wheel, to another note or video, and to another picture of a note.
+const noteWheelWait = 450 * time.Millisecond
+
+func pictureWheelWait(ev ui.InputEvent) time.Duration {
+	return onOff(ev.Precise, noteWheelWait, 200*time.Millisecond)
 }
 
 // picReadWidth is the widest a long picture opens, in points: a column
@@ -445,7 +481,7 @@ func (a *app) pictureData(rawURL string, data []byte) transfer.Data {
 // as a file, which keeps an animation's frames. Its files are in the
 // temporary directory, where ones a day old are removed as new ones come.
 func (a *app) pictureFile(rawURL string, data []byte, ext string) string {
-	dir := filepath.Join(os.TempDir(), "MyDouyin-copy")
+	dir := filepath.Join(os.TempDir(), "OmniPlay-copy")
 	sum := sha256.Sum256([]byte(rawURL))
 	path := filepath.Join(dir, hex.EncodeToString(sum[:8])+ext)
 	if fi, err := os.Stat(path); err == nil && fi.Size() == int64(len(data)) {

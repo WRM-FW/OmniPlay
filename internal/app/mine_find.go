@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"strings"
-
 	"github.com/egoist/mygo/ui"
 )
 

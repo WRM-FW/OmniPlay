@@ -17,9 +17,7 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
-
 	"github.com/egoist/mygo"
-
 	"douyin/internal/atomicfile"
 )
 

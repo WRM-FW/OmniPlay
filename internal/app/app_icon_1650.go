@@ -5,31 +5,25 @@ import (
 	"fmt"
 	"image"
 	"image/png"
-	"log"
-	"runtime"
 	"sync"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"golang.org/x/image/draw"
 )
 
-// appIcons are the mode icons 应用图标 offers (#1650); the first is the app's
-// own.
+// appIcons are the icons 应用图标 offers (#1650): OmniPlay's scheme-B logo
+// in its dark cut (the exe's own, first and default) and light cut, then
+// the four platforms. The bytes are the PNG cuts logo.go embeds beside
+// logoLight/logoDark and the platform bitmaps.
 var appIcons = []struct {
 	name string
 	logo []byte
 }{
-	{"抖音", logoPNG},
-	{"红果", hongguoLogoPNG},
-	{"TikTok", tiktokLogoPNG},
-	{"B站", biliLogoPNG},
+	{"OmniPlay 深色", logoDarkPNG},
+	{"OmniPlay 浅色", logoLightPNG},
+	{"哔哩哔哩", biliLogoPNG},
 	{"YouTube", youtubeLogoPNG},
-	{"人人视频", renrenLogoPNG},
-	{"MyTV", tvboxLogoPNG},
-	{"番茄小说", fanqieLogoPNG},
-	{"喜马拉雅", ximalayaLogoPNG},
-	{"MyLive", liveLogoPNG},
+	{"抖音", douyinLogoPNG},
+	{"TikTok", tiktokLogoPNG},
 }
 
 // appIconPresets are appIcons at taskMgrIconSize, and appIconBitmaps as the
@@ -89,10 +83,7 @@ func (a *app) pickAppIcon(i int) {
 
 func (a *app) appIconRow(s *settingsUI) {
 	icon := a.hostApp().taskMgrIcon
-	note := "使用内置模式的图标。窗口、任务栏和托盘立即更换，任务管理器在重启应用后更换"
-	if runtime.GOOS == "darwin" {
-		note = "使用内置模式的图标，Dock 和菜单栏图标立即更换"
-	}
+	note := "使用 OmniPlay 或四个平台的图标。窗口、任务栏和托盘立即更换，任务管理器在重启应用后更换"
 	s.row("应用图标", note, func() {
 		ui.Row(s.c.Key("appIcons")).Width(5 * 64).Shrink(0).Wrap().Children(func() {
 			for i, preset := range appIcons {
@@ -118,27 +109,6 @@ func (a *app) appIconRow(s *settingsUI) {
 	})
 }
 
-// syncDockIcon gives macOS' Dock, which has no icons of windows, the icon in
-// use. The mode icons get the room Apple's grid leaves around an app's.
-func (a *app) syncDockIcon() {
-	h := a.hostApp()
-	if runtime.GOOS != "darwin" || h.win == nil {
-		return
-	}
-	data := h.windowIcon()
-	if h.taskMgrIcon != nil && h.taskMgrIcon.preset > 0 {
-		const room = taskMgrIconSize * 100 / 1024
-		dock := image.NewNRGBA(image.Rect(0, 0, taskMgrIconSize, taskMgrIconSize))
-		preset := appIconPresets()[h.taskMgrIcon.preset]
-		draw.CatmullRom.Scale(dock, dock.Bounds().Inset(room), preset, preset.Bounds(), draw.Src, nil)
-		var buf bytes.Buffer
-		if err := png.Encode(&buf, dock); err != nil {
-			log.Printf("douyin: dock icon: %v", err)
-			return
-		}
-		data = buf.Bytes()
-	}
-	if err := mygo.App.Dock.SetIcon(data); err != nil {
-		log.Printf("douyin: dock icon: %v", err)
-	}
-}
+// syncDockIcon is kept for its callers; OmniPlay is Windows-only, where
+// windows and the tray carry the icon and there is no Dock to sync.
+func (a *app) syncDockIcon() {}

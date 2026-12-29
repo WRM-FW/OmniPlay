@@ -37,7 +37,7 @@ func TestBrowserTabsQuickModeShortcutAndOpenPosition1178(t *testing.T) {
 	a.setBrowserTabOpenPosition(browserTabsAfterActive)
 	a.activateBrowserTab(first.id)
 	first.pinned = true
-	pinnedNeighbor := a.openModeBrowserTab(modeHongguo, false)
+	pinnedNeighbor := a.openModeBrowserTab(modeTikTok, false)
 	if len(a.browser.tabs) < 2 || a.browser.tabs[1] != pinnedNeighbor || a.browser.tabs[0] != first {
 		t.Fatalf("pinned boundary placement = %+v", a.browser.tabs)
 	}

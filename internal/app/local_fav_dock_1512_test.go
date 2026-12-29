@@ -6,7 +6,7 @@ import (
 )
 
 // #1512: 本地收藏 hides on its own in 抖音's and B 站's sidebar settings, and
-// comes back; one switch hides it in the other sidebars.
+// comes back; one switch hides it in YouTube's sidebar.
 func TestLocalFavHidesInEveryDock1512(t *testing.T) {
 	a, tt := allModesApp(t)
 	dockHas := func(m appMode, want bool) {
@@ -31,7 +31,7 @@ func TestLocalFavHidesInEveryDock1512(t *testing.T) {
 		}
 	}
 
-	others := []appMode{modeHongguo, modeRenren, modeYouTube, modeTVBox, pluginMode("dongpian")}
+	others := []appMode{modeYouTube}
 	for _, m := range others {
 		dockHas(m, true)
 	}

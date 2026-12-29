@@ -4,12 +4,9 @@ import (
 	"fmt"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/hg"
 )
 
 // autoScrollPanelTester builds body as the window's root builds a page: the
@@ -159,38 +156,3 @@ func TestAutoScrollBiliComments1050(t *testing.T) {
 	}
 }
 
-func TestAutoScrollHGComments1050(t *testing.T) {
-	a := &app{hg: &hgApp{svc: &stubHGService{}}, posted: make(chan func(), 8)}
-	hp := &hgPlayer{series: hg.Series{ID: "s"}, episodes: []hg.Episode{{ID: "ep1"}, {ID: "ep2"}}}
-	hp.epComments = newHGCommentFeed("s", "ep1")
-	hp.epComments.loaded = true
-	for i := range 60 {
-		hp.epComments.items = append(hp.epComments.items, hg.Comment{ID: fmt.Sprint(i), Text: fmt.Sprintf("红果评论 %d", i)})
-	}
-	tt := autoScrollPanelTester(a, func(c *ui.Context) { a.hgCommentsDrawerBody(c, a.hg, hp) })
-	tt.Frame()
-	tt.Frame()
-	feed := hp.epComments
-	first := func() int { f, _ := feed.list.Visible(); return f }
-	checkPanelAutoScroll(t, a, tt, 200, 250, first)
-
-	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
-	if a.autoScroll.on() {
-		t.Fatal("Esc left autoscroll on")
-	}
-	middleClick(tt, 200, 250)
-	tt.ClickAt(200, 250)
-	tt.Frame()
-	if a.autoScroll.on() {
-		t.Fatal("a primary click left autoscroll on")
-	}
-
-	// The next episode's comments end it.
-	middleClick(tt, 200, 250)
-	hp.epIdx = 1
-	tt.Frame()
-	if a.autoScroll.on() || hp.epComments == feed {
-		t.Fatalf("the next episode: autoscroll on %v, same comments %v", a.autoScroll.on(), hp.epComments == feed)
-	}
-}

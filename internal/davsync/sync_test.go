@@ -85,7 +85,7 @@ func (d *device) sets() []davsync.Set {
 	}
 	logins := davsync.LoginSet(func(context.Context) ([]davsync.File, error) {
 		var out []davsync.File
-		for _, p := range []string{"Douyin/cookies.json", "Douyin/hongguo-session.json", "Douyin/hongguo-device.json"} {
+		for _, p := range []string{"Douyin/cookies.json", "Douyin/bilibili-session.json", "Douyin/bilibili-device.json"} {
 			if b := d.read(p); b != "" {
 				out = append(out, davsync.File{Path: p, Data: []byte(b)})
 			}
@@ -127,27 +127,32 @@ func TestSyncMergesBothWays(t *testing.T) {
 	c := newCloud(t)
 	pc, phone := newDevice(t, c), newDevice(t, c)
 	t0 := pc.now
-	const hist, follows = "Douyin/emby-history.json", "Douyin/live-follows.json"
-	room := func(id string) string {
-		return fmt.Sprintf(`{"id":"x-%s","platform":"huya","roomId":%q,"createdAt":1000}`, id, id)
+	const hist, follows = "hub.json", "Douyin/dislike-filter.json"
+	watched := func(id string, at time.Time, sec int) string {
+		return fmt.Sprintf(`{"src":"bili","id":%q,"pos":%d,"at":%q}`, id, sec*1000000000, at.UTC().Format(time.RFC3339Nano))
 	}
-	pc.write(hist, history(played("a", t0.Add(-3*time.Hour), 10), played("b", t0.Add(-time.Hour), 20)))
-	pc.write(follows, `{"channels":[`+room("1")+`,`+room("2")+`],"hiddenDefaultGroups":["LOL"]}`)
-	phone.write(hist, history(played("a", t0.Add(-2*time.Hour), 99), played("c", t0.Add(-time.Hour), 30)))
+	author := func(mid string) string {
+		return fmt.Sprintf(`{"mid":%q,"blocked_at":1000}`, mid)
+	}
+	pc.write(hist, `{"version":1,"watched":[`+watched("a", t0.Add(-3*time.Hour), 10)+`,`+watched("b", t0.Add(-time.Hour), 20)+`]}`)
+	pc.write(follows, `{"blocked_authors":[`+author("1")+`,`+author("2")+`],"muted_topics":["LOL"]}`)
+	phone.write(hist, `{"version":1,"watched":[`+watched("a", t0.Add(-2*time.Hour), 99)+`,`+watched("c", t0.Add(-time.Hour), 30)+`]}`)
 
-	pc.sync(4, 0)
-	phone.sync(2, 3) // sends a, watched later, and c; takes b and the rooms
+	pc.sync(5, 0)
+	phone.sync(2, 4) // sends a, watched later, and c; takes b and the authors
 	pc.sync(0, 2)
 	for _, d := range []*device{pc, phone} {
-		var got []struct {
-			ID  string `json:"variant_id"`
-			Sec int    `json:"position_sec"`
+		var got struct {
+			Watched []struct {
+				ID  string `json:"id"`
+				Sec int64  `json:"pos"`
+			} `json:"watched"`
 		}
-		if err := json.Unmarshal([]byte(d.read(hist)), &got); err != nil || len(got) != 3 {
+		if err := json.Unmarshal([]byte(d.read(hist)), &got); err != nil || len(got.Watched) != 3 {
 			t.Fatalf("history %s: %v", d.read(hist), err)
 		}
-		for _, e := range got {
-			if want := map[string]int{"a": 99, "b": 20, "c": 30}[e.ID]; e.Sec != want {
+		for _, e := range got.Watched {
+			if want := map[string]int64{"a": 99, "b": 20, "c": 30}[e.ID] * 1000000000; e.Sec != want {
 				t.Errorf("%s is at %d, want %d", e.ID, e.Sec, want)
 			}
 		}
@@ -160,18 +165,14 @@ func TestSyncMergesBothWays(t *testing.T) {
 		t.Errorf("two syncs of nothing asked %s", got)
 	}
 
-	// A follow dropped on the phone goes from the PC too, which keeps the
-	// groups it hid itself.
-	phone.write(follows, `{"channels":[`+room("2")+`]}`)
+	// An author unblocked on the phone goes from the PC too, which keeps the
+	// topics both muted.
+	phone.write(follows, `{"blocked_authors":[`+author("2")+`],"muted_topics":["LOL"]}`)
 	phone.sync(1, 0)
 	pc.sync(0, 1)
-	if got := pc.read(follows); strings.Contains(got, "x-1") || !strings.Contains(got, "x-2") || !strings.Contains(got, "LOL") {
-		t.Errorf("the PC's follows: %s", got)
+	if got := pc.read(follows); strings.Contains(got, `"1"`) || !strings.Contains(got, `"2"`) || !strings.Contains(got, "LOL") {
+		t.Errorf("the PC's dislike filter: %s", got)
 	}
-	// An uninstalled plugin's history goes from this device alone.
-	os.Remove(filepath.Join(phone.root, filepath.FromSlash(hist)))
-	phone.sync(0, 0)
-	pc.sync(0, 0)
 }
 
 // A history that a damaged file left empty stays on the other devices; one
@@ -210,14 +211,14 @@ func TestSyncKeepsTheLatestLogin(t *testing.T) {
 	phone.write(path, stale)
 	phone.sync(1, 0)
 	pc.write(path, fresh)
-	pc.write("Douyin/hongguo-session.json", `{"cookie":"sessionid=hg","saved_at":1700000000}`)
-	pc.write("Douyin/hongguo-device.json", `{"id":"pc-device"}`)
+	pc.write("Douyin/bilibili-session.json", `{"cookie":"SESSDATA=bili","saved_at":1700000000}`)
+	pc.write("Douyin/bilibili-device.json", `{"id":"pc-device"}`)
 	pc.sync(2, 0)
 	if pc.read(path) != fresh {
 		t.Fatal("an old login replaced the PC's")
 	}
 	phone.sync(0, 2)
-	if phone.read(path) != fresh || !strings.Contains(phone.read("Douyin/hongguo-device.json"), "pc-device") {
+	if phone.read(path) != fresh || !strings.Contains(phone.read("Douyin/bilibili-device.json"), "pc-device") {
 		t.Fatal("the phone did not get the PC's logins")
 	}
 

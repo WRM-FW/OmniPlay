@@ -124,7 +124,7 @@ func TestStageClockEnhancedSettingsPersistAndSubOptions(t *testing.T) {
 		t.Fatal("clock sub-options must stay hidden when stageClock is off")
 	}
 
-	tvClickScrolled(t, a, tt, "始终显示")
+	clickScrolledDrain(t, a, tt, "始终显示")
 	tt.Frame()
 	if !tt.HasText("精确到秒") || !tt.HasText("显示日期") || !tt.HasText("地区 / 时区") {
 		t.Fatalf("clock sub-options missing when enabled: %q", tt.Texts())
@@ -133,13 +133,13 @@ func TestStageClockEnhancedSettingsPersistAndSubOptions(t *testing.T) {
 		t.Fatal("隐藏年份 should stay hidden while 显示日期 is off")
 	}
 
-	tvClickScrolled(t, a, tt, "精确到秒开关")
-	tvClickScrolled(t, a, tt, "显示日期开关")
+	clickScrolledDrain(t, a, tt, "精确到秒开关")
+	clickScrolledDrain(t, a, tt, "显示日期开关")
 	tt.Frame()
 	if !a.stageClockSeconds || !a.stageClockDate || !tt.HasText("隐藏年份") {
 		t.Fatalf("toggles failed: sec=%v date=%v texts=%q", a.stageClockSeconds, a.stageClockDate, tt.Texts())
 	}
-	tvClickScrolled(t, a, tt, "隐藏年份开关")
+	clickScrolledDrain(t, a, tt, "隐藏年份开关")
 	a.stageClockTZ = "Asia/Tokyo"
 	tt.Frame()
 

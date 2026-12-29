@@ -10,10 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/hub"
 	"douyin/internal/yt"
 )
@@ -979,7 +977,6 @@ func (a *app) ytSyncSession() {
 	}
 	y.playlists = ytPlaylistsState{gen: y.playlists.gen + 1}
 	y.mineTab = 0
-	a.liveReloadPlatformCells("youtube")
 	a.ytLoadHome(true)
 }
 

@@ -1,10 +1,8 @@
 package app
 
 import (
-	"os"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -58,9 +56,6 @@ func TestDockAwayWhilePlaying(t *testing.T) {
 	if r := dockButton(); r.W == 0 || r.X < dockLeft {
 		t.Fatalf("pointer at the left edge: the dock at %+v", r)
 	}
-	if a.edge.open {
-		t.Fatal("pointer at the left edge: the mode dock came out over the page's dock")
-	}
 	tt.Move(600, 400)
 	settle()
 	if r := dockButton(); r.W > 0 {
@@ -74,100 +69,9 @@ func TestDockAwayWhilePlaying(t *testing.T) {
 	}
 }
 
-func TestDockAwayBrowse(t *testing.T) {
-	t.Parallel()
-	file := t.TempDir() + "/settings.json"
-	if err := os.WriteFile(file, []byte(`{"dockAway":true}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	p := stub("搜索结果", 6)
-	p.grid = true
-	a := withRoots(&app{pages: []*page{p}})
-	a.loadSettings(file)
-	tt := newTesterSized(a, 1280, 900)
-	settle := func() {
-		tt.Frame()
-		tt.Advance(time.Second)
-		tt.Frame()
-	}
-	settle()
-	if a.dockAwayMode != dockAwayPlaying || a.pageLeft() != contentLeft || railButton(t, tt, "下载列表").W == 0 {
-		t.Fatal("legacy dockAway should keep the sidebar visible on grids")
-	}
-	a.openSettings(settingsLook)
-	settle()
-	clickScrolled(t, tt, "始终")
-	a.settingsOpen = false
-	tt.Move(600, 400)
-	settle()
-	if a.pageLeft() != dockAwayLeft || railButton(t, tt, "下载列表").W > 0 {
-		t.Fatal("始终 left the dock or its space on the grid")
-	}
-	tt.Move(4, 400)
-	settle()
-	if railButton(t, tt, "下载列表").W == 0 || a.edge.open || a.pageLeft() != dockAwayLeft {
-		t.Fatal("hover should show only the page dock over the grid")
-	}
-	tt.Move(600, 400)
-	settle()
-	if railButton(t, tt, "下载列表").W > 0 {
-		t.Fatal("the dock did not retract after leaving the edge")
-	}
-	flushTestSettings(t, a)
-	next := &app{}
-	next.loadSettings(file)
-	if next.dockAwayMode != dockAwayAlways || !next.current().DockAway {
-		t.Fatal("始终 not read back")
-	}
-	for _, mode := range []appMode{modeBili, modeFanqie, modeXimalaya, modeYouTube, modeHongguo, modeTVBox, modeRenren, modeTikTok, modePlugin} {
-		next.mode = mode
-		if next.pageLeft() != dockAwayLeft || next.leftEdge(false) != leftEdgePageDock {
-			t.Errorf("%v browse page did not give its dock the left edge", mode)
-		}
-	}
-	next.mode = modeLive
-	if next.pageDockAtEdge() || next.dockAway() {
-		t.Fatal("Live has no page dock")
-	}
-	next.mode = modeFanqie
-	next.fq = &fqApp{stack: []*fqPage{{kind: fqPageReader}}}
-	if next.pageDockAtEdge() || next.dockAway() {
-		t.Fatal("Fanqie reader has no page dock")
-	}
-	next.fq = nil
-	next.split.on, next.split.side = true, modeFanqie
-	if next.pageDockAtEdge() || next.dockAway() {
-		t.Fatal("Fanqie side pane has no page dock")
-	}
-	next.mode, next.split.zoomed = modeDouyin, true
-	if next.pageDockAtEdge() {
-		t.Fatal("zoomed side pane must not reveal the main dock")
-	}
-
-	p.playing = true
-	if !a.pageDockAtEdge() || a.pageLeft() != dockAwayLeft {
-		t.Fatal("始终 must also hide the dock during playback")
-	}
-	a.openSettings(settingsLook)
-	settle()
-	clickScrolled(t, tt, "始终") // the choice it has, for the row to scroll into view
-	row, ok := tt.Find("自动隐藏侧栏选择")
-	if !ok {
-		t.Fatal("missing sidebar setting")
-	}
-	tt.ClickAt(row.X+row.W/6, row.Y+row.H/2)
-	tt.Frame()
-	flushTestSettings(t, a)
-	off := &app{}
-	off.loadSettings(file)
-	if off.dockAwayMode != dockAwayOff || off.current().DockAway || a.pageLeft() != contentLeft {
-		t.Fatal("关闭 did not clear both auto-hide settings")
-	}
-}
-
 // #548: in Douyin (and shared TikTok) theater/fullscreen playback, hovering
 // the left edge below topBarHeight slides out the mode's own sidebar rather
-// than edgeDock, keeps the top-left clear, switches pages cleanly (exiting
+// keeps the top-left clear, switches pages cleanly (exiting
 // theater/fullscreen for non-playing targets), and leaves non-fullscreen unchanged.
 func TestDouyinFullscreenLeftEdgeShowsDouyinSidebar(t *testing.T) {
 	t.Parallel()
@@ -205,7 +109,7 @@ func TestDouyinFullscreenLeftEdgeShowsDouyinSidebar(t *testing.T) {
 				t.Fatalf("at rest in %s: Douyin sidebar still visible at %+v", tc.name, r)
 			}
 
-			// Top-left corner (above topBarHeight) must not open either sidebar or edgeDock (#549 clearance).
+			// Top-left corner (above topBarHeight) must not open the sidebar (#549 clearance).
 			tt.Move(4, 20)
 			tt.Frame()
 			tt.Advance(300 * time.Millisecond)
@@ -213,11 +117,8 @@ func TestDouyinFullscreenLeftEdgeShowsDouyinSidebar(t *testing.T) {
 			if r := railButton(t, tt, "精选"); r.W > 0 {
 				t.Fatalf("top-left hover opened Douyin sidebar at %+v", r)
 			}
-			if a.edge.open {
-				t.Fatal("top-left hover opened mode edgeDock in Douyin fullscreen")
-			}
 
-			// Left edge below topBarHeight slides out Douyin's sidebar and suppresses edgeDock.
+			// Left edge below topBarHeight slides out Douyin's sidebar.
 			tt.Move(4, 400)
 			settle(tt)
 			tt.Move(4, 400)
@@ -230,12 +131,6 @@ func TestDouyinFullscreenLeftEdgeShowsDouyinSidebar(t *testing.T) {
 					t.Fatalf("left-edge hover in %s: Douyin sidebar item %q at %+v", tc.name, label, r)
 				}
 			}
-			if a.edge.open {
-				t.Fatal("left-edge hover in Douyin fullscreen opened cross-mode edgeDock")
-			}
-			if _, found := tt.Find("切换到 MyHongguo"); found {
-				t.Fatal("mode switcher tile appeared in Douyin fullscreen left edge")
-			}
 
 			// Moving away retracts Douyin's sidebar back past the left edge.
 			tt.Move(600, 400)
@@ -244,7 +139,7 @@ func TestDouyinFullscreenLeftEdgeShowsDouyinSidebar(t *testing.T) {
 				t.Fatalf("after leaving edge in %s: Douyin sidebar stayed at %+v", tc.name, r)
 			}
 
-			// Disabling cross-mode edgeDock (dockOff) must not disable Douyin's fullscreen sidebar.
+			// The legacy dockOff setting must not disable Douyin's fullscreen sidebar.
 			a.dockOff = true
 			tt.Move(4, 400)
 			settle(tt)
@@ -252,9 +147,6 @@ func TestDouyinFullscreenLeftEdgeShowsDouyinSidebar(t *testing.T) {
 			settle(tt)
 			if r := railButton(t, tt, "精选"); r.W == 0 || r.X < dockLeft {
 				t.Fatalf("dockOff=true in %s hid Douyin sidebar: %+v", tc.name, r)
-			}
-			if a.edge.open {
-				t.Fatal("dockOff=true opened edgeDock")
 			}
 		})
 	}
@@ -343,7 +235,7 @@ func TestDouyinFullscreenLeftEdgeShowsDouyinSidebar(t *testing.T) {
 			t.Fatalf("click 精选 while watching 精选: cur=%q playing=%v theater=%v fs=%v", a.cur().title, a.picks.playing, a.theater, a.fullScreen())
 		}
 
-		// Non-fullscreen playing Douyin keeps existing mode edgeDock behavior unchanged.
+		// Non-fullscreen playing Douyin keeps its sidebar visible.
 		a.root(a.feed)
 		tt.Move(600, 400)
 		settle(tt)
@@ -354,9 +246,6 @@ func TestDouyinFullscreenLeftEdgeShowsDouyinSidebar(t *testing.T) {
 		tt.Frame()
 		tt.Advance(200 * time.Millisecond)
 		tt.Frame()
-		if !a.edge.open {
-			t.Fatal("non-fullscreen playing Douyin no longer opens edgeDock")
-		}
 	})
 
 	t.Run("tiktok fullscreen slides out tiktok sidebar and exits on non-playing root", func(t *testing.T) {
@@ -382,9 +271,6 @@ func TestDouyinFullscreenLeftEdgeShowsDouyinSidebar(t *testing.T) {
 		tt.Frame()
 		if r := railButton(t, tt, "For You"); r.W == 0 || r.X < dockLeft {
 			t.Fatalf("TikTok fullscreen left edge did not slide out TikTok sidebar: %+v", r)
-		}
-		if a.edge.open {
-			t.Fatal("TikTok fullscreen left edge opened cross-mode edgeDock")
 		}
 		if err := tt.Click("关注"); err != nil {
 			t.Fatalf("click TikTok 关注: %v", err)

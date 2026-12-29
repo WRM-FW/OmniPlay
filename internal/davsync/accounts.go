@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"douyin/internal/bili"
-	"douyin/internal/companion"
 	"douyin/internal/dy"
 	"douyin/internal/yt"
 )
@@ -44,9 +43,12 @@ var (
 )
 
 // File is one account file: its path under the config dir
-// (os.UserConfigDir()), as Douyin/bilibili-session.json, and its bytes. The
-// desktop and the core lay them out alike, as the companion sends them.
-type File = companion.File
+// (os.UserConfigDir()), as Douyin/bilibili-session.json, and its bytes. It
+// was the companion protocol's type; WebDAV sync is what still uses it.
+type File struct {
+	Path string `json:"path"`
+	Data []byte `json:"data"`
+}
 
 // Accounts is what a sealed file holds: the logins of the device that last
 // uploaded, merged over those already there.
@@ -144,8 +146,7 @@ func IsAccountPath(rel string) bool {
 		return false
 	}
 	switch rel {
-	case "Douyin/cookies.json", "TikTok/cookies.json", "Douyin/fanqie/fanqie-session.json",
-		"Douyin/bilibili-device.json", "Douyin/hongguo-device.json":
+	case "Douyin/cookies.json", "TikTok/cookies.json", "Douyin/bilibili-device.json":
 		return true
 	}
 	if IsAccountList(rel) {
@@ -207,7 +208,7 @@ func Open(b []byte, passphrase string) (Accounts, error) {
 		return Accounts{}, errors.New("云端的账号备份读不出来，文件可能损坏了")
 	}
 	if s.Version > accountsVersion || s.KDF != accountsKDF {
-		return Accounts{}, errors.New("账号备份来自更新版本的 MyDouyin，请先更新再恢复")
+		return Accounts{}, errors.New("账号备份来自更新版本的 OmniPlay，请先更新再恢复")
 	}
 	if s.Iterations < 1 || s.Iterations > accountsMaxIter || len(s.Salt) == 0 {
 		return Accounts{}, errors.New("云端的账号备份读不出来，文件可能损坏了")

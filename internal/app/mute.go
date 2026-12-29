@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"slices"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -21,9 +20,6 @@ func (a *app) setGlobalMute(on bool) {
 	for _, w := range a.allWindows() {
 		w.globalMute = on
 		w.setVolume(w.volume, w.muted) // the window's players, 分屏's and B 站's windows
-		for _, lw := range w.liveWindows() {
-			lw.cell.applyVolume(lw.cell.volume, lw.cell.muted)
-		}
 		w.invalidateWindow()
 	}
 	a.toast = onOff(on, "已全局静音", "已取消全局静音")
@@ -92,39 +88,6 @@ func (a *app) temporaryMuteKey() string {
 	case modeYouTube:
 		if a.yt != nil && a.yt.player != nil {
 			key = fmt.Sprintf("youtube:%p:%s", a.yt.player, a.yt.player.video.ID)
-		}
-	case modeHongguo:
-		if a.hg != nil && a.hg.player != nil {
-			key = fmt.Sprintf("hongguo:%p:%d:%d", a.hg.player, a.hg.player.epIdx, a.hg.player.epGroup)
-		}
-	case modeRenren:
-		if a.rr != nil && a.rr.player != nil {
-			key = fmt.Sprintf("renren:%p:%d:%d", a.rr.player, a.rr.player.epIdx, a.rr.player.epGroup)
-		}
-	case modeTVBox:
-		if a.tv != nil && a.tv.player != nil {
-			key = fmt.Sprintf("tv:%p:%d:%d", a.tv.player, a.tv.player.routeIdx, a.tv.player.epIdx)
-		}
-	case modeLive:
-		if a.ml != nil {
-			_, cell := a.livePipCell()
-			if cell != nil {
-				key = fmt.Sprintf("live:%p", cell)
-			}
-		}
-	case modeXimalaya:
-		if a.xm != nil && a.xm.player.active {
-			key = fmt.Sprintf("ximalaya:%p:%d", a.xm, a.xm.player.queueIdx)
-		}
-	case modeFanqie:
-		if a.fq != nil && a.fq.tts.engine != nil {
-			key = fmt.Sprintf("fanqie:%p", a.fq)
-		}
-	default:
-		if a.mode.isPlugin() {
-			if p := a.activePlugin(); p != nil && p.player != nil {
-				key = fmt.Sprintf("plugin:%p", p.player)
-			}
 		}
 	}
 	if key != "" && a.browser.on {

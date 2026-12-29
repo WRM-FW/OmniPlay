@@ -8,10 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 
@@ -76,7 +74,7 @@ func TestBiliWindowCommentPicture(t *testing.T) {
 		_, ok := child.Find("查看评论图片")
 		return ok && bw.player.pl.vp != nil
 	})
-	vp := bw.player.pl.vp.(*fakeHGVideoPlayer)
+	vp := bw.player.pl.vp.(*fakeVideoPlayer)
 	vp.setPos(42 * time.Second)
 	if err := child.Click("查看评论图片"); err != nil {
 		t.Fatal(err)
@@ -419,8 +417,8 @@ func TestBiliMultiWindowSideBySideOpenCloseAndIsolation(t *testing.T) {
 	w1T.Frame()
 
 	// Window-local shortcuts in w1 (Space, M, Down, Right, F, Esc, X) MUST target ONLY w1.
-	fp1 := w1.player.pl.vp.(*fakeHGVideoPlayer)
-	fp2 := w2.player.pl.vp.(*fakeHGVideoPlayer)
+	fp1 := w1.player.pl.vp.(*fakeVideoPlayer)
+	fp2 := w2.player.pl.vp.(*fakeVideoPlayer)
 
 	w1T.Key(0, ui.KeySpace)
 	w1T.Frame()
@@ -588,7 +586,7 @@ func TestBiliWindowManager(t *testing.T) {
 		return len(a.bili.windows) == 3 && a.bili.windows[0].player.pl.vp != nil &&
 			a.bili.windows[1].player.pl.vp != nil && a.bili.windows[2].player.pl.vp != nil
 	})
-	middle := a.bili.windows[1].player.pl.vp.(*fakeHGVideoPlayer)
+	middle := a.bili.windows[1].player.pl.vp.(*fakeVideoPlayer)
 	a.setBiliWindowMode(biliWindowModeSingle)
 	tt.Frame()
 	if tt.HasText("播放窗口 ·") {
@@ -725,7 +723,7 @@ func TestBiliMultiWindowPGCEpisodesPartsAndRelatedInsideChildWindow(t *testing.T
 	click(t, mainT, "播放窗口 · 2")
 
 	// Click a Related video inside wVid -> plays in-place in wVid (no 3rd window spawned, wPGC untouched).
-	oldVidStream := wVid.player.pl.vp.(*fakeHGVideoPlayer)
+	oldVidStream := wVid.player.pl.vp.(*fakeVideoPlayer)
 	wVid.player.drawerTab = biliDrawerTabRelated
 	vidT.Frame()
 	if err := vidT.Click("相关推荐目标视频"); err != nil {
@@ -745,7 +743,7 @@ func TestBiliMultiWindowPGCEpisodesPartsAndRelatedInsideChildWindow(t *testing.T
 	}
 
 	// Cmd+W inside wPGC closes only wPGC.
-	pgcStream := wPGC.player.pl.vp.(*fakeHGVideoPlayer)
+	pgcStream := wPGC.player.pl.vp.(*fakeVideoPlayer)
 	pgcT.Key(ui.Cmd, ui.KeyW)
 	pgcT.Frame()
 	if !wPGC.closed || !pgcStream.closed {

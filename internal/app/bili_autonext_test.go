@@ -3,9 +3,7 @@ package app
 import (
 	"context"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 
@@ -64,7 +62,7 @@ func TestBiliAutoNext(t *testing.T) {
 				a.autoNext = auto
 				a.biliAutoNext = auto // B 站 has its own 连播 (#949)
 				bp := player()
-				vp := bp.pl.vp.(*fakeHGVideoPlayer)
+				vp := bp.pl.vp.(*fakeVideoPlayer)
 				finish := func() {
 					t.Helper()
 					vp.setPos(vp.Duration())

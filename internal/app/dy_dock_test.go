@@ -6,9 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -25,6 +23,7 @@ func fullDouyinDockApp(t *testing.T, signedIn bool) *app {
 	local := stub("本地", 1)
 
 	a := &app{
+		mode:    modeDouyin, // the zero value is now the aggregate home
 		c:       &dy.Client{},
 		home:    home,
 		picks:   picks,

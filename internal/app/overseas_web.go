@@ -9,9 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo"
-
 	"douyin/internal/dy"
 	"douyin/internal/tiktok"
 )

@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -42,7 +41,7 @@ func TestBoostRateDefaultAndPersistence(t *testing.T) {
 		cases = append(cases, boostCase{"4x", 4})
 	}
 	for _, tc := range cases {
-		tvClickScrolled(t, a, tt, tc.label)
+		clickScrolledDrain(t, a, tt, tc.label)
 		tt.Frame()
 		if got := a.boostRateValue(); got != tc.want {
 			t.Fatalf("after clicking %s: boostRateValue() = %g, want %g", tc.label, got, tc.want)
@@ -73,7 +72,7 @@ func TestBoostRateDefaultAndPersistence(t *testing.T) {
 	}
 
 	// Selecting default 2x omits boostRate while preserving unknown fields.
-	tvClickScrolled(t, a, tt, "2x")
+	clickScrolledDrain(t, a, tt, "2x")
 	tt.Frame()
 	flushTestSettings(t, a)
 	raw, err := os.ReadFile(file)
@@ -198,7 +197,7 @@ func TestBoostRateBilibiliHoldAndRelease(t *testing.T) {
 	}
 	// The stream opens after the page: a player set before would be replaced.
 	waitUntil(t, a, tt, "video ready", func() bool { return bp.pl.vp != nil && !bp.loading })
-	vp := &fakeHGVideoPlayer{dur: time.Minute}
+	vp := &fakeVideoPlayer{dur: time.Minute}
 	bp.pl.vp = vp
 
 	vpSpeed := func() float64 {
@@ -211,7 +210,7 @@ func TestBoostRateBilibiliHoldAndRelease(t *testing.T) {
 	a.setSpeed(modeBili, 2)
 	a.openSettings(settingsWatch)
 	tt.Frame()
-	tvClickScrolled(t, a, tt, "3x")
+	clickScrolledDrain(t, a, tt, "3x")
 	tt.Frame()
 	a.settingsOpen = false
 	tt.Frame()
@@ -261,7 +260,7 @@ func TestBoostRateEnglishBadgeAndSettings(t *testing.T) {
 		t.Fatalf("English settings missing Hold-forward speed: %q", tt.Texts())
 	}
 
-	vp := &fakeHGVideoPlayer{dur: time.Minute}
+	vp := &fakeVideoPlayer{dur: time.Minute}
 	bp := &biliPlayer{pl: players{vp: vp}}
 	a.mode, a.bili = modeBili, &biliApp{player: bp}
 	stage := ui.NewTester(func(c *ui.Context) { a.biliStage(c, a.bili, bp, false) }, 800, 450)

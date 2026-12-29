@@ -364,7 +364,7 @@ func (a *app) copyDiagnostics() {
 }
 
 const (
-	feedbackIssueBaseURL   = "https://github.com/margbug01/MyDouyin/issues/new"
+	feedbackIssueBaseURL   = "https://github.com/WRM-FW/OmniPlay/issues/new"
 	feedbackDiagMaxEncoded = 3200
 	feedbackDiagTrimNotice = "\n…（日志较长已精简，完整诊断信息已复制到剪贴板，可直接粘贴替换）…\n"
 )
@@ -375,48 +375,26 @@ var (
 )
 
 func feedbackPlatformLabel(goos, goarch string) string {
-	switch goos {
-	case "windows":
+	if goos == "windows" {
 		return "Windows 10 / 11"
-	case "darwin":
-		if goarch == "arm64" {
-			return "macOS（Apple Silicon）"
-		}
-		return "macOS（Intel）"
-	case "linux":
-		return "Linux"
-	default:
-		return ""
 	}
+	return ""
 }
 
 func feedbackModeLabel(m appMode) string {
-	if m.isPlugin() {
-		return "插件市场 / 扩展插件"
-	}
 	switch m {
-	case modeDouyin:
-		return "抖音（MyDouyin）"
-	case modeHongguo:
-		return "红果短剧（MyHongguo）"
-	case modeTikTok:
-		return "TikTok（MyTikTok）"
+	case modeHome:
+		return "聚合主页"
 	case modeBili:
-		return "哔哩哔哩（MyBili）"
+		return "哔哩哔哩"
 	case modeYouTube:
-		return "YouTube（MyYouTube）"
-	case modeRenren:
-		return "人人视频（MyRenren）"
-	case modeTVBox:
-		return "影视（MyTV / TVBox）"
-	case modeFanqie:
-		return "番茄小说（MyFanqie）"
-	case modeLive:
-		return "聚合直播（MyLive）"
-	case modeXimalaya:
-		return "喜马拉雅（MyXimalaya）"
+		return "YouTube"
+	case modeDouyin:
+		return "抖音"
+	case modeTikTok:
+		return "TikTok"
 	default:
-		return "不分模式（窗口、设置、更新、快捷键等）"
+		return "不分模式（窗口、设置、快捷键等）"
 	}
 }
 

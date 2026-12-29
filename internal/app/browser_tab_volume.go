@@ -7,13 +7,10 @@ import "slices"
 // While it is on, a.volume and a.muted are those of the tab shown. setVolume
 // writes them back to the tab, and showing another tab puts that one's in
 // their place, so every slider, wheel and key of the players sets the tab it
-// is in. MyLive's cells have had volumes of their own since #1276, so its
-// tabs keep volumeScale, which multiplies those.
+// is in.
 
 // tabsOwnVolume reports whether each tab has its own volume now.
 func (a *app) tabsOwnVolume() bool { return a.browser.on && a.browser.ownVolume }
-
-func (t *browserTab) mixesCells() bool { return t.kind == browserTabMode && t.mode == modeLive }
 
 // newTabVolume is what a tab starts at: 固定启动音量, or else the volume
 // there was when the tabs parted.
@@ -32,7 +29,7 @@ func (a *app) ownTabVolume(t *browserTab) float64 {
 // tabVolume is what 标签页音量 shows and sets of t: its own volume, or its
 // share of the volume all tabs have.
 func (a *app) tabVolume(t *browserTab) float64 {
-	if a.tabsOwnVolume() && t != nil && !t.mixesCells() {
+	if a.tabsOwnVolume() && t != nil {
 		return a.ownTabVolume(t)
 	}
 	return browserTabVolumeScale(t)
@@ -43,23 +40,11 @@ func (a *app) tabVolume(t *browserTab) float64 {
 func (a *app) soundTab(m appMode) *browserTab {
 	var s any
 	switch m {
-	case modeDouyin, modeTikTok, modeLive: // only the tab shown has theirs in place
+	case modeDouyin, modeTikTok: // only the tab shown has theirs in place
 	case modeBili:
 		s = a.bili
 	case modeYouTube:
 		s = a.yt
-	case modeHongguo:
-		s = a.hg
-	case modeFanqie:
-		s = a.fq
-	case modeRenren:
-		s = a.rr
-	case modeTVBox:
-		s = a.tv
-	case modeXimalaya:
-		s = a.xm
-	default:
-		s = a.plugins[a.resolvePluginID(m)]
 	}
 	if t := a.browserBackgroundTabOf(s); t != nil {
 		return t
@@ -137,10 +122,8 @@ func (a *app) partTabVolumes() {
 		if t == nil {
 			continue
 		}
-		t.volume, t.volumeSet, t.muted = a.volume, true, t.muted || a.muted
-		if !t.mixesCells() {
-			t.volume, t.volumeScale = a.volume*browserTabVolumeScale(t), 0
-		}
+		t.volume, t.volumeSet, t.muted = a.volume*browserTabVolumeScale(t), true, t.muted || a.muted
+		t.volumeScale = 0
 	}
 	a.loadVolume(a.volume, a.muted)
 }
@@ -153,7 +136,6 @@ func (a *app) joinTabVolumes(v float64) {
 		own := a.ownTabVolume(t)
 		t.volume, t.volumeSet = 0, false
 		switch {
-		case t.mixesCells():
 		case own <= 0: // a share of the volume cannot be none
 			t.muted = true
 		case own < v:

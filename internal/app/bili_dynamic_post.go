@@ -5,9 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 )

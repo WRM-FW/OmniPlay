@@ -2,9 +2,7 @@ package app
 
 import (
 	"context"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 	"douyin/internal/media"
 )
@@ -35,7 +33,7 @@ func (a *app) biliAudioOpener(live bool) func(context.Context, string, media.Str
 		if live {
 			opts.Client = bili.LiveAudioClient(opts.Client)
 		}
-		return openPluginAudioPlayers(ctx, source, live, opts)
+		return openAudioPlayers(ctx, source, live, opts)
 	}
 }
 

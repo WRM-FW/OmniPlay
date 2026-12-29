@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"testing"
-
 	"github.com/egoist/mygo"
 )
 

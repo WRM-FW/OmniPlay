@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )

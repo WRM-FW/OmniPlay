@@ -8,9 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
 )
 
@@ -49,7 +47,7 @@ func TestDyMusicOverTheVideo1481(t *testing.T) {
 	for i, s := range feed.list {
 		s.v = dy.Video{ID: string(rune('1' + i)), Author: "作者", Desc: "傍晚的海边", Music: remix1481(), Mix: dy.Mix{ID: "m1", Name: "海边日记", Episode: 2, Updated: 8}}
 	}
-	var tr fakeXMAudioTracker
+	var tr fakeAudioTracker
 	sent := make(chan bool, 4)
 	var refuse error
 	a := withRoots(&app{pages: []*page{feed}, signedIn: true, posted: make(chan func(), 16), openMusicTrack: tr.open,
@@ -129,7 +127,7 @@ func TestDyMusicSavedList1481(t *testing.T) {
 		}
 		return `{"status_code":0}`
 	})
-	var tr fakeXMAudioTracker
+	var tr fakeAudioTracker
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, c: client, signedIn: true, me: dy.User{ID: "sec-me", Name: "我自己"},
 		posted: make(chan func(), 64), openMusicTrack: tr.open, setMusicSaved: func(string, bool) error { return nil }})
 	a.mine = map[string]*page{"作品": stub("作品", 1), "收藏": {title: "收藏", next: client.Collected(), grid: true, restart: client.Collected, covers: portraitCovers}}
@@ -189,7 +187,7 @@ func TestDyMusicLoop1481(t *testing.T) {
 	}
 	feed := stub("推荐", 1)
 	feed.list[0].v = dy.Video{ID: "1", Author: "作者", Desc: "傍晚的海边", Music: remix1481()}
-	var tr fakeXMAudioTracker
+	var tr fakeAudioTracker
 	a := withRoots(&app{pages: []*page{feed}, posted: make(chan func(), 64), settingsFile: file, openMusicTrack: tr.open})
 	stubOfflineServices(a)
 	t.Cleanup(func() { stopSettingsSave(a) })
@@ -272,7 +270,7 @@ func TestDyMusicLoop1481(t *testing.T) {
 func TestDyMusicVisitor1481(t *testing.T) {
 	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
-	var tr fakeXMAudioTracker
+	var tr fakeAudioTracker
 	open := func() (*app, *ui.Tester) {
 		a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 16), settingsFile: file, openMusicTrack: tr.open})
 		return a, newTester(a)

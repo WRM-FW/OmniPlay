@@ -357,7 +357,7 @@ func TestBrowserTabsSwitcherSearchFilterInlineMuteAndShortcuts(t *testing.T) {
 	t1 := a.browser.tabs[0]
 	t2 := a.openModeBrowserTab(modeBili, true)
 	t3 := a.openModeBrowserTab(modeYouTube, true)
-	t4 := a.openModeBrowserTab(modeHongguo, true)
+	t4 := a.openModeBrowserTab(modeTikTok, true)
 	t2.muted = true
 	t3.sleeping = true
 	a.closeBrowserTab(t4.id) // populate Recently Closed

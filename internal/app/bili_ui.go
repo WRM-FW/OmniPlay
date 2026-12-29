@@ -5,9 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 	"douyin/internal/hub"
 )
@@ -415,7 +413,7 @@ func (a *app) biliDock(c *ui.Context, b *biliApp, winH float32) {
 	})
 }
 
-// biliTopBar matches MyDouyin / MyHongguo's clean top bar geometry: brand
+// biliTopBar matches MyDouyin's clean top bar geometry: brand
 // switcher or back+title on the left, centered Bilibili search bar in the
 // middle, DragWindow on empty space, and shared topRight controls on the right.
 func (a *app) biliTopBar(c *ui.Context, b *biliApp) {

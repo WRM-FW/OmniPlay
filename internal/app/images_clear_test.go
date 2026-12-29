@@ -2,17 +2,13 @@ package app
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"image"
 	"image/png"
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/hg"
 	"douyin/internal/tiktok"
 )
 
@@ -102,71 +98,6 @@ func TestImagesClearAndInFlightLoad(t *testing.T) {
 	(<-done)()
 	if len(im.m) != 1 || im.bytes != 16*16*4 || im.get("inflight") == nil {
 		t.Fatalf("post-clear reload failed: len=%d bytes=%d", len(im.m), im.bytes)
-	}
-}
-
-func TestClearInactiveModeImagesOnSwitchMode(t *testing.T) {
-	t.Parallel()
-	feed := stub("推荐", 2)
-	a := withRoots(&app{
-		pages:          []*page{feed},
-		posted:         make(chan func(), 64),
-		newBiliService: func(bili.Config) bili.Service { return &stubBiliService{} },
-	})
-	a.img = newImages(nil, a.post)
-	a.photos = newImages(nil, a.post)
-	seedLoadedImage(t, a.img, "https://dy.test/cover.png", 8, 8)
-	seedLoadedImage(t, a.photos, "https://dy.test/photo.png", 12, 12)
-
-	// Leaving Douyin for Bili clears a.img and a.photos.
-	a.switchMode(modeBili)
-	if a.mode != modeBili {
-		t.Fatalf("mode = %v, want modeBili", a.mode)
-	}
-	if len(a.img.m) != 0 || a.img.bytes != 0 {
-		t.Fatalf("a.img not cleared on leaving Douyin: len=%d bytes=%d", len(a.img.m), a.img.bytes)
-	}
-	if len(a.photos.m) != 0 || a.photos.bytes != 0 {
-		t.Fatalf("a.photos not cleared on leaving Douyin: len=%d bytes=%d", len(a.photos.m), a.photos.bytes)
-	}
-
-	// Seed Bili's image cache and switch back to Douyin -> a.bili.img cleared.
-	if a.bili == nil || a.bili.img == nil {
-		t.Fatal("expected a.bili.img to be initialized")
-	}
-	seedLoadedImage(t, a.bili.img, "https://bili.test/cover.png", 10, 10)
-	a.switchMode(modeDouyin)
-	if a.mode != modeDouyin {
-		t.Fatalf("mode = %v, want modeDouyin", a.mode)
-	}
-	if len(a.bili.img.m) != 0 || a.bili.img.bytes != 0 {
-		t.Fatalf("a.bili.img not cleared on leaving Bili: len=%d bytes=%d", len(a.bili.img.m), a.bili.img.bytes)
-	}
-
-	// Verify all other mode suspend helpers clear their image caches too.
-	a.hg = &hgApp{img: newImages(nil, a.post)}
-	a.yt = &ytApp{img: newImages(nil, a.post)}
-	a.rr = &rrApp{img: newImages(nil, a.post)}
-	a.tv = &tvApp{img: newImages(nil, a.post)}
-	seedLoadedImage(t, a.hg.img, "https://hg.test/c.png", 8, 8)
-	seedLoadedImage(t, a.yt.img, "https://yt.test/c.png", 8, 8)
-	seedLoadedImage(t, a.rr.img, "https://rr.test/c.png", 8, 8)
-	seedLoadedImage(t, a.tv.img, "https://tv.test/c.png", 8, 8)
-
-	a.hgSuspend()
-	a.ytSuspend()
-	a.rrSuspend()
-	a.tvSuspend()
-
-	for name, im := range map[string]*images{
-		"hg": a.hg.img,
-		"yt": a.yt.img,
-		"rr": a.rr.img,
-		"tv": a.tv.img,
-	} {
-		if len(im.m) != 0 || im.bytes != 0 {
-			t.Fatalf("%s.img not cleared on suspend: len=%d bytes=%d", name, len(im.m), im.bytes)
-		}
 	}
 }
 
@@ -281,86 +212,6 @@ func TestDouyinOrbitPaginationAfterSwitchToTikTok(t *testing.T) {
 	}
 }
 
-func TestHGOrbitDiscoverAfterSwitchToBili(t *testing.T) {
-	t.Parallel()
-	returned := hg.Series{ID: "new", CoverURL: "https://hg.test/new.png"}
-	release := make(chan struct{})
-	h := &hgApp{
-		root: hgRootOrbit,
-		svc: &stubHGService{
-			discoverFn: func(context.Context, string, string) (hg.Page[hg.Series], error) {
-				<-release
-				return hg.Page[hg.Series]{Items: []hg.Series{returned}, Cursor: "next", HasMore: true}, nil
-			},
-		},
-	}
-	h.discoverList("漫剧").appendUnique([]hg.Series{{ID: "other-wing", CoverURL: "https://hg.test/comic.png"}})
-	a := &app{
-		mode:           modeHongguo,
-		hg:             h,
-		posted:         make(chan func(), 16),
-		newBiliService: func(bili.Config) bili.Service { return nil },
-	}
-	h.img = newImages(func(string) ([]byte, error) { return nil, errors.New("unexpected cover fetch") }, a.post)
-
-	a.hgLoadDiscover("真人剧", false)
-	a.switchMode(modeBili)
-	close(release)
-	(<-a.posted)()
-
-	l := h.discoverList("真人剧")
-	if a.mode != modeBili || !l.loaded || l.loading || len(l.items) != 1 || l.items[0].ID != returned.ID || l.cursor != "next" || !l.hasMore {
-		t.Fatalf("mode=%v, Hongguo Discover=%+v, want Bilibili with the returned Hongguo page retained", a.mode, l)
-	}
-	if len(h.img.m) != 0 {
-		t.Fatalf("late Hongguo Discover started %d cover loads in Bilibili", len(h.img.m))
-	}
-}
-
-func TestTVSuspendClosesPanLoginAndCoalescesHeapTrim(t *testing.T) {
-	t.Parallel()
-	var canceled bool
-	release := make(chan struct{})
-	started := make(chan struct{}, 2)
-	var trims int
-	a := withRoots(&app{
-		mode:           modeTVBox,
-		pages:          []*page{stub("推荐", 1)},
-		posted:         make(chan func(), 16),
-		newBiliService: func(bili.Config) bili.Service { return &stubBiliService{} },
-		heapTrimFn: func() {
-			trims++
-			started <- struct{}{}
-			<-release
-		},
-	})
-	a.tv = &tvApp{
-		img:          newImages(nil, a.post),
-		panLoginOpen: true,
-		panSaving:    true,
-		panCancel:    func() { canceled = true },
-	}
-	seedLoadedImage(t, a.tv.img, "https://tv.test/poster.png", 12, 12)
-
-	a.switchMode(modeBili)
-	<-started
-	if a.tv.panLoginOpen || a.tv.panSaving || !canceled || a.tv.panCancel != nil {
-		t.Fatalf("tv pan login state not torn down on mode switch: open=%v saving=%v canceled=%v", a.tv.panLoginOpen, a.tv.panSaving, canceled)
-	}
-	if len(a.tv.img.m) != 0 || a.tv.img.bytes != 0 {
-		t.Fatalf("a.tv.img not cleared on leaving TVBox: len=%d bytes=%d", len(a.tv.img.m), a.tv.img.bytes)
-	}
-
-	// While the first trim is still running, another switch coalesces instead of spawning a second scavenge.
-	a.switchMode(modeDouyin)
-	close(release)
-	for a.heapTrimBusy.Load() {
-	}
-	if trims != 1 {
-		t.Fatalf("coalesced trims = %d, want 1", trims)
-	}
-}
-
 func TestGuestLiveSignerBusyGuardsIdleDestroy(t *testing.T) {
 	t.Parallel()
 	a := &app{}
@@ -412,20 +263,6 @@ func TestCloseAllBrowserTabsClearsImagesReleasesWebViewsAndTrimsHeap(t *testing.
 	ytDestroyed := false
 	a.ytWeb.v = &ytSigningView{Destroy: func() { ytDestroyed = true }}
 
-	// Also attach a fake idle CCTV H5E view to the global singleton and restore on exit.
-	cctvH5E.mu.Lock()
-	prevCCTVView := cctvH5E.v
-	prevCCTVBusy := cctvH5E.busy
-	fakeCCTV := &fakeCCTVH5EView{}
-	cctvH5E.v = fakeCCTV
-	cctvH5E.busy = 0
-	cctvH5E.mu.Unlock()
-	defer func() {
-		cctvH5E.mu.Lock()
-		cctvH5E.v = prevCCTVView
-		cctvH5E.busy = prevCCTVBusy
-		cctvH5E.mu.Unlock()
-	}()
 
 	// Close the initial Douyin tab too, leaving only ytTab + New Tab.
 	initialTab := a.browser.tabs[0]
@@ -449,9 +286,6 @@ func TestCloseAllBrowserTabsClearsImagesReleasesWebViewsAndTrimsHeap(t *testing.
 	if !ytDestroyed || a.ytWeb.v != nil {
 		t.Fatalf("closing last content tab did not release idle ytWeb: destroyed=%v v=%v", ytDestroyed, a.ytWeb.v != nil)
 	}
-	if fakeCCTV.destroyed.Load() != 1 {
-		t.Fatalf("closing last content tab did not release idle cctvH5E view: destroyed=%d", fakeCCTV.destroyed.Load())
-	}
 	if a.sheet != nil {
 		t.Fatal("closing all content tabs left stale a.sheet pinned")
 	}
@@ -465,42 +299,3 @@ func TestCloseAllBrowserTabsClearsImagesReleasesWebViewsAndTrimsHeap(t *testing.
 	}
 }
 
-func TestClosePluginTabStopsWebSignAndComicWebModal(t *testing.T) {
-	t.Parallel()
-	a, _, _ := newTestBrowserApp()
-	a.setBrowserMode(true)
-
-	webSignCanceled := false
-	p := &pluginApp{
-		id:  "comic",
-		img: newImages(nil, a.post),
-		webSign: pluginWebSign{
-			cancel: func() { webSignCanceled = true },
-		},
-	}
-	p.comic.sources.webModal = &pluginComicWebModal{
-		sourceKey:  "demo",
-		currentURL: "https://example.com",
-	}
-	seedLoadedImage(t, p.img, "https://comic.test/p1.png", 12, 12)
-
-	tab := &browserTab{
-		id:       a.nextBrowserTabID(),
-		kind:     browserTabMode,
-		mode:     pluginMode("comic"),
-		pluginID: "comic",
-		plugin:   p,
-	}
-	a.browser.tabs = append(a.browser.tabs, tab)
-	a.closeBrowserTab(tab.id)
-
-	if !webSignCanceled || p.webSign.cancel != nil {
-		t.Fatalf("closing plugin tab did not stop webSign: canceled=%v", webSignCanceled)
-	}
-	if p.comic.sources.webModal != nil {
-		t.Fatal("closing plugin tab did not close comic webModal")
-	}
-	if len(p.img.m) != 0 {
-		t.Fatalf("closing sole plugin tab did not clear p.img: len=%d", len(p.img.m))
-	}
-}

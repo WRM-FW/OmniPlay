@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 	"douyin/internal/media"
@@ -150,7 +149,7 @@ func TestLoudnessYTVideoOptions(t *testing.T) {
 		},
 		openYTStream: func(_ context.Context, _ string, opts media.StreamOptions, _ bool) (players, error) {
 			got = opts
-			return players{vp: &fakeHGVideoPlayer{dur: 120 * time.Second, volume: 1, speed: 1}}, nil
+			return players{vp: &fakeVideoPlayer{dur: 120 * time.Second, volume: 1, speed: 1}}, nil
 		},
 	})
 	tt := newTester(a)

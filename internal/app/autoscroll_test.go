@@ -4,11 +4,8 @@ import (
 	"fmt"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
-	"douyin/internal/tvbox"
 )
 
 func TestAutoScrollSpeed(t *testing.T) {
@@ -225,27 +222,3 @@ func TestAutoScrollDouyinGrid(t *testing.T) {
 	}
 }
 
-// A page whose grid is a Scroll of its own, as MyTV's 我的, autoscrolls too.
-func TestAutoScrollTVMineScroll(t *testing.T) {
-	t.Parallel()
-	a, tt, _ := newTVTestApp(t, &fakeTVService{})
-	a.switchMode(modeTVBox)
-	tv := a.ensureTV()
-	tv.root = tvRootMine
-	for i := range 24 {
-		_ = tv.store.SaveHistory(tvbox.HistoryEntry{
-			SiteKey:   "site1",
-			VodID:     fmt.Sprintf("vod-%d", i+1),
-			Title:     fmt.Sprintf("影片 %d", i+1),
-			UpdatedAt: time.Now().Add(-time.Duration(i) * time.Minute),
-		})
-	}
-	settleDockFrames(tt)
-
-	tt.PressButton(2, 600, 400)
-	tt.ReleaseButton(2, 600, 400)
-	autoScrollRun(tt, 600, 560, 400*time.Millisecond)
-	if !a.autoScroll.on() || tv.mineScroll.Y <= 0 {
-		t.Fatalf("MyTV 我的: autoscroll on %v, scrolled to %v", a.autoScroll.on(), tv.mineScroll.Y)
-	}
-}

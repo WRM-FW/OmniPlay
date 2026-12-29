@@ -4,9 +4,7 @@ import (
 	"context"
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/aisub"
 	"douyin/internal/media"
 )

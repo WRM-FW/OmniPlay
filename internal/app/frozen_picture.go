@@ -4,7 +4,6 @@ import (
 	"errors"
 	"log"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 	mfvideo "github.com/egoist/mygo/ui/video"
 )

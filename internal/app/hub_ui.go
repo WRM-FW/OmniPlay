@@ -1,27 +1,20 @@
 package app
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/hg"
 	"douyin/internal/hub"
-	livepkg "douyin/internal/live"
 	"douyin/internal/media"
-	"douyin/internal/plugin"
-	"douyin/internal/rr"
 	"douyin/internal/yt"
 
 	"github.com/egoist/mygo/ui"
@@ -71,22 +64,7 @@ func (a *app) setIncognitoFor(src hub.Source, on bool) {
 // applyIncognito pauses or resumes the log as 无痕模式 was just switched,
 // and has the open 观看记录 read it again (#1151).
 func (a *app) applyIncognito() {
-	was, now := a.hub.Pause(), a.incognitoPause()
-	// What the open book was read to just now goes by the mode it was read in.
-	if f := a.fq; f != nil {
-		src := fqHubSource(f.reader.sourceID)
-		if was.For(src) != now.For(src) && (was.For(src) || f.reader.dirtyProgress || f.progressSync.idleDirty) {
-			a.incognito, a.incognitoSources = was.All, was.Sources
-			a.fqReaderCheckpoint()
-			a.incognito, a.incognitoSources = now.All, now.Sources
-		}
-	}
-	a.hub.SetPause(now)
-	if was.For(hub.Live) != now.For(hub.Live) {
-		for _, w := range a.allWindows() {
-			w.liveReconnectDouyin()
-		}
-	}
+	a.hub.SetPause(a.incognitoPause())
 	a.hubRev++
 	a.hubUI.items = a.hub.Visible(a.hubUI.items)
 	a.hubUI.itemsRev++
@@ -95,112 +73,52 @@ func (a *app) applyIncognito() {
 
 // recordItem puts one played video or series on the cross-mode timeline.
 func (a *app) recordItem(it hub.Item) {
-	if a.hub == nil || it.ID == "" || a.hub.Pause().For(it.Source) || (it.Source == hub.Live && a.liveAnonymous) {
+	if a.hub == nil || it.ID == "" || a.hub.Pause().For(it.Source) {
 		return
 	}
 	a.hub.Record(it)
 	a.hubRev++
 	a.hubLast = it
-	a.companionHistoryChanged()
 	a.syncChanged()
-}
-
-// companionHistoryChanged has the paired devices sync the timeline.
-func (a *app) companionHistoryChanged() {
-	a.companionClientHistoryChanged()
-	if a.comp.srv != nil {
-		a.comp.srv.HistoryChanged()
-	}
-}
-
-// hgTakeSyncedHistory moves each drama on to where a paired device's record
-// on the shared timeline has it, so a 历史 card plays from where it says
-// (#1156), and takes out of 最近观看 what the device deleted (#1679).
-func (a *app) hgTakeSyncedHistory() {
-	if a.hg == nil || a.hg.hist == nil || a.hub == nil {
-		return
-	}
-	if a.hg.hist.MergeSynced(a.hub.Recent(0), a.hub.Forgotten()) > 0 {
-		a.hg.trackRev++
-	}
 }
 
 // currentHubSource is the hub source the active mode stands for.
 func (a *app) currentHubSource() hub.Source { return a.modeHubSource(a.mode) }
 
-// modeHubSource is the hub source m stands for.
+// modeHubSource is the hub source m stands for. The aggregate home has no
+// source of its own; it falls to 抖音, as an empty source does in hub.Label.
 func modeHubSource(m appMode) hub.Source {
-	if m.isPlugin() {
-		return hub.Source(m.String())
-	}
 	switch m {
-	case modeHongguo:
-		return hub.Hongguo
 	case modeTikTok:
 		return hub.TikTok
 	case modeBili:
 		return hub.Bili
 	case modeYouTube:
 		return hub.YouTube
-	case modeRenren:
-		return hub.Renren
-	case modeTVBox:
-		return hub.TVBox
-	case modeFanqie:
-		return hub.Fanqie
-	case modeLive:
-		return hub.Live
-	case modeXimalaya:
-		return hub.Ximalaya
 	}
 	return hub.Douyin
 }
 
-func (a *app) modeHubSource(m appMode) hub.Source {
-	if m.isPlugin() {
-		return hub.Source(a.resolvePluginID(m))
-	}
-	return modeHubSource(m)
-}
+func (a *app) modeHubSource(m appMode) hub.Source { return modeHubSource(m) }
 
+// builtinHubSources are OmniPlay's four sources, in the order the hub
+// lists them.
 var builtinHubSources = []hub.Source{
 	hub.Douyin,
-	hub.Hongguo,
 	hub.TikTok,
 	hub.Bili,
 	hub.YouTube,
-	hub.Renren,
-	hub.TVBox,
-	hub.Fanqie,
-	hub.Live,
-	hub.Ximalaya,
 }
 
 func (a *app) allHubSources() []hub.Source {
-	pms := a.pluginManifests()
-	out := make([]hub.Source, 0, len(builtinHubSources)+len(pms))
-	out = append(out, builtinHubSources...)
-	for _, m := range pms {
-		id := strings.TrimSpace(m.ID)
-		if id == "" {
-			continue
-		}
-		src := hub.Source(id)
-		if !slices.Contains(out, src) {
-			out = append(out, src)
-		}
-	}
-	return out
+	return slices.Clone(builtinHubSources)
 }
 
 func (a *app) hubSourceLabel(src hub.Source) string {
-	if m, ok := a.lookupPluginManifest(string(src)); ok {
-		return pluginDisplayLabel(m)
-	}
-	if label := src.Label(); label != string(src) {
+	if label := src.Label(); label != "" {
 		return label
 	}
-	return cmp.Or(marketPluginLabels()[string(src)], string(src))
+	return string(src)
 }
 
 // shortVideoSource is whose feed the shared short-video surface is showing.
@@ -209,20 +127,6 @@ func (a *app) shortVideoSource() hub.Source {
 		return hub.TikTok
 	}
 	return hub.Douyin
-}
-
-// hgRecordWatch puts a drama episode on the cross-mode timeline, with when
-// the drama was taken back here, which paired devices then keep to (#1705).
-func (a *app) hgRecordWatch(series hg.Series, ep hg.Episode, pos, dur time.Duration) {
-	if dur <= 0 {
-		dur = ep.Duration
-	}
-	last, _ := a.hg.hist.Get(series.ID)
-	a.recordItem(hub.Item{
-		Source: hub.Hongguo, ID: series.ID, Episode: ep.Index,
-		Title: series.Title, Cover: series.CoverURL,
-		Duration: dur, Progress: pos, RewoundAt: last.RewoundAt,
-	})
 }
 
 // hubEverywhereRow is the dropdown row that searches every source for the
@@ -264,10 +168,6 @@ func hubRecentChipStyle(source hub.Source, src ui.Color, hovered bool) (bg, bord
 		src = ui.Hex("#00aeec")
 	case hub.Douyin:
 		src = ui.Hex("#b471ff")
-	case hub.Hongguo:
-		src = ui.Hex("#ed609e")
-	case hub.Ximalaya:
-		src = ui.Hex("#f59e0b")
 	}
 	base := onOff(pal.dark, ui.Hex("#242630"), ui.Hex("#f3f4f8"))
 	tint := onOff(pal.dark, float32(0.21), 0.14)
@@ -431,14 +331,14 @@ type hubUIState struct {
 	folderName     string
 	folderErr      string
 	items          []hub.Item // the merged timeline
-	itemsRev     uint64
-	counts       hubFilterCounts
-	timeline     hubTimelineCache
-	list         ui.ListState
-	loading      bool
-	gen          int
-	loaded       time.Time
-	loadedRev    int // a.hubRev as of that load
+	itemsRev       uint64
+	counts         hubFilterCounts
+	timeline       hubTimelineCache
+	list           ui.ListState
+	loading        bool
+	gen            int
+	loaded         time.Time
+	loadedRev      int // a.hubRev as of that load
 	// clearAsk shows the 清空 confirmation, for the chip clearFor.
 	clearAsk bool
 	clearFor hub.Source
@@ -459,10 +359,6 @@ type hubUIState struct {
 // the user just deleted from history while paused.
 func (a *app) hubCheckpointActive() {
 	switch a.mode {
-	case modeHongguo:
-		if a.hg != nil && a.hg.player != nil && !a.hg.player.paused {
-			a.hgCheckpoint(true)
-		}
 	case modeBili:
 		if a.bili != nil && a.bili.player != nil {
 			bp := a.bili.player
@@ -473,28 +369,6 @@ func (a *app) hubCheckpointActive() {
 	case modeYouTube:
 		if a.yt != nil && a.yt.player != nil && !a.yt.player.paused {
 			a.ytCheckpoint()
-		}
-	case modeRenren:
-		if a.rr != nil && a.rr.player != nil && !a.rr.player.paused {
-			a.rrCheckpoint(true)
-		}
-	case modeTVBox:
-		if a.tv != nil && a.tv.player != nil && !a.tv.player.paused {
-			a.tvCheckpoint(true)
-		}
-	case modeFanqie:
-		if top := a.fq.top(); top != nil && top.kind == fqPageReader {
-			a.fqReaderCheckpoint()
-		}
-	case modeXimalaya:
-		if a.xm != nil && a.xmActivelyPlaying() {
-			a.xmCheckpoint(true)
-		}
-	default:
-		if a.mode.isPlugin() {
-			if p := a.activePlugin(); p != nil && p.player != nil && !p.player.paused {
-				a.pluginCheckpointFor(p, true)
-			}
 		}
 	}
 }
@@ -515,25 +389,10 @@ func (a *app) forgetHubItem(it hub.Item) {
 	if a.hub == nil || !a.hub.Forget(it.Source, it.ID) {
 		return
 	}
-	a.companionHistoryChanged()
 	a.hubRev++
 	a.hubUI.items = a.hub.Visible(a.hubUI.items)
 	a.hubUI.itemsRev++
 	if a.hubUI.loading { // a load under way read the history before the delete
-		a.refreshHubHistory()
-	}
-}
-
-// Discard both cached rows and late results from the previous account.
-func (a *app) hubHongguoAccountChanged() {
-	a.hubRev++
-	u := &a.hubUI
-	u.gen++
-	u.loading = false
-	u.items = slices.DeleteFunc(u.items, func(it hub.Item) bool { return it.Source == hub.Hongguo })
-	u.itemsRev++
-	delete(a.split.picker.hist, hub.Hongguo)
-	if u.open && u.mode == hubPanelHistory {
 		a.refreshHubHistory()
 	}
 }
@@ -544,8 +403,6 @@ func (a *app) refreshHubHistory() {
 		return
 	}
 	a.hubEnsureWatched()
-	a.hgRestoreAuth()
-	a.hgRefreshHistory()
 	providers := a.hubProviders()
 	a.hubUI.gen++
 	gen, rev := a.hubUI.gen, a.hubRev
@@ -566,32 +423,11 @@ func (a *app) refreshHubHistory() {
 }
 
 // hubEnsureWatched sets up every mode the timeline has entries from, so its
-// own history joins in and its covers load. A phone-only 红果 account can
-// have a saved session or cache without a single local watch.
+// own history joins in and its covers load.
 func (a *app) hubEnsureWatched() {
 	seen := map[hub.Source]bool{}
 	for _, it := range a.hub.Recent(0) {
 		seen[it.Source] = true
-	}
-	if dir := a.hgDir(); dir != "" {
-		for _, name := range []string{"hongguo-history.json", "hongguo-session.json", hgCloudHistoryCacheFile} {
-			if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
-				seen[hub.Hongguo] = true
-				break
-			}
-		}
-		if hp := a.xmHistoryPath(); hp != "" {
-			if _, err := os.Stat(hp); err == nil {
-				seen[hub.Ximalaya] = true
-			}
-		}
-		for _, m := range a.pluginManifests() {
-			if hp := a.pluginHistoryPath(m.ID); hp != "" {
-				if _, err := os.Stat(hp); err == nil {
-					seen[hub.Source(m.ID)] = true
-				}
-			}
-		}
 	}
 	for _, src := range a.allHubSources() {
 		if seen[src] && src != hub.TikTok { // TikTok has no history of its own and shares the app's images
@@ -675,10 +511,6 @@ func (a *app) retryHubSearch(src hub.Source) {
 // referer and client, so the hub borrows the mode's.
 func (a *app) hubImages(src hub.Source) *images {
 	switch src {
-	case hub.Hongguo:
-		if a.hg != nil {
-			return a.hg.img
-		}
 	case hub.Bili:
 		if a.bili != nil {
 			return a.bili.img
@@ -686,32 +518,6 @@ func (a *app) hubImages(src hub.Source) *images {
 	case hub.YouTube:
 		if a.yt != nil {
 			return a.yt.img
-		}
-	case hub.Renren:
-		if a.rr != nil {
-			return a.rr.img
-		}
-	case hub.TVBox:
-		if a.tv != nil {
-			return a.tv.img
-		}
-	case hub.Fanqie:
-		if a.fq != nil {
-			return a.fq.img
-		}
-	case hub.Live:
-		if a.ml != nil {
-			return a.ml.img
-		}
-	case hub.Ximalaya:
-		if a.xm != nil {
-			return a.xm.img
-		}
-	default:
-		if a.plugins != nil {
-			if pa := a.plugins[string(src)]; pa != nil && pa.img != nil {
-				return pa.img
-			}
 		}
 	}
 	return a.img
@@ -762,27 +568,11 @@ func (a *app) hubOpenItem(it hub.Item) {
 		if tt := a.ensureTikTokClient(); tt != nil {
 			a.hubOpenShort(it, tt.Video)
 		}
-	case hub.Hongguo:
-		a.switchMainMode(modeHongguo)
 	case hub.Bili:
 		a.switchMainMode(modeBili)
 	case hub.YouTube:
 		a.switchMainMode(modeYouTube)
-	case hub.Renren:
-		a.switchMainMode(modeRenren)
-	case hub.TVBox:
-		a.switchMainMode(modeTVBox)
-	case hub.Fanqie:
-		a.switchMainMode(modeFanqie)
-	case hub.Live:
-		a.switchMainMode(modeLive)
-	case hub.Ximalaya:
-		a.switchMainMode(modeXimalaya)
-	default:
-		if m, ok := a.lookupPluginManifest(string(it.Source)); ok {
-			a.switchMainMode(pluginMode(m.ID))
-			break
-		}
+	case hub.Douyin, "":
 		a.switchMainMode(modeDouyin)
 		if it.Live {
 			a.hubOpenDouyinLive(it)
@@ -792,6 +582,8 @@ func (a *app) hubOpenItem(it hub.Item) {
 			return
 		}
 		a.hubOpenShort(it, a.c.Video)
+	default:
+		return // a source OmniPlay no longer has: an old timeline entry
 	}
 	a.hubResume(it)
 }
@@ -858,8 +650,6 @@ func (a *app) hubOpenShort(it hub.Item, fetch func(string) (dy.Video, error)) {
 // It switches no mode; other sources it leaves alone.
 func (a *app) hubResume(it hub.Item) {
 	switch it.Source {
-	case hub.Hongguo:
-		a.hgOpenPlayer(hg.Series{ID: it.ID, Title: it.Title, CoverURL: it.Cover}, nil, 0)
 	case hub.Bili:
 		if season := biliSeasonOf(it.ID); season > 0 {
 			a.biliOpenPGCAt(season, it.Ref, it.Title, it.Cover, it.Progress)
@@ -868,53 +658,7 @@ func (a *app) hubResume(it hub.Item) {
 		a.biliOpenVideoAt(bili.Video{BVID: it.ID, CID: it.Ref, Title: it.Title, Cover: it.Cover, Duration: it.Duration}, it.Progress)
 	case hub.YouTube:
 		a.ytOpenVideoAt(yt.Video{ID: it.ID, Title: it.Title, Author: it.Author, Cover: it.Cover}, it.Progress)
-	case hub.Renren:
-		epSID := ""
-		if it.Ref > 0 {
-			epSID = strconv.FormatInt(it.Ref, 10)
-		}
-		a.rrOpenDramaAt(rr.Drama{ID: it.ID, Title: it.Title, CoverURL: it.Cover}, epSID, it.Episode, it.Progress)
-	case hub.TVBox:
-		a.tvHubOpen(it)
-	case hub.Fanqie:
-		a.fqHubOpen(it)
-	case hub.Live:
-		a.liveHubOpen(it)
-	case hub.Ximalaya:
-		a.xmHubOpen(it)
-	default:
-		if m, ok := a.lookupPluginManifest(string(it.Source)); ok {
-			a.pluginHubOpen(m.ID, it)
-		}
 	}
-}
-
-func (a *app) liveHubOpen(it hub.Item) {
-	room, ok := liveDecodeHubID(it.ID)
-	if !ok {
-		return
-	}
-	l := a.ensureLive()
-	slotIdx := l.targetPlaySlot()
-	if a.split.on && a.split.side == modeLive {
-		slotIdx = l.focusedPlaySlot()
-	}
-	room.Title, room.Name, room.Cover = it.Title, it.Author, it.Cover
-	a.liveOpenVideoInSlot(slotIdx, room)
-}
-
-func (a *app) liveHubSearchNative(q string) {
-	l := a.ensureLive()
-	q = strings.TrimSpace(q)
-	if q == "" {
-		return
-	}
-	if parsed := livepkg.ParseInput(q, ""); parsed.OK || parsed.NeedsShortResolve {
-		l.rawInput = q
-		a.liveSubmitInput()
-		return
-	}
-	l.searchQuery = q
 }
 
 // hubOpenNative runs q's search in src's own mode and page, which knows its
@@ -926,36 +670,13 @@ func (a *app) hubOpenNative(src hub.Source, q string) {
 		a.switchMainMode(modeTikTok)
 		a.query = q
 		a.search(q)
-	case hub.Hongguo:
-		a.switchMainMode(modeHongguo)
-		a.hgSearch(q)
 	case hub.Bili:
 		a.switchMainMode(modeBili)
 		a.biliSearch(q)
 	case hub.YouTube:
 		a.switchMainMode(modeYouTube)
 		a.ytSearch(q)
-	case hub.Renren:
-		a.switchMainMode(modeRenren)
-		a.rrSearch(q)
-	case hub.TVBox:
-		a.switchMainMode(modeTVBox)
-		a.tvSearch(q)
-	case hub.Fanqie:
-		a.switchMainMode(modeFanqie)
-		a.fqSearch(q)
-	case hub.Live:
-		a.switchMainMode(modeLive)
-		a.liveHubSearchNative(q)
-	case hub.Ximalaya:
-		a.switchMainMode(modeXimalaya)
-		a.xmSearch(q)
-	default:
-		if m, ok := a.lookupPluginManifest(string(src)); ok {
-			a.switchMainMode(pluginMode(m.ID))
-			a.pluginSearch(m.ID, q)
-			return
-		}
+	case hub.Douyin, "":
 		a.switchMainMode(modeDouyin)
 		a.query = q
 		a.search(q)
@@ -1417,54 +1138,24 @@ const (
 )
 
 func hubPortrait(src hub.Source) bool {
-	if _, ok := knownPluginManifest(string(src)); ok {
-		return true
-	}
-	return src == hub.Douyin || src == hub.TikTok || src == hub.Hongguo || src == hub.Renren || src == hub.TVBox || src == hub.Dongpian || src == hub.Fanqie || src == hub.Ximalaya
+	return src == hub.Douyin || src == hub.TikTok
 }
 
-func (a *app) hubPortrait(src hub.Source) bool {
-	if _, ok := a.lookupPluginManifest(string(src)); ok {
-		return true
-	}
-	return hubPortrait(src)
-}
+func (a *app) hubPortrait(src hub.Source) bool { return hubPortrait(src) }
 
 func hubSourceColor(src hub.Source) ui.Color {
-	if m, ok := knownPluginManifest(string(src)); ok {
-		return parsePluginAccent(m.EffectiveAccent())
-	}
 	switch src {
-	case hub.Hongguo:
-		return hongguoAccent
 	case hub.TikTok:
 		return ui.Hex("#00c4bd")
 	case hub.Bili:
 		return biliAccent
 	case hub.YouTube:
 		return youtubeAccent
-	case hub.Renren:
-		return renrenAccent
-	case hub.TVBox:
-		return tvboxAccent
-	case hub.Fanqie:
-		return fanqieAccent
-	case hub.Live:
-		return liveAccent
-	case hub.Ximalaya:
-		return ximalayaAccent
-	case hub.Dongpian:
-		return defaultPluginAccent
 	}
 	return douyinAccent
 }
 
-func (a *app) hubSourceColor(src hub.Source) ui.Color {
-	if m, ok := a.lookupPluginManifest(string(src)); ok {
-		return parsePluginAccent(m.EffectiveAccent())
-	}
-	return hubSourceColor(src)
-}
+func (a *app) hubSourceColor(src hub.Source) ui.Color { return hubSourceColor(src) }
 
 func (a *app) hubSourceDot(c *ui.Context, src hub.Source) {
 	ui.Box(c).Width(7).Height(7).Radius(3.5).Shrink(0).Background(a.hubSourceColor(src))
@@ -1514,9 +1205,6 @@ func (a *app) hubRow(c *ui.Context, key string, it hub.Item, when string, onForg
 						meta += " · " + sub
 					}
 					ui.Text(c, tl(meta)).FontSize(12).TextColor(pal.muted).SingleLine().Shrink(1).MinWidth(0)
-					if !a.hubSourceReady(it.Source) {
-						ui.Text(c, tl("插件未启用")).FontSize(12).TextColor(pal.faint).SingleLine().Shrink(0)
-					}
 				})
 				p := hubProgressText(it)
 				if p == "" && when == "" {
@@ -1608,18 +1296,16 @@ func (a *app) hubThumb(c *ui.Context, it hub.Item) {
 				ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Cover).Transition(coverFadeFor(bmp))
 			}
 		}
-		if it.Source != hub.Fanqie {
-			if it.Live {
-				liveBadge(c)
-			} else if it.Duration > 0 {
-				ui.Row(c).Absolute().Bottom(6).Right(6).Height(17).PaddingX(5).Radius(5).
-					AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.6)).Children(func() {
-					ui.Text(c, tl(clock(it.Duration))).FontSize(10.5).TextColor(ui.RGBA(255, 255, 255, 0.92))
-				})
-			}
-			if it.Progress > 0 && it.Duration > 0 && !it.Live {
-				a.watchBar(c, watchedFrac(it, 0), a.hubSourceColor(it.Source))
-			}
+		if it.Live {
+			liveBadge(c)
+		} else if it.Duration > 0 {
+			ui.Row(c).Absolute().Bottom(6).Right(6).Height(17).PaddingX(5).Radius(5).
+				AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.6)).Children(func() {
+				ui.Text(c, tl(clock(it.Duration))).FontSize(10.5).TextColor(ui.RGBA(255, 255, 255, 0.92))
+			})
+		}
+		if it.Progress > 0 && it.Duration > 0 && !it.Live {
+			a.watchBar(c, watchedFrac(it, 0), a.hubSourceColor(it.Source))
 		}
 	})
 }
@@ -1646,34 +1332,19 @@ func hubItemSub(it hub.Item) string {
 	if episode != "" {
 		parts = append(parts, episode)
 	} else if it.Episode > 0 && it.ContentKind != "movie" {
-		if it.Source == hub.Fanqie || it.Source == hub.Weread {
-			parts = append(parts, fmt.Sprintf("第 %d 章", it.Episode))
-		} else {
-			parts = append(parts, fmt.Sprintf("第 %d 集", it.Episode))
-		}
+		parts = append(parts, fmt.Sprintf("第 %d 集", it.Episode))
 	}
 	return strings.Join(parts, " · ")
 }
 
-// hubItemEpisode is an entry's author and, when its season is known, its
-// episode: Episode alone counts from 1 in every season. Earlier versions kept
-// that episode in Author.
+// hubItemEpisode is an entry's author and, when one was recorded, its
+// episode title.
 func hubItemEpisode(it hub.Item) (author, episode string) {
-	author = strings.TrimSpace(it.Author)
-	if e, ok := plugin.ParseEpisodeRef(author); ok && e.Season != plugin.NoSeason {
-		author, episode = "", e.String()
-	}
-	if e, ok := plugin.ParseEpisodeRef(it.EpisodeTitle); ok && e.Season != plugin.NoSeason {
-		episode = e.String()
-	}
-	return author, episode
+	return strings.TrimSpace(it.Author), strings.TrimSpace(it.EpisodeTitle)
 }
 
 // hubProgressText says how far an entry was watched, as B站's history does.
 func hubProgressText(it hub.Item) string {
-	if it.Source == hub.Fanqie {
-		return ""
-	}
 	switch {
 	case it.Live:
 		return "直播"

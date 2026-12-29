@@ -17,12 +17,10 @@ import (
 
 	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/hg"
 	"douyin/internal/media"
-	"douyin/internal/tvbox"
 )
 
-// 外部播放器 (#185) hands 红果's episode to a player that upscales and
+// 外部播放器 (#185) hands an episode to a player that upscales and
 // interpolates on its own: mpv with NVIDIA's RTX Video Super Resolution
 // (d3d11vpp), Anime4K's shaders or SVP, PotPlayer, IINA, VLC. The built-in
 // player can do neither: on Windows Media Foundation converts each decoded
@@ -33,13 +31,13 @@ type extPlayback struct {
 	id, path, args string // kept in the settings: the player chosen, one picked by hand, its options
 	enhance        extEnhance
 	localDefault   bool // open 本地 videos directly in the external player (#1311)
-	players        []tvbox.ExternalPlayer
+	players        []externalPlayer
 	scanned        bool
 	argsBox        ui.Handle
 	picking        bool
 	release        func() // the loopback proxy the last episode handed over plays through
 	handing        bool   // a handoff is getting its stream ready: another click waits for it
-	launch         func(tvbox.ExternalPlayer, string, []string) error
+	launch         func(externalPlayer, string, []string) error
 }
 
 // extEnhance configures composable TV-style picture enhancements for external
@@ -206,19 +204,19 @@ func splitArgs(s string) []string {
 }
 
 // extPlayers are the players found on this computer, looked for once.
-func (a *app) extPlayers() []tvbox.ExternalPlayer {
+func (a *app) extPlayers() []externalPlayer {
 	if !a.ext.scanned {
-		a.ext.players, a.ext.scanned = tvbox.DetectExternalPlayers(a.ext.path), true
+		a.ext.players, a.ext.scanned = detectExternalPlayers(a.ext.path), true
 	}
 	return a.ext.players
 }
 
 // extPlayer is the player 外部播放 opens, with its options: the one chosen,
 // else the first found.
-func (a *app) extPlayer() (tvbox.ExternalPlayer, bool) {
+func (a *app) extPlayer() (externalPlayer, bool) {
 	ps := a.extPlayers()
 	if len(ps) == 0 {
-		return tvbox.ExternalPlayer{}, false
+		return externalPlayer{}, false
 	}
 	p := ps[0]
 	for _, q := range ps {
@@ -227,7 +225,7 @@ func (a *app) extPlayer() (tvbox.ExternalPlayer, bool) {
 		}
 	}
 	var args []string
-	if p.Kind() == "mpv" {
+	if p.kind() == "mpv" {
 		args = append(args, composeExtEnhanceArgs(runtime.GOOS, a.ext.enhance)...)
 	}
 	p.Args = append(args, splitArgs(a.ext.args)...)
@@ -282,7 +280,7 @@ const extHandoffTimeout = 60 * time.Second
 // extHandoff, 外部播放, opens s in the external player where the built-in one
 // got to, pausing it with pause. The stream reaches the player through the
 // loopback proxy as the built-in one gets it: its headers, the app's proxy,
-// 红果's decryption, DASH and SABR tracks put together. The route of the
+// DASH and SABR tracks put together. The route of the
 // stream handed over before is let go once this one opens.
 func (a *app) extHandoff(s extStream, pause func()) {
 	if a.ext.handing {
@@ -290,16 +288,16 @@ func (a *app) extHandoff(s extStream, pause func()) {
 	}
 	player, ok := a.extPlayer()
 	if !ok {
-		a.toast = "没找到 mpv、PotPlayer、IINA 或 VLC：在 设置 → 通用 里点「选择程序」指定"
+		a.toast = "没找到 mpv、PotPlayer 或 VLC：在 设置 → 通用 里点「选择程序」指定"
 		return
 	}
-	if !s.live && (s.playlist == nil || player.Kind() == "potplayer") {
-		player.Args = append(extStartAt(player.Kind(), s.at), player.Args...)
+	if !s.live && (s.playlist == nil || player.kind() == "potplayer") {
+		player.Args = append(extStartAt(player.kind(), s.at), player.Args...)
 	}
 	pause()
 	launch := a.launchExternalPlayer
 	if launch == nil {
-		launch = tvbox.LaunchExternalPlayer
+		launch = launchExternalPlayer
 	}
 	expose := a.exposeStream
 	if expose == nil {
@@ -324,10 +322,10 @@ func (a *app) extHandoff(s extStream, pause func()) {
 				}
 				return expose(ctx, ep.url, ep.opts, true)
 			})
-			switch player.Kind() {
+			switch player.kind() {
 			case "mpv":
 				u = urls.Current
-				player.MPVPlaylist = &tvbox.MPVPlaylist{Before: urls.Before, After: urls.After, Index: list.start, StartSec: int(s.at / time.Second)}
+				player.mpvPlaylist = &mpvPlaylist{Before: urls.Before, After: urls.After, Index: list.start, StartSec: int(s.at / time.Second)}
 			case "potplayer":
 				// PotPlayer drops /seek for a playlist, and plays nothing when it
 				// cannot read one: the episode goes first, on its own (#1401).
@@ -399,18 +397,14 @@ func cleanExtArg(s string) string {
 }
 
 // buildLocalExtCommand constructs the executable and argv to open a local file
-// path directly in pl without an HTTP loopback proxy, so PotPlayer, mpv, IINA,
-// and VLC auto-load sibling .srt/.ass subtitles in the same folder (#1311).
-func buildLocalExtCommand(pl tvbox.ExternalPlayer, filePath string, extraArgs []string) (string, []string, error) {
+// path directly in pl without an HTTP loopback proxy, so PotPlayer, mpv and VLC auto-load sibling .srt/.ass subtitles in the same folder (#1311).
+func buildLocalExtCommand(pl externalPlayer, filePath string, extraArgs []string) (string, []string, error) {
 	if strings.TrimSpace(pl.Path) == "" {
-		return "", nil, tvbox.ErrNoExternalPlayer
+		return "", nil, errNoExternalPlayer
 	}
 	filePath = strings.TrimSpace(filePath)
 	if filePath == "" || strings.ContainsAny(filePath, "\r\n\x00") {
 		return "", nil, fmt.Errorf("invalid local video path")
-	}
-	if strings.HasSuffix(strings.TrimRight(pl.Path, "/"), ".app") {
-		return "open", []string{"-a", pl.Path, filePath}, nil
 	}
 	var opts []string
 	for _, arg := range extraArgs {
@@ -418,7 +412,7 @@ func buildLocalExtCommand(pl tvbox.ExternalPlayer, filePath string, extraArgs []
 			opts = append(opts, arg)
 		}
 	}
-	switch pl.Kind() {
+	switch pl.kind() {
 	case "mpv", "vlc":
 		return pl.Path, append(opts, "--", filePath), nil
 	case "potplayer":
@@ -428,7 +422,7 @@ func buildLocalExtCommand(pl tvbox.ExternalPlayer, filePath string, extraArgs []
 	}
 }
 
-func launchLocalExternalPlayer(pl tvbox.ExternalPlayer, filePath string, extraArgs []string) error {
+func launchLocalExternalPlayer(pl externalPlayer, filePath string, extraArgs []string) error {
 	bin, args, err := buildLocalExtCommand(pl, filePath, extraArgs)
 	if err != nil {
 		return err
@@ -553,66 +547,7 @@ func (a *app) dyHandoff() {
 	})
 }
 
-func hgExternalStream(pb hg.Playback, quality string, client *http.Client) (extStream, error) {
-	var key []byte
-	if pb.Protected {
-		var err error
-		if key, err = hg.DecodeKeyHex(pb.KeyHex); err != nil {
-			return extStream{}, fmt.Errorf("这一集的密钥读不出来：%s", err)
-		}
-	}
-	cands := hgCandidates(pb, quality, key)
-	if len(cands) == 0 {
-		return extStream{}, fmt.Errorf("这一集还没有播放地址，等它开始播放后再试")
-	}
-	cand := cands[0]
-	s := extStream{url: cand.url, opts: media.StreamOptions{Client: client, DASH: cand.dash}}
-	if cand.dash == nil {
-		s.opts.DecryptKey = key
-	}
-	return s, nil
-}
 
-func (a *app) hgHandoff() {
-	h := a.hg
-	if h == nil || h.svc == nil || h.player == nil {
-		return
-	}
-	hp, svc := h.player, h.svc
-	pb, quality, start := hp.pb, hp.quality, hp.epIdx
-	s, err := hgExternalStream(pb, quality, svc.MediaClient())
-	if err != nil {
-		a.toast = err.Error()
-		return
-	}
-	s.title, s.at = hp.series.Title, hp.at()
-	if _, ok := hp.currentEpisode(); ok {
-		s.title += fmt.Sprintf(" 第%d集", hp.episodeNumber(start))
-		if len(hp.episodes) > 1 {
-			// The external player can keep running after the built-in one changes series.
-			eps := slices.Clone(hp.episodes)
-			titles := make([]string, len(eps))
-			for i := range eps {
-				titles[i] = fmt.Sprintf("%s 第%d集", hp.series.Title, hp.episodeNumber(i))
-			}
-			s.playlist = &extPlaylist{titles: titles, start: start, resolve: func(ctx context.Context, i int) (extStream, error) {
-				if i == start && !hg.IsExpired(pb, time.Now()) {
-					return hgExternalStream(pb, quality, svc.MediaClient())
-				}
-				ep, err := svc.ResolvePlayback(ctx, eps[i].ID)
-				if err != nil {
-					return extStream{}, err
-				}
-				return hgExternalStream(ep, quality, svc.MediaClient())
-			}}
-		}
-	}
-	a.extHandoff(s, func() {
-		if !hp.paused {
-			a.hgTogglePlay() // pauses, keeping where it got to
-		}
-	})
-}
 
 // biliHDRSource is a B 站 service whose built-in player shows SDR only
 // (Windows: MyGo draws video as 8-bit BGRA, so PQ HDR plays at half its
@@ -737,35 +672,6 @@ func (a *app) ytHandoff() {
 	})
 }
 
-// rrHandoff hands the 人人 episode, or the trailer, over at the address it plays.
-func (a *app) rrHandoff() {
-	r := a.rr
-	if r == nil || r.svc == nil || r.player == nil {
-		return
-	}
-	rp := r.player
-	if rp.pl.vp == nil || strings.TrimSpace(rp.pb.URL) == "" {
-		a.toast = "视频还没开始播放，等它开始播放后再试"
-		return
-	}
-	s := extStream{
-		url:   rp.pb.URL,
-		opts:  media.StreamOptions{Headers: rrPlayerMergeHeaders(r.svc.MediaHeaders(), rp.pb.Headers), Client: r.svc.MediaClient()},
-		title: rp.drama.Title,
-		at:    rp.at(),
-	}
-	switch {
-	case rp.playingTrailer:
-		s.title = strings.TrimSpace(s.title + " " + rp.trailerTitle)
-	case rp.currentEpisodeNo() > 0 && len(rp.detail.Episodes) > 1:
-		s.title += fmt.Sprintf(" 第%d集", rp.currentEpisodeNo())
-	}
-	a.extHandoff(s, func() {
-		if !rp.paused {
-			a.rrTogglePlay()
-		}
-	})
-}
 
 // extPlayerButton is a player bar's 外部播放, which handoff carries out.
 func (a *app) extPlayerButton(c *ui.Context, key string, handoff func()) {
@@ -779,13 +685,13 @@ func (a *app) extPlayerButton(c *ui.Context, key string, handoff func()) {
 }
 
 // extPlayerRow is the unified 外部播放器 row in 设置 → 通用, shared by 抖音, TikTok,
-// 红果, B 站, YouTube, 人人 and MyTV. 清空 drops a program picked by hand (#332),
+// the four platforms. 清空 drops a program picked by hand (#332),
 // back to the first player found.
 func (a *app) extPlayerRow(c *ui.Context, row func(string, string, func())) {
 	ps := a.extPlayers()
-	note := "抖音、TikTok、红果、B 站、YouTube、人人与 MyTV 的「外部播放」共用"
+	note := "抖音、TikTok、B 站与 YouTube 的「外部播放」共用"
 	if len(ps) == 0 {
-		note = "没找到 mpv、PotPlayer、IINA 或 VLC，点「选择程序」手动指定"
+		note = "没找到 mpv、PotPlayer 或 VLC，点「选择程序」手动指定"
 	}
 	row("外部播放器", note, func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -872,18 +778,10 @@ func extChoiceID(choices []extEnhanceChoice, label string) string {
 }
 
 // extPlayerAdvRows renders the collapsible 外部播放器高级选项 rows in 设置 → 播放与弹幕:
-// MyTV default-external toggle, composable mpv TV enhancements (super
+// composable mpv TV enhancements (super
 // resolution, picture enhancement, 60/90/120fps / SVP 4 interpolation),
 // launch arguments, and quick-fill mpv presets.
 func (a *app) extPlayerAdvRows(c *ui.Context, row func(string, string, func()), seg func(key, label, cur string, opts []string, set func(string))) {
-	if a.tv != nil {
-		row("MyTV 默认使用外部播放器打开", "点播影片选集后直接交给外部播放器，直播频道不受影响", func() {
-			on := a.tv.state.DefaultExternalPlayer
-			if ui.Switch(c.Key("tv-set-ext-default"), &on).Label(tl("默认使用外部播放器打开开关")).Changed() {
-				a.tvToggleDefaultExternal()
-			}
-		})
-	}
 	row("本地视频默认使用外部播放器打开", "在本地页点击视频卡片或「开始刷播」时直接交给外部播放器，不再先启动内置播放", func() {
 		on := a.ext.localDefault
 		if ui.Switch(c.Key("local-set-ext-default"), &on).Label(tl("本地视频默认使用外部播放器打开开关")).Changed() {
@@ -943,7 +841,7 @@ func (a *app) extPick() {
 			if err != nil || len(paths) == 0 {
 				return
 			}
-			a.ext.path, a.ext.id, a.ext.scanned = paths[0], tvbox.CustomPlayerID, false
+			a.ext.path, a.ext.id, a.ext.scanned = paths[0], customPlayerID, false
 		})
 	}()
 }

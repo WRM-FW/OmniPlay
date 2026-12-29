@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -11,6 +12,21 @@ import (
 
 	"github.com/egoist/mygo/ui"
 )
+
+// newQuickPanelApp is an app with its settings in a temp file.
+func newQuickPanelApp(t *testing.T, settings string) *app {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(file, []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := newBrowserChromeTestApp()
+	stubOfflineServices(a)
+	a.loadSettings(file)
+	a.openHubLog()
+	t.Cleanup(func() { stopSettingsSave(a) })
+	return a
+}
 
 // quickPanelRows are the channels 快速打开频道 shows, from the top down.
 func quickPanelRows(a *app, tt *ui.Tester) []string {
@@ -33,17 +49,18 @@ func quickPanelRows(a *app, tt *ui.Tester) []string {
 	return names
 }
 
-// A right click on +, along the top or in the sidebar, offers the five
-// channels most used, and every other one under 更多频道; a click opens one in
-// a new tab. A pinned channel stays in front, through a restart too (#1346).
+// A right click on +, along the top or in the sidebar, offers OmniPlay's
+// five modes, the most used first; a click opens one in a new tab. A pinned
+// channel stays in front, through a restart too (#1346). History from a
+// removed source counts for nobody, and a hidden mode is not offered.
 func TestBrowserQuickPanel1346(t *testing.T) {
 	t.Parallel()
 	for _, layout := range []browserTabLayout{browserTabsTop, browserTabsSide} {
 		t.Run(string(layout), func(t *testing.T) {
-			a := newQuickPluginApp(t, `{"browserMode":true,"browserTabLayout":"`+string(layout)+`","hiddenModes":["renren"],"channelUses":{"zhihu":3}}`)
+			a := newQuickPanelApp(t, `{"browserMode":true,"browserTabLayout":"`+string(layout)+`","hiddenModes":["tiktok"],"channelUses":{"youtube":3}}`)
 			for i := range 4 {
 				a.hub.Record(hub.Item{Source: hub.Bili, ID: fmt.Sprint("BV", i), Title: "视频"})
-				a.hub.Record(hub.Item{Source: "gone", ID: fmt.Sprint(i), Title: "已卸载插件的视频"})
+				a.hub.Record(hub.Item{Source: "hongguo", ID: fmt.Sprint(i), Title: "已移除模式的视频"})
 			}
 			a.hub.Record(hub.Item{Source: hub.YouTube, ID: "yt", Title: "视频"})
 			tt := newTester(a)
@@ -64,21 +81,17 @@ func TestBrowserQuickPanel1346(t *testing.T) {
 			}
 
 			open()
-			if got, want := quickPanelRows(a, tt), []string{"B站", "知乎", "YouTube", "抖音", "红果"}; !slices.Equal(got, want) {
+			if got, want := quickPanelRows(a, tt), []string{"哔哩哔哩", "YouTube", "主页", "抖音"}; !slices.Equal(got, want) {
 				t.Fatalf("channels %q, want %q", got, want)
 			}
-			click("更多频道")
-			if got := quickPanelRows(a, tt); len(got) != len(a.quickChannels()) || !slices.Contains(got, "漫画") || slices.Contains(got, "人人") {
-				t.Fatalf("更多频道 shows %q", got)
-			}
-			click("把漫画固定在前面")
-			if got := quickPanelRows(a, tt); got[0] != "漫画" || got[1] != "B站" {
-				t.Fatalf("with 漫画 pinned: %q", got)
+			click("把抖音固定在前面")
+			if got := quickPanelRows(a, tt); got[0] != "抖音" || got[1] != "哔哩哔哩" {
+				t.Fatalf("with 抖音 pinned: %q", got)
 			}
 			n := len(a.browser.tabs)
-			click("在新标签页打开知乎")
-			if cur := a.browserActiveTab(); len(a.browser.tabs) != n+1 || cur.pluginID != "zhihu" || len(quickPanelRows(a, tt)) != 0 {
-				t.Fatalf("%d tabs, active %+v, panel %q; want 知乎 in a new tab and no panel", len(a.browser.tabs), cur, quickPanelRows(a, tt))
+			click("在新标签页打开YouTube")
+			if cur := a.browserActiveTab(); len(a.browser.tabs) != n+1 || cur.mode != modeYouTube || len(quickPanelRows(a, tt)) != 0 {
+				t.Fatalf("%d tabs, active %+v, panel %q; want YouTube in a new tab and no panel", len(a.browser.tabs), cur, quickPanelRows(a, tt))
 			}
 			click("新建标签页") // the left button
 			if !a.browserActiveIsNewTab() || len(quickPanelRows(a, tt)) != 0 {
@@ -98,17 +111,11 @@ func TestBrowserQuickPanel1346(t *testing.T) {
 				t.Fatalf("a click outside left %q", got)
 			}
 
+			// YouTube opened once above: 3 counted + 1 in history + 1 open = 5,
+			// ahead of 哔哩哔哩's 4, behind the pin.
 			open()
-			click("在新标签页打开知乎") // 5 to B站's 4 by now
-			a.incognito = true
-			for range 2 { // these do not count
-				open()
-				click("在新标签页打开B站")
-			}
-			a.incognito = false
-			open()
-			if got := quickPanelRows(a, tt); got[1] != "知乎" || got[2] != "B站" {
-				t.Fatalf("with 知乎 opened once more: %q", got)
+			if got := quickPanelRows(a, tt); got[0] != "抖音" || got[1] != "YouTube" || got[2] != "哔哩哔哩" {
+				t.Fatalf("with YouTube opened once more: %q", got)
 			}
 			tt.Key(0, ui.KeyEscape)
 			tt.Frame()
@@ -119,12 +126,12 @@ func TestBrowserQuickPanel1346(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			a = newQuickPluginApp(t, string(saved))
+			a = newQuickPanelApp(t, string(saved))
 			tt = newTester(a)
 			tt.Frame()
 			open()
-			if got := quickPanelRows(a, tt); len(got) != quickChannelCount || got[0] != "漫画" || got[1] != "知乎" {
-				t.Fatalf("after a restart: %q, want 漫画 in front, then 知乎", got)
+			if got := quickPanelRows(a, tt); len(got) != 4 || got[0] != "抖音" || got[1] != "YouTube" {
+				t.Fatalf("after a restart: %q, want 抖音 in front, then YouTube", got)
 			}
 		})
 	}
@@ -135,7 +142,7 @@ func TestBrowserQuickPanel1346(t *testing.T) {
 func TestBrowserQuickPanelStaysInside1346(t *testing.T) {
 	t.Parallel()
 	for _, layout := range []browserTabLayout{browserTabsTop, browserTabsSide} {
-		a := newQuickPluginApp(t, `{"browserMode":true,"browserTabLayout":"`+string(layout)+`"}`)
+		a := newQuickPanelApp(t, `{"browserMode":true,"browserTabLayout":"`+string(layout)+`"}`)
 		for range 30 {
 			a.openModeBrowserTab(modeBili, true)
 		}
@@ -153,15 +160,11 @@ func TestBrowserQuickPanelStaysInside1346(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if err := tt.Click("更多频道"); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
 		if r, ok := tt.Find("快速打开频道"); !ok || r.X < edge || r.Y < edge || r.X+r.W > w-edge || r.Y+r.H > h-edge {
 			t.Fatalf("%s: panel at %+v in %dx%d", layout, r, w, h)
 		}
-		if _, ok := tt.Find("收起"); !ok {
-			t.Fatalf("%s: no 收起 in the panel", layout)
+		if got := quickPanelRows(a, tt); len(got) != len(a.quickChannels()) {
+			t.Fatalf("%s: panel shows %q, want all five modes", layout, got)
 		}
 	}
 }

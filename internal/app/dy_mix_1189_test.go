@@ -8,9 +8,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
 	"douyin/internal/hub"
 )

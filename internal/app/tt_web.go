@@ -9,9 +9,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo"
-
 	"douyin/internal/dy"
 	"douyin/internal/tiktok"
 )

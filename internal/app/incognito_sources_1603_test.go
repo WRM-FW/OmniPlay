@@ -3,10 +3,7 @@ package app
 import (
 	"slices"
 	"testing"
-	"time"
-
 	"douyin/internal/hub"
-	"douyin/internal/plugin"
 )
 
 func timelineIDs(a *app) []string {
@@ -85,27 +82,3 @@ func TestIncognitoPerPlatform(t *testing.T) {
 	}
 }
 
-// A plugin private on its own keeps nothing of a play in its 继续观看 either.
-func TestIncognitoPluginKeepsNoRecord(t *testing.T) {
-	env := newPluginTestEnv(t)
-	p := env.a.ensurePlugin("dongpian")
-	env.a.switchMode(p.mode())
-	play := func() {
-		t.Helper()
-		env.a.pluginOpenWorkAt(p, plugin.CatalogCard{ID: "av_fanren_s1", Title: "凡人修仙传"}, "tok_av_fanren_s1_3", 3, "bytevod-lv5", 50*time.Second)
-		env.wait(t, "playing", func() bool { return p.player != nil && p.player.pl.vp != nil && !p.player.loading })
-		env.lastVideo().setPos(66 * time.Second)
-		env.a.pluginCheckpointFor(p, true)
-		env.a.pluginStopPlayerFor(p)
-	}
-	env.a.setIncognitoFor(p.hubSource(), true)
-	play()
-	if e, ok := p.hist.Get("av_fanren_s1"); ok {
-		t.Fatalf("继续观看 has %+v", e)
-	}
-	env.a.setIncognitoFor(p.hubSource(), false)
-	play()
-	if _, ok := p.hist.Get("av_fanren_s1"); !ok || len(timelineIDs(env.a)) != 1 {
-		t.Fatalf("a play is not recorded again: %v %q", ok, timelineIDs(env.a))
-	}
-}

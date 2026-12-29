@@ -12,9 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
-	livepkg "douyin/internal/live"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -440,53 +438,6 @@ func TestBlurKeepLive(t *testing.T) {
 	a.cameBack()
 	if a.paused {
 		t.Fatal("regular video did not resume")
-	}
-}
-
-func TestBlurKeepLivePlayers(t *testing.T) {
-	t.Parallel()
-	for _, mode := range []appMode{modeLive, modeBili, modeYouTube, modeTVBox, modePlugin} {
-		a := &app{mode: mode, blurAction: blurPause, blurKeepLive: true}
-		vp := &fakeLiveVideoPlayer{playing: true, muted: true}
-		pl := players{vp: vp}
-		switch mode {
-		case modeLive:
-			a.ml = &liveApp{}
-			a.ml.cells[0] = &liveCell{platform: livepkg.PlatformTwitch, roomID: "room", pl: pl}
-		case modeBili:
-			a.bili = &biliApp{stack: []*biliPage{{kind: biliPageLive}}, live: &biliLivePlayer{pl: pl}}
-		case modeYouTube:
-			a.yt = &ytApp{stack: []*ytPage{{kind: ytPagePlayer}}, player: &ytPlayer{pl: pl}}
-			a.yt.player.video.IsLive = true
-		case modeTVBox:
-			a.tv = &tvApp{stack: []*tvPage{{kind: tvPageLive}}, player: &tvPlayer{pl: pl, live: true}}
-		case modePlugin:
-			p := &pluginApp{stack: []*pluginPage{{kind: pluginPagePlayer}}, player: &pluginPlayer{pl: pl}}
-			p.player.stream.URLKind = "live_hls"
-			a.plugins = map[string]*pluginApp{a.resolvePluginID(mode): p}
-		}
-		if a.playToggle() == nil {
-			t.Fatalf("%v has no active player", mode)
-		}
-		a.leftApp()
-		if !vp.Playing() || !vp.isMuted() {
-			t.Fatalf("%v paused or unmuted", mode)
-		}
-		a.cameBack()
-	}
-}
-
-func TestBlurKeepLiveOpening(t *testing.T) {
-	t.Parallel()
-	a := &app{mode: modeLive, blurAction: blurPause, blurKeepLive: true}
-	pause := a.pauseOnStreamOpen()
-	a.leftApp()
-	if pause(true) || !pause(false) {
-		t.Fatal("only an opening live stream may keep playing")
-	}
-	a.pauseOnScreenLock()
-	if !pause(true) {
-		t.Fatal("screen lock must still pause live streams")
 	}
 }
 

@@ -11,9 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/dy"
 )
 
@@ -109,7 +107,7 @@ func saveCover(name string, data []byte) (string, error) {
 	case "png", "webp", "gif":
 		ext = "." + format
 	default:
-		// Hongguo also serves HEIF. Keep ordinary images byte-for-byte.
+		// Some covers are HEIF. Keep ordinary images byte-for-byte.
 		img, decodeErr := decodeNativeImage(data, 8192)
 		if decodeErr != nil {
 			return "", errors.New("封面格式无效，请刷新后重试")

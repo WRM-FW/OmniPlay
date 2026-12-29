@@ -17,7 +17,6 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
-
 	"douyin/internal/dy"
 	"douyin/internal/tiktok"
 	"github.com/egoist/mygo"
@@ -168,9 +167,9 @@ func pruneDraftMentions(d *commentDraft) {
 	}
 }
 
-// hgEmojiAliases maps Hongguo / Fanqie danmaku emoji shortcodes that differ in
-// wording from Douyin's canonical emoji names onto the matching ByteDance icons.
-var hgEmojiAliases = map[string]string{
+// emojiAliases maps danmaku emoji shortcodes that differ in wording from
+// Douyin's canonical emoji names onto the matching ByteDance icons.
+var emojiAliases = map[string]string{
 	"[爱慕]":   "[色]",
 	"[哭]":    "[流泪]",
 	"[怒]":    "[发怒]",
@@ -216,7 +215,7 @@ var hgEmojiAliases = map[string]string{
 }
 
 func applyEmojiAliases(m map[string]string) {
-	for alias, canonical := range hgEmojiAliases {
+	for alias, canonical := range emojiAliases {
 		if m[alias] == "" {
 			if u := m[canonical]; u != "" {
 				m[alias] = u
@@ -237,7 +236,7 @@ func (a *app) ensureEmojis() {
 			if err != nil {
 				return
 			}
-			m := make(map[string]string, len(list)+len(hgEmojiAliases))
+			m := make(map[string]string, len(list)+len(emojiAliases))
 			for _, e := range list {
 				m[e.Name] = e.URL
 			}

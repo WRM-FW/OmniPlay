@@ -3,7 +3,6 @@ package app
 import (
 	"strings"
 	"time"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -59,7 +58,6 @@ var browserTabVolumePresets = []browserVolumePreset{
 type browserSavedTab struct {
 	Kind        string  `json:"kind,omitempty"`
 	Mode        string  `json:"mode,omitempty"`
-	PluginID    string  `json:"pluginId,omitempty"`
 	Pinned      bool    `json:"pinned,omitempty"`
 	Muted       bool    `json:"muted,omitempty"`
 	VolumeScale float64 `json:"volumeScale,omitempty"`
@@ -81,12 +79,6 @@ type browserTabForwardEntry struct {
 	shortGridPaused bool
 	biliPage        *biliPage
 	ytPage          *ytPage
-	hgPage          *hgPage
-	fqPage          *fqPage
-	rrPage          *rrPage
-	tvPage          *tvPage
-	xmPage          *xmPage
-	pluginPage      *pluginPage
 }
 
 type browserTabPreviewInfo struct {
@@ -173,7 +165,6 @@ type browserTab struct {
 	id           uint64
 	kind         browserTabKind
 	mode         appMode
-	pluginID     string
 	pinned       bool
 	muted        bool
 	volumeScale  float64
@@ -194,13 +185,6 @@ type browserTab struct {
 	short  *shortTabSession
 	bili   *biliApp
 	yt     *ytApp
-	hg     *hgApp
-	fq     *fqApp
-	rr     *rrApp
-	tv     *tvApp
-	ml     *liveApp
-	xm     *xmApp
-	plugin *pluginApp
 }
 
 // browserWorkspace owns the desktop multi-tab browser mode state. When on is
@@ -300,13 +284,6 @@ type browserWorkspace struct {
 	// cache are reused across sibling tabs of the same platform.
 	sharedBili    *biliApp
 	sharedYT      *ytApp
-	sharedHG      *hgApp
-	sharedFQ      *fqApp
-	sharedRR      *rrApp
-	sharedTV      *tvApp
-	sharedML      *liveApp
-	sharedXM      *xmApp
-	sharedPlugins map[string]*pluginApp
 }
 
 func (a *app) browserLayout() browserTabLayout {
@@ -360,7 +337,7 @@ func (a *app) setBrowserTabVolumeScale(id uint64, scale float64) {
 	if t == nil {
 		return
 	}
-	if a.tabsOwnVolume() && !t.mixesCells() {
+	if a.tabsOwnVolume() {
 		t.volume, t.volumeSet, t.muted = scale, true, false
 		a.browserApplyTabVolume(t)
 		a.saveSettings()

@@ -16,9 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
-
 	"github.com/egoist/mygo"
-
 	"douyin/internal/atomicfile"
 	"douyin/internal/yt"
 )

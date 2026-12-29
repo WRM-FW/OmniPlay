@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -142,7 +141,7 @@ func TestWheelVolumeStep1000Setting(t *testing.T) {
 	if !tt.HasText("滚轮音量步进") {
 		t.Fatalf("no 滚轮音量步进 row: %q", tt.Texts())
 	}
-	tvClickScrolled(t, a, tt, "鼠标滚轮音量步进")
+	clickScrolledDrain(t, a, tt, "鼠标滚轮音量步进")
 	tt.Key(0, ui.KeyHome)
 	tt.Frame()
 	if a.wheelVolumeStep() != 1 || a.volumeStep() != 5 {

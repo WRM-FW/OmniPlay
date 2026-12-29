@@ -3,9 +3,7 @@ package app
 import (
 	"context"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 	"douyin/internal/media"
 )
@@ -22,6 +20,25 @@ func (b *biliApp) stopPreview() {
 		b.preview.player.releasePlayer()
 		b.preview.player = nil
 		b.preview = nil
+	}
+}
+
+// hoverAway reports whether the window is left: a pointer still over a cover
+// hovers it even then (#1627). WindowActive, once read, has a frame built as
+// the window is left and as the user comes back.
+func (a *app) hoverAway(c *ui.Context) bool {
+	return !c.WindowActive() || a.awayMainMin || a.awayMainOff || a.inTray || a.quitting
+}
+
+// leaveHoverPreviews stops what plays under the pointer as the main window is
+// left, which may build no more frames to stop it.
+func (a *app) leaveHoverPreviews() {
+	a.stopHoverPreview()
+	if a.bili != nil {
+		a.bili.stopPreview()
+	}
+	if a.gridPreview == gridPreviewHover {
+		a.setGridPreview(gridPreviewHover)
 	}
 }
 

@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -51,38 +50,6 @@ var docs = map[string][]docList{
 		{set: setLibrary, field: "bookmarks", key: []string{"src", "id"}, time: []string{"savedAt"}, created: true},
 		{set: setLibrary, field: "folders", key: []string{"id"}, time: []string{"createdAt"}, created: true},
 	},
-	"Douyin/tvbox/tvbox-history.json": {
-		{set: setHistory, key: []string{"siteKey", "vodId"}, time: []string{"updatedAt"}, newest: true},
-	},
-	"Douyin/tvbox/tvbox-favorites.json": {
-		{set: setLibrary, key: []string{"siteKey", "vodId"}, time: []string{"addedAt"}, created: true, newest: true},
-	},
-	"Douyin/tvbox/tvbox-state.json": {
-		{set: setLibrary, field: "subscriptions", key: []string{"url"}, time: []string{"addedAt"}, created: true, local: []string{"id", "updatedAt"},
-			here: func(url string) bool { return !strings.HasPrefix(url, "http") }},
-		{set: setLibrary, field: "libraries", key: []string{"username", "rootPath", "baseUrl"}, time: []string{"addedAt"}, created: true, local: []string{"id", "token"}},
-		{set: setLibrary, field: "skipRules"},
-	},
-	"Douyin/live-follows.json": {
-		{set: setLibrary, field: "channels", key: []string{"platform", "roomId"}, time: []string{"createdAt"}, created: true, local: []string{"id"}},
-		{set: setLibrary, field: "customGroups", plain: true},
-	},
-	"Douyin/fanqie/fanqie-shelf.json": {
-		{set: setLibrary, field: "items", key: []string{"source_id", "book_id"}, time: []string{"updated_at", "last_read_at", "local_read_at"},
-			local: []string{"cloud_progress", "has_update", "chapter_total", "score"}},
-		{set: setLibrary, field: "bookmarks", key: []string{"id"}, time: []string{"updated_at", "created_at"}},
-		{set: setLibrary, field: "video_favorites", key: []string{"series_id"}, time: []string{"updated_at", "collected_at"}},
-	},
-	"Douyin/ximalaya-subs.json": {
-		{set: setLibrary, key: []string{"id"}},
-	},
-	"Douyin/comic-shelf.json": {
-		{set: setLibrary, key: []string{"sourceKey", "comicId"}, time: []string{"updatedAt", "addedAt"},
-			local: []string{"hasUpdate", "latestUpdateTime", "totalChapters"}, newest: true},
-	},
-	"Douyin/comic-progress.json": {
-		{set: setLibrary, time: []string{"updatedAt"}},
-	},
 	// B 站's blacklist and 减少推荐 (#1678). An author known by name alone has
 	// mid 0, which names nobody elsewhere.
 	"Douyin/dislike-filter.json": {
@@ -92,21 +59,8 @@ var docs = map[string][]docList{
 	},
 }
 
-// pluginHistory is a plugin's plugin.HistoryStore. The hongguo and ximalaya
-// files named alike have no variant_id, so nothing of theirs is a row.
-var (
-	pluginHistoryPath = regexp.MustCompile(`^Douyin/[A-Za-z0-9._-]+-history\.json$`)
-	pluginHistory     = []docList{{set: setHistory, key: []string{"variant_id"}, time: []string{"updated_at"}, union: "watched"}}
-)
-
 func docLists(path string) []docList {
-	if l, ok := docs[path]; ok {
-		return l
-	}
-	if pluginHistoryPath.MatchString(path) {
-		return pluginHistory
-	}
-	return nil
+	return docs[path]
 }
 
 // listOf is the list a row's key belongs to, and the rest of the key.
@@ -133,8 +87,8 @@ func listKey(key string) string {
 }
 
 // DocSets are the watch history and the library, favourites, follows and
-// shelves, of the data files in profileDir, which a companion File's path has
-// as Douyin.
+// shelves, of the data files in profileDir, whose File paths have Douyin as
+// their first element.
 func DocSets(profileDir string, edit EditDoc) []Set {
 	return []Set{docSet(setHistory, profileDir, edit), docSet(setLibrary, profileDir, edit)}
 }

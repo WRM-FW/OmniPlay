@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"douyin/internal/bili"
 )
 
@@ -53,7 +52,7 @@ func TestBiliSponsorSkipsMutesOffersAndMovesOn(t *testing.T) {
 	if !tt.HasText("整片 · 品牌合作") {
 		t.Fatalf("no 整片 badge in %q", tt.Texts())
 	}
-	vp := &fakeHGVideoPlayer{playing: true, dur: dur}
+	vp := &fakeVideoPlayer{playing: true, dur: dur}
 	bp.pl = players{vp: vp}
 	tick := func(at time.Duration) {
 		t.Helper()

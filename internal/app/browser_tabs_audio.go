@@ -11,7 +11,7 @@ import (
 // browser_tabs_audio.go owns true simultaneous background playback ticks,
 // per-tab independent audio/mute, sleeping tabs, hover preview snapshots,
 // tab groups CRUD, per-tab back/forward/reload, window detachment, and
-// macOS Cmd+W close handling.
+// Ctrl+W close handling.
 
 // tickBackgroundTabs is browserTickBackgroundTabs, wired in init() to break
 // the package-var init cycle through keyActions.
@@ -157,85 +157,6 @@ func (a *app) browserApplyTabVolume(t *browserTab) {
 			y.player.applyVolume(gain, muted)
 		}
 
-	case modeHongguo:
-		h := t.hg
-		if active && a.hg != nil {
-			h = a.hg
-		}
-		if h != nil && h.player != nil {
-			h.player.applyVolume(gain, muted)
-		}
-
-	case modeRenren:
-		r := t.rr
-		if active && a.rr != nil {
-			r = a.rr
-		}
-		if r != nil && r.player != nil {
-			r.player.applyVolume(gain, muted)
-		}
-
-	case modeTVBox:
-		tv := t.tv
-		if active && a.tv != nil {
-			tv = a.tv
-		}
-		if tv != nil && tv.player != nil {
-			tv.player.applyVolume(gain, muted)
-		}
-
-	case modeLive:
-		l := t.ml
-		if active && a.ml != nil {
-			l = a.ml
-		}
-		if l != nil {
-			tabScale := browserTabVolumeScale(t)
-			for i, cell := range l.cells {
-				if cell == nil {
-					continue
-				}
-				cellMuted := muted || l.globalMuted || (l.soloSlot >= 0 && l.soloSlot != i) || cell.muted
-				cellGain := 0.0
-				if !cellMuted {
-					cellGain = tabScale * max(0, min(liveMaxVolume, cell.volume))
-				}
-				cell.applyVolume(cellGain, cellMuted)
-			}
-		}
-
-	case modeXimalaya:
-		x := t.xm
-		if active && a.xm != nil {
-			x = a.xm
-		}
-		if x != nil && x.player.audio != nil {
-			x.player.audio.SetLoudnessNorm(a.loudnessNorm)
-			x.player.audio.SetMuted(muted)
-			x.player.audio.SetVolume(gain)
-		}
-
-	case modeFanqie:
-		f := t.fq
-		if active && a.fq != nil {
-			f = a.fq
-		}
-		if f != nil && f.tts.engine != nil {
-			f.tts.engine.SetVolume(gain)
-		}
-
-	default:
-		if t.mode.isPlugin() {
-			p := t.plugin
-			if active {
-				if ap := a.activePlugin(); ap != nil {
-					p = ap
-				}
-			}
-			if p != nil && p.player != nil {
-				p.player.applyVolume(gain, muted)
-			}
-		}
 	}
 }
 
@@ -306,60 +227,6 @@ func (a *app) browserTickBackgroundTabs(now time.Time) {
 				yp.pictured = yp.pictured || yp.pl.vp != nil && yp.reload.played > 0
 				if muted && !yp.sponsor.muted {
 					a.browserApplyTabVolume(t) // the segment muted is over
-				}
-			}
-		case modeHongguo:
-			a.browserTickBackgroundHongguo(t, now)
-		case modeRenren:
-			if t.rr != nil && t.rr.player != nil {
-				rp := t.rr.player
-				tickVP(rp.pl.vp)
-				if !rp.paused && !rp.finished && seekSettled(&rp.seeking, rp.isSeeking) && rp.pl.vp != nil {
-					at := rp.at()
-					if rp.ended(at, rp.duration()) {
-						a.browserWithTab(t, func() { a.rrFinish(rp) })
-						break
-					}
-					rp.lastAt = at
-					rp.resume = at
-				}
-			}
-		case modeTVBox:
-			if t.tv != nil && t.tv.player != nil {
-				tp := t.tv.player
-				tickVP(tp.pl.vp)
-				if !tp.paused && !tp.finished && seekSettled(&tp.seeking, tp.isSeeking) && tp.pl.vp != nil {
-					at := tp.at()
-					if tp.ended(at, tp.duration()) {
-						a.browserWithTab(t, func() { a.tvFinish(tp) })
-						break
-					}
-					tp.lastAt = at
-					tp.resume = at
-				}
-			}
-		case modeLive:
-			if t.ml != nil && !t.ml.modeSuspended {
-				for _, cell := range t.ml.cells {
-					if cell != nil && !cell.paused {
-						tickVP(cell.pl.vp)
-					}
-				}
-			}
-		case modeXimalaya:
-			a.browserTickBackgroundXimalaya(t, now)
-		default:
-			if t.mode.isPlugin() && t.plugin != nil && t.plugin.player != nil {
-				pl := t.plugin.player
-				tickVP(pl.pl.vp)
-				if !pl.paused && !pl.finished && seekSettled(&pl.seeking, pl.isSeeking) && pl.pl.vp != nil {
-					at := pl.at()
-					if pl.ended(at, pl.duration()) {
-						a.browserWithTab(t, func() { a.pluginFinish(t.plugin, pl) })
-						break
-					}
-					pl.lastAt = at
-					pl.resume = at
 				}
 			}
 		}
@@ -462,101 +329,6 @@ func (a *app) browserTickBackgroundBili(t *browserTab) {
 	}
 }
 
-func (a *app) browserTickBackgroundHongguo(t *browserTab, now time.Time) {
-	if t == nil || t.hg == nil || t.hg.player == nil {
-		return
-	}
-	hp := t.hg.player
-	if sp, ok := hp.pl.vp.(*streamPlayer); ok {
-		sp.update()
-	}
-	if hp.paused || hp.finished || !seekSettled(&hp.seeking, hp.isSeeking) || hp.pl.vp == nil {
-		return
-	}
-	at := hp.at()
-	dur := hp.duration()
-	if hp.endedAt(at, dur, now) {
-		a.browserWithTab(t, func() {
-			donePos := dur
-			if donePos <= 0 {
-				donePos = at
-			}
-			hp.lastAt = donePos
-			hp.resume = donePos
-			a.hgCheckpoint(true)
-			hp.finished = true
-			hp.endStallSince = time.Time{}
-			if ep, ok := hp.currentEpisode(); ok && t.hg.hist != nil && hp.series.ID != "" {
-				if hp.epIdx+1 < len(hp.episodes) {
-					t.hg.hist.FinishEpisodeAsync(hp.series.ID, ep)
-				} else {
-					t.hg.hist.FinishSeriesAsync(hp.series.ID, ep)
-				}
-				t.hg.trackRev++
-			}
-			if hp.epIdx+1 < len(hp.episodes) {
-				nextIdx := hp.epIdx + 1
-				hp.releasePlayer()
-				a.hgPlayEpisode(nextIdx)
-				return
-			}
-			if ep, ok := hp.currentEpisode(); ok && hp.series.ID != "" && donePos > 0 {
-				a.hgRecordWatch(hp.series, ep, donePos, dur)
-				a.hgSyncProgress(hp.series, ep, donePos, dur, true)
-			}
-			if next, _, ok := hgNextSeason(hp.seasons, hp.series.ID); ok && !hp.feed && !next.IsUpcoming() && !a.hgNextSeasonOff {
-				a.hgPlayerSwitchSeason(next, true, nil, 0)
-				return
-			}
-			hp.paused = true
-			hp.pauseMedia()
-		})
-		a.browserApplyTabVolume(t)
-		return
-	}
-	hp.lastAt = at
-	hp.resume = at
-}
-
-func (a *app) browserTickBackgroundXimalaya(t *browserTab, now time.Time) {
-	if t == nil || t.xm == nil || !t.xm.player.active || t.xm.player.audio == nil {
-		return
-	}
-	pl := &t.xm.player
-	aud := pl.audio
-	if err := aud.Err(); err != nil && pl.errMsg == "" {
-		pl.errMsg = err.Error()
-	}
-	_ = pl.position()
-	dur := pl.duration()
-	if aud.Ended() && !pl.ended {
-		pl.ended = true
-		if dur > 0 {
-			pl.lastPos = dur
-		}
-		orig := a.xm
-		a.xm = t.xm
-		func() {
-			defer func() { a.xm = orig }()
-			a.xmCheckpoint(true)
-			a.xmStepTrack(1)
-		}()
-		a.browserApplyTabVolume(t)
-		return
-	}
-	if !pl.paused && aud.Playing() {
-		if pl.lastReportAt.IsZero() || now.Sub(pl.lastReportAt) >= xmCheckpointEvery {
-			pl.lastReportAt = now
-			orig := a.xm
-			a.xm = t.xm
-			func() {
-				defer func() { a.xm = orig }()
-				a.xmCheckpoint(false)
-			}()
-		}
-	}
-}
-
 // --- Clean Shutdown of Background Tabs ---
 
 // browserPrepareShutdown captures the current foreground tab into its
@@ -594,51 +366,6 @@ func (a *app) browserCheckpointBackgroundTab(t *browserTab) {
 			a.yt = t.yt
 			defer func() { a.yt = orig }()
 			a.ytCheckpoint()
-		}
-	case modeHongguo:
-		if t.hg != nil && t.hg.player != nil {
-			orig := a.hg
-			a.hg = t.hg
-			defer func() { a.hg = orig }()
-			a.hgCheckpoint(true)
-			if t.hg.hist != nil {
-				_ = t.hg.hist.Flush()
-			}
-		}
-	case modeFanqie:
-		if t.fq != nil {
-			orig := a.fq
-			a.fq = t.fq
-			defer func() { a.fq = orig }()
-			a.fqReaderCheckpoint()
-		}
-	case modeRenren:
-		if t.rr != nil && t.rr.player != nil {
-			orig := a.rr
-			a.rr = t.rr
-			defer func() { a.rr = orig }()
-			a.rrCheckpoint(true)
-		}
-	case modeTVBox:
-		if t.tv != nil && t.tv.player != nil {
-			orig := a.tv
-			a.tv = t.tv
-			defer func() { a.tv = orig }()
-			a.tvCheckpoint(true)
-			if t.tv.store != nil {
-				_ = t.tv.store.Flush()
-			}
-		}
-	case modeXimalaya:
-		if t.xm != nil && t.xm.player.active {
-			orig := a.xm
-			a.xm = t.xm
-			defer func() { a.xm = orig }()
-			a.xmCheckpoint(true)
-		}
-	default:
-		if t.mode.isPlugin() && t.plugin != nil {
-			a.pluginCheckpointFor(t.plugin, true)
 		}
 	}
 }
@@ -813,159 +540,6 @@ func (a *app) browserTabPreview(t *browserTab) browserTabPreviewInfo {
 			}
 		}
 
-	case modeHongguo:
-		h := t.hg
-		if active && a.hg != nil {
-			h = a.hg
-		}
-		if h != nil {
-			info.coverImg = h.img
-			if hp := h.player; hp != nil {
-				info.coverURL = hp.series.CoverURL
-				if dur := hp.duration(); dur > 0 {
-					info.hasProg = true
-					info.at = hp.at()
-					info.dur = dur
-				}
-				if hp.paused && !hp.finished {
-					hasPausedPlayer = true
-				}
-			} else if top := h.top(); top != nil {
-				info.coverURL = top.series.CoverURL
-			}
-		}
-
-	case modeFanqie:
-		f := t.fq
-		if active && a.fq != nil {
-			f = a.fq
-		}
-		if f != nil {
-			info.coverImg = f.img
-			if top := f.top(); top != nil && top.detail != nil {
-				if top.detail.detail != nil {
-					info.coverURL = top.detail.detail.CoverURL
-				}
-				info.coverURL = browserFirstNonEmpty(info.coverURL, top.detail.summary.CoverURL)
-			}
-			if f.tts.state.Active && f.tts.state.Paused {
-				hasPausedPlayer = true
-			}
-		}
-
-	case modeRenren:
-		r := t.rr
-		if active && a.rr != nil {
-			r = a.rr
-		}
-		if r != nil {
-			info.coverImg = r.img
-			if rp := r.player; rp != nil {
-				info.coverURL = browserFirstNonEmpty(rp.detail.Drama.CoverURL, rp.drama.CoverURL)
-				if dur := rp.duration(); dur > 0 {
-					info.hasProg = true
-					info.at = rp.at()
-					info.dur = dur
-				}
-				if rp.paused && !rp.finished {
-					hasPausedPlayer = true
-				}
-			}
-		}
-
-	case modeTVBox:
-		tv := t.tv
-		if active && a.tv != nil {
-			tv = a.tv
-		}
-		if tv != nil {
-			info.coverImg = tv.img
-			if tp := tv.player; tp != nil {
-				info.coverURL = browserFirstNonEmpty(tp.detail.Vod.CoverURL, tp.vod.CoverURL)
-				if !tp.live {
-					if dur := tp.duration(); dur > 0 {
-						info.hasProg = true
-						info.at = tp.at()
-						info.dur = dur
-					}
-				}
-				if tp.paused && !tp.finished {
-					hasPausedPlayer = true
-				}
-			}
-		}
-
-	case modeLive:
-		l := t.ml
-		if active && a.ml != nil {
-			l = a.ml
-		}
-		if l != nil {
-			info.coverImg = l.img
-			var pick *liveCell
-			if l.focusedSlot >= 0 && l.focusedSlot < len(l.cells) && l.cells[l.focusedSlot] != nil && l.cells[l.focusedSlot].hasRoom() {
-				pick = l.cells[l.focusedSlot]
-			} else {
-				for _, cell := range l.cells {
-					if cell != nil && cell.hasRoom() {
-						pick = cell
-						break
-					}
-				}
-			}
-			if pick != nil {
-				info.coverURL = pick.coverURL
-				if pick.paused {
-					hasPausedPlayer = true
-				}
-			}
-		}
-
-	case modeXimalaya:
-		x := t.xm
-		if active && a.xm != nil {
-			x = a.xm
-		}
-		if x != nil {
-			info.coverImg = x.img
-			if x.player.active {
-				info.coverURL = browserFirstNonEmpty(x.player.track.CoverURL, x.player.album.CoverURL)
-				if dur := x.player.duration(); dur > 0 {
-					info.hasProg = true
-					info.at = x.player.position()
-					info.dur = dur
-				}
-				if x.player.paused && !x.player.ended {
-					hasPausedPlayer = true
-				}
-			} else if top := x.top(); top != nil && top.detail != nil {
-				info.coverURL = top.detail.album.CoverURL
-			}
-		}
-
-	default:
-		if t.mode.isPlugin() {
-			p := t.plugin
-			if active {
-				if ap := a.activePlugin(); ap != nil {
-					p = ap
-				}
-			}
-			if p != nil {
-				info.coverImg = p.img
-				if pl := p.player; pl != nil {
-					info.coverURL = browserFirstNonEmpty(pl.detail.Card.PosterURL, pl.card.PosterURL, pl.card.BackdropURL)
-					if dur := pl.duration(); dur > 0 {
-						info.hasProg = true
-						info.at = pl.at()
-						info.dur = dur
-					}
-					if pl.paused && !pl.finished {
-						hasPausedPlayer = true
-					}
-				}
-			}
-		}
 	}
 
 	switch {
@@ -1172,46 +746,7 @@ func (a *app) browserTabCanGoBack(t *browserTab) bool {
 			y = a.yt
 		}
 		return y != nil && len(y.stack) > 0
-	case modeHongguo:
-		h := t.hg
-		if active && a.hg != nil {
-			h = a.hg
-		}
-		return h != nil && len(h.stack) > 0
-	case modeFanqie:
-		f := t.fq
-		if active && a.fq != nil {
-			f = a.fq
-		}
-		return f != nil && len(f.stack) > 0
-	case modeRenren:
-		r := t.rr
-		if active && a.rr != nil {
-			r = a.rr
-		}
-		return r != nil && len(r.stack) > 0
-	case modeTVBox:
-		tv := t.tv
-		if active && a.tv != nil {
-			tv = a.tv
-		}
-		return tv != nil && len(tv.stack) > 0
-	case modeXimalaya:
-		x := t.xm
-		if active && a.xm != nil {
-			x = a.xm
-		}
-		return x != nil && len(x.stack) > 0
 	default:
-		if t.mode.isPlugin() {
-			p := t.plugin
-			if active {
-				if ap := a.activePlugin(); ap != nil {
-					p = ap
-				}
-			}
-			return p != nil && len(p.stack) > 0
-		}
 		return false
 	}
 }
@@ -1274,62 +809,7 @@ func (a *app) browserTabGoBack() bool {
 		a.redraw()
 		return true
 
-	case modeHongguo:
-		if a.hg == nil || len(a.hg.stack) == 0 {
-			return false
-		}
-		browserPushForward(cur, browserTabForwardEntry{hgPage: a.hg.top()})
-		a.hgPop()
-		a.redraw()
-		return true
-
-	case modeFanqie:
-		if a.fq == nil || len(a.fq.stack) == 0 {
-			return false
-		}
-		browserPushForward(cur, browserTabForwardEntry{fqPage: a.fq.top()})
-		a.fqPop()
-		a.redraw()
-		return true
-
-	case modeRenren:
-		if a.rr == nil || len(a.rr.stack) == 0 {
-			return false
-		}
-		browserPushForward(cur, browserTabForwardEntry{rrPage: a.rr.top()})
-		a.rrPop()
-		a.redraw()
-		return true
-
-	case modeTVBox:
-		if a.tv == nil || len(a.tv.stack) == 0 {
-			return false
-		}
-		browserPushForward(cur, browserTabForwardEntry{tvPage: a.tv.top()})
-		a.tvPop()
-		a.redraw()
-		return true
-
-	case modeXimalaya:
-		if a.xm == nil || len(a.xm.stack) == 0 {
-			return false
-		}
-		browserPushForward(cur, browserTabForwardEntry{xmPage: a.xm.top()})
-		a.xmPop()
-		a.redraw()
-		return true
-
 	default:
-		if cur.mode.isPlugin() {
-			p := a.activePlugin()
-			if p == nil || len(p.stack) == 0 {
-				return false
-			}
-			browserPushForward(cur, browserTabForwardEntry{pluginPage: p.top()})
-			a.pluginPop()
-			a.redraw()
-			return true
-		}
 		return false
 	}
 }
@@ -1400,60 +880,7 @@ func (a *app) browserTabGoForward() bool {
 		a.redraw()
 		return true
 
-	case modeHongguo:
-		if a.hg == nil || entry.hgPage == nil {
-			return false
-		}
-		a.hg.stack = append(a.hg.stack, entry.hgPage)
-		a.hgEnsureActiveLoaded()
-		a.redraw()
-		return true
-
-	case modeFanqie:
-		if a.fq == nil || entry.fqPage == nil {
-			return false
-		}
-		a.fq.stack = append(a.fq.stack, entry.fqPage)
-		a.fqEnsureActiveLoaded()
-		a.redraw()
-		return true
-
-	case modeRenren:
-		if a.rr == nil || entry.rrPage == nil {
-			return false
-		}
-		a.rr.stack = append(a.rr.stack, entry.rrPage)
-		a.rrEnsureActiveLoaded()
-		a.redraw()
-		return true
-
-	case modeTVBox:
-		if a.tv == nil || entry.tvPage == nil {
-			return false
-		}
-		a.tv.stack = append(a.tv.stack, entry.tvPage)
-		a.tvEnsureActiveLoaded()
-		a.redraw()
-		return true
-
-	case modeXimalaya:
-		if a.xm == nil || entry.xmPage == nil {
-			return false
-		}
-		a.xm.stack = append(a.xm.stack, entry.xmPage)
-		a.xmEnsureActiveLoaded()
-		a.redraw()
-		return true
-
 	default:
-		if cur.mode.isPlugin() && entry.pluginPage != nil {
-			if p := a.activePlugin(); p != nil {
-				p.stack = append(p.stack, entry.pluginPage)
-				a.pluginEnsureActiveLoaded()
-				a.redraw()
-				return true
-			}
-		}
 		return false
 	}
 }
@@ -1467,52 +894,20 @@ func (a *app) browserReloadActiveTab() bool {
 		return false
 	}
 	switch cur.mode {
+	case modeHome:
+		a.homeEnsureLoaded()
 	case modeDouyin, modeTikTok:
 		a.refreshKey()
 	case modeBili:
 		a.biliRefreshKey()
 	case modeYouTube:
 		a.ytRefreshKey()
-	case modeHongguo:
-		a.hgRefreshRoot()
-	case modeFanqie:
-		a.fqRefreshKey()
-	case modeRenren:
-		a.rrRefreshKey()
-	case modeTVBox:
-		if a.tv != nil {
-			if a.tv.top() == nil && a.tv.root != tvRootMine {
-				a.tvSelectRoot(a.tv.root)
-			} else {
-				a.tvEnsureActiveLoaded()
-			}
-		}
-	case modeLive:
-		if a.ml != nil {
-			if l := a.ml; l.focusedSlot >= 0 && l.focusedSlot < len(l.cells) && l.cells[l.focusedSlot] != nil && l.cells[l.focusedSlot].hasRoom() {
-				a.liveReloadForCell(l.cells[l.focusedSlot])
-			} else {
-				a.liveEnsureActiveLoaded()
-			}
-		}
-	case modeXimalaya:
-		a.xmRefreshKey()
-	default:
-		if cur.mode.isPlugin() {
-			if fn := a.pluginActiveRefreshFunc(); fn != nil {
-				fn()
-			} else {
-				a.pluginEnsureActiveLoaded()
-			}
-		} else {
-			return false
-		}
 	}
 	a.redraw()
 	return true
 }
 
-// --- macOS Cmd+W Close Handling ---
+// --- Ctrl+W Close Handling ---
 
 func (a *app) browserHandleCloseShortcut(w *mygo.Window) bool {
 	if a.browser.on && (w == nil || w == a.win) {

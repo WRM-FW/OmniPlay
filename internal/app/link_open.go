@@ -9,7 +9,6 @@ import (
 
 	"douyin/internal/bili"
 	"douyin/internal/dy"
-	"douyin/internal/plugin"
 	"douyin/internal/yt"
 	"github.com/egoist/mygo/ui"
 )
@@ -55,9 +54,9 @@ func (a *app) webLink(el ui.Element, from appMode, raw string) {
 }
 
 // followLink opens raw, a link clicked in the channel from. What from itself
-// shows opens there. What another channel or an installed plugin shows opens
-// in that one, unless 设置 leaves such links to the browser. Anything else goes
-// to the browser, and so does every link clicked with Alt held.
+// shows opens there. What another of the four platforms shows opens in that
+// one, unless 设置 leaves such links to the browser. Anything else goes to
+// the system browser, and so does every link clicked with Alt held.
 func (a *app) followLink(from appMode, raw string, mods ui.Modifiers) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -112,18 +111,13 @@ func (a *app) followFullLink(from appMode, raw string, mods ui.Modifiers) {
 	case a.linksInBrowser || !a.linkNamesContent(raw):
 		a.openInBrowser(raw)
 	default:
-		// A plugin's own links stay in the pane they were clicked in.
-		if id, _, _, _, ok := a.matchPluginURL(raw); ok && from == pluginMode(id) {
-			a.pluginSearch(id, raw)
-			return
-		}
 		a.browserOpenOmnibox(raw, false)
 	}
 }
 
-// linkNamesContent reports whether raw is the address of something a channel
-// or an installed plugin shows: a video, a book, a person. A site's other
-// pages, which browserOpenOmnibox would search for, are not.
+// linkNamesContent reports whether raw is the address of something one of
+// the four platforms shows: a video, a live room, a person. A site's other
+// pages, and every other site, are the system browser's.
 func (a *app) linkNamesContent(raw string) bool {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Scheme != "http" && u.Scheme != "https" {
@@ -146,28 +140,8 @@ func (a *app) linkNamesContent(raw string) bool {
 		return dyVideoLink.MatchString(at) || douyinLiveRoom(raw) != ""
 	case hostMatchesDomain(host, "tiktok.com"):
 		return browserTikTokVideoRe.MatchString(u.Path) || browserTikTokUserRe.MatchString(u.Path)
-	case hostMatchesDomain(host, "fanqienovel.com"):
-		return browserFanqieBookRe.MatchString(at)
-	case strings.Contains(host, "hongguo"):
-		return browserHongguoIDRe.MatchString(at)
 	}
-	id, itemID, _, _, ok := a.matchPluginURL(raw)
-	if !ok || itemID == "" {
-		return false
-	}
-	// These sites give their lists, articles and people IDs that look like a
-	// post's, which the plugin would open as one.
-	m, _ := a.pluginReg.Manifest(id)
-	switch m.Layout {
-	case plugin.LayoutTimeline:
-		if strings.EqualFold(id, "reddit") || hostMatchesDomain(host, "reddit.com") || hostMatchesDomain(host, "redd.it") {
-			return strings.Contains(u.Path, "/comments/") || hostMatchesDomain(host, "redd.it")
-		}
-		return strings.Contains(u.Path, "/status/")
-	case plugin.LayoutWaterfall:
-		return !strings.HasPrefix(u.Path, "/user/")
-	}
-	return true
+	return false
 }
 
 // douyinLiveRoom is the room a live.douyin.com address names, "" for others.

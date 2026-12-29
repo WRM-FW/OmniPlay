@@ -3,9 +3,7 @@ package app
 import (
 	"context"
 	"testing"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 
@@ -75,7 +73,7 @@ func TestBiliAutoNextIndependentOfDouyin(t *testing.T) {
 				return bp != nil && bp.detailLoaded && bp.currentCID() == 1 && bp.pl.vp != nil && bp.pl.vp.Playing()
 			})
 			bp := a.bili.player
-			vp := bp.pl.vp.(*fakeHGVideoPlayer)
+			vp := bp.pl.vp.(*fakeVideoPlayer)
 			vp.setPos(vp.Duration())
 			tt.Frame()
 			for len(a.posted) > 0 {

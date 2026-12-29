@@ -2,11 +2,10 @@ package app
 
 import (
 	"fmt"
-	"strings"
-	"sync"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"strings"
+	"sync"
 )
 
 // changelogItem is one top-level release highlight and any indented sub-bullets
@@ -337,6 +336,8 @@ func (a *app) changelogSettingsRow(c *ui.Context, row func(string, string, func(
 	}
 	row("历史更新日志", note, func() {
 		if ui.Button(c.Key("open-changelog"), tl("查看更新日志")).Clicked() {
+			a.settingsQuery = ""
+			a.settingsPage = settingsAbout
 			a.upd.changelogOpen = true
 		}
 	})

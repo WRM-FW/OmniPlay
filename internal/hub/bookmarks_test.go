@@ -29,7 +29,7 @@ func TestBookmarksToggleEnrichAndPersist(t *testing.T) {
 		Live:        true,
 	})
 	l.Record(Item{
-		Source:   TVBox,
+		Source:   Bili,
 		ID:       "site1::vod42",
 		Episode:  3,
 		Title:    "三体",
@@ -44,11 +44,11 @@ func TestBookmarksToggleEnrichAndPersist(t *testing.T) {
 		t.Fatal("expected ToggleBookmark(radio) to add bookmark")
 	}
 	now = base.Add(2 * time.Minute)
-	if !l.ToggleBookmark(Item{Source: TVBox, ID: "site1::vod42"}) {
+	if !l.ToggleBookmark(Item{Source: Bili, ID: "site1::vod42"}) {
 		t.Fatal("expected ToggleBookmark(tvbox) to add bookmark")
 	}
 
-	if !l.IsBookmarked(Source("radio"), "bbc-world") || !l.IsBookmarked(TVBox, "site1::vod42") {
+	if !l.IsBookmarked(Source("radio"), "bbc-world") || !l.IsBookmarked(Bili, "site1::vod42") {
 		t.Fatal("expected both items to be bookmarked")
 	}
 	if l.BookmarkCount() != 2 {
@@ -60,8 +60,8 @@ func TestBookmarksToggleEnrichAndPersist(t *testing.T) {
 		t.Fatalf("Bookmarks len = %d, want 2", len(got))
 	}
 	// Newest SavedAt first.
-	if got[0].Source != TVBox || got[0].ID != "site1::vod42" || got[0].Title != "三体" || got[0].Cover != "https://img.example/3body.jpg" || got[0].Progress != 12*time.Minute {
-		t.Fatalf("newest bookmark = %+v, want enriched TVBox item", got[0])
+	if got[0].Source != Bili || got[0].ID != "site1::vod42" || got[0].Title != "三体" || got[0].Cover != "https://img.example/3body.jpg" || got[0].Progress != 12*time.Minute {
+		t.Fatalf("newest bookmark = %+v, want enriched Bili item", got[0])
 	}
 	if got[1].Source != Source("radio") || got[1].ID != "bbc-world" || got[1].Title != "BBC World Service" || !got[1].Live || got[1].ContentKind != "radio" {
 		t.Fatalf("older bookmark = %+v, want enriched radio live item", got[1])
@@ -95,7 +95,7 @@ func TestBookmarksToggleEnrichAndPersist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reloaded2.IsBookmarked(Source("radio"), "bbc-world") || !reloaded2.IsBookmarked(TVBox, "site1::vod42") || reloaded2.BookmarkCount() != 1 {
+	if reloaded2.IsBookmarked(Source("radio"), "bbc-world") || !reloaded2.IsBookmarked(Bili, "site1::vod42") || reloaded2.BookmarkCount() != 1 {
 		t.Fatalf("after removal reload: %+v", reloaded2.Bookmarks())
 	}
 }

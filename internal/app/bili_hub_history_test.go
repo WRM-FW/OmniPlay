@@ -5,9 +5,7 @@ import (
 	"fmt"
 	"testing"
 	"time"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 	"douyin/internal/hub"
 )
@@ -65,7 +63,7 @@ func TestHubHistorySearch(t *testing.T) {
 		{Source: hub.Bili, ID: "BV1hs0000001", Title: "Go 进阶", Author: "Alice", Progress: 30 * time.Second},
 		{Source: hub.Bili, ID: "b2", Title: "Go 入门", Author: "Alice", Progress: time.Minute, Duration: time.Minute},
 		{Source: hub.Bili, ID: "b3", Title: "Go 并发", Author: "Ben", Progress: time.Minute},
-		{Source: hub.Hongguo, ID: "h1", Title: "Go 旅行", Author: "ALICE", Progress: time.Minute},
+		{Source: hub.YouTube, ID: "yt1", Title: "Go 旅行", Author: "ALICE", Progress: time.Minute},
 	} {
 		a.hub.Record(it)
 	}
@@ -88,7 +86,7 @@ func TestHubHistorySearch(t *testing.T) {
 	if a.mode != modeDouyin || tt.HasText("Go 并发") || !tt.HasText("Go 旅行") || !tt.HasText("Go 入门") {
 		t.Fatalf("keyword filter: %q", tt.Texts())
 	}
-	click("B站")
+	click("哔哩哔哩")
 	click("继续观看")
 	if !tt.HasText("Go 进阶") || tt.HasText("Go 旅行") || tt.HasText("Go 入门") || tt.HasText("Go 并发") {
 		t.Fatalf("stacked filters: %q", tt.Texts())

@@ -7,20 +7,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/bili"
-	"douyin/internal/companion"
 	"douyin/internal/davsync"
 	"douyin/internal/dy"
-	"douyin/internal/fq"
 	"douyin/internal/securestore"
 	"douyin/internal/tiktok"
-	"douyin/internal/tvbox"
 	"douyin/internal/yt"
 )
 
@@ -30,13 +26,14 @@ const (
 	sessionVaultKDF        = davsync.SessionVaultKDF
 	sessionVaultIterations = davsync.SessionVaultIterations
 
-	sessionVaultMinPass   = davsync.SessionVaultMinPass
-	sessionVaultMaxBytes  = davsync.SessionVaultMaxBytes
-	sessionVaultTVPanPath = davsync.SessionVaultTVPanPath
+	sessionVaultMinPass  = davsync.SessionVaultMinPass
+	sessionVaultMaxBytes = davsync.SessionVaultMaxBytes
 )
 
 var (
-	sessionVaultFilters = []mygo.FileFilter{{Name: "MyDouyin 加密登录会话", Extensions: []string{"mydouyin-sessions", "json"}}}
+	// The extension stays .mydouyin-sessions so files exported before the
+	// OmniPlay rename still open.
+	sessionVaultFilters = []mygo.FileFilter{{Name: "OmniPlay 加密登录会话", Extensions: []string{"mydouyin-sessions", "json"}}}
 )
 
 type sessionVaultEnvelope = davsync.SessionVaultEnvelope
@@ -65,8 +62,19 @@ func (st *sessionVaultUIState) selectAll(on bool) {
 		st.selected[it.ID] = on
 	}
 }
+
+// isSessionVaultAllowedPath reports whether rel is one of the four
+// platforms' session files. A vault or backup from before the OmniPlay
+// trim may carry other modes' sessions; those are not taken in.
 func isSessionVaultAllowedPath(rel string) bool {
-	return davsync.IsSessionVaultAllowedPath(rel)
+	switch rel {
+	case "Douyin/cookies.json", "Douyin/" + dy.LoginsFile,
+		"Douyin/bilibili-session.json", "Douyin/bilibili-device.json", "Douyin/" + bili.AccountsFile,
+		"Douyin/youtube-session.json", "Douyin/" + yt.AccountsFile,
+		"TikTok/cookies.json":
+		return true
+	}
+	return false
 }
 
 func sealSessionVault(items []sessionVaultPlatform, password string, now time.Time) ([]byte, error) {
@@ -77,18 +85,26 @@ func openSessionVault(raw []byte, password string) (sessionVaultPayload, error) 
 	return davsync.OpenSessionVault(raw, password)
 }
 
-func (a *app) sessionVaultTVStore(mustExist bool) *tvbox.Store {
-	if a.tv != nil && a.tv.store != nil {
-		return a.tv.store
+// profileDir is where settings.json and the platforms' session files live;
+// configRoot is its parent, which TikTok's folder sits beside.
+func (a *app) profileDir() string {
+	if a.settingsFile == "" {
+		return ""
 	}
-	if dir := a.tvDir(); dir != "" && (!mustExist || localFileExists(filepath.Join(dir, "tvbox-state.json"))) {
-		return tvbox.NewStore(dir)
-	}
-	return nil
+	return filepath.Dir(a.settingsFile)
 }
 
+func (a *app) configRoot() string {
+	if dir := a.profileDir(); dir != "" {
+		return filepath.Dir(dir)
+	}
+	return ""
+}
+
+// collectSessionVaultPlatforms is each signed-in platform's session files,
+// grouped for the encrypted export. Only 哔哩哔哩 / YouTube / 抖音 / TikTok.
 func (a *app) collectSessionVaultPlatforms() []sessionVaultPlatform {
-	profileDir := a.companionProfileDir()
+	profileDir := a.profileDir()
 	if profileDir == "" {
 		return nil
 	}
@@ -100,128 +116,139 @@ func (a *app) collectSessionVaultPlatforms() []sessionVaultPlatform {
 		}
 		return nil
 	}
-	collectLocal := func(csv string) (fs []companion.File) {
-		for _, rel := range strings.Split(csv, ",") {
-			if b := readNonEmpty(filepath.Join(profileDir, filepath.FromSlash(rel))); rel != "" && len(b) > 0 {
-				fs = append(fs, companion.File{Path: "Douyin/" + rel, Data: b})
+	collectLocal := func(rels ...string) (fs []davsync.File) {
+		for _, rel := range rels {
+			if b := readNonEmpty(filepath.Join(profileDir, filepath.FromSlash(rel))); len(b) > 0 {
+				fs = append(fs, davsync.File{Path: "Douyin/" + rel, Data: b})
 			}
 		}
 		return fs
 	}
 	var out []sessionVaultPlatform
-	push := func(id, name string, files ...companion.File) {
+	push := func(id, name string, files []davsync.File) {
 		if len(files) > 0 {
 			out = append(out, sessionVaultPlatform{ID: id, Name: name, Files: files})
 		}
 	}
-	for _, sp := range []struct{ id, name, req, opt string }{
-		{"douyin", "抖音", "cookies.json", ""}, {"bilibili", "B 站", "bilibili-session.json", "bilibili-device.json," + bili.AccountsFile},
-		{"youtube", "YouTube", "youtube-session.json", yt.AccountsFile}, {"hongguo", "红果", "hongguo-session.json", "hongguo-device.json"},
-		{"ximalaya", "喜马拉雅", "ximalaya-session.json", ""}, {"renren", "人人影视", "renren-session.json", ""},
-		{"live", "聚合直播（虎牙 / 斗鱼）", "huya-cookies.json,douyu-cookies.json", ""},
-	} {
-		files := collectLocal(sp.req)
-		if sp.id == "douyin" {
-			if raw := douyinLoginsExport(configRoot); len(raw) > 0 {
-				files = append(files, companion.File{Path: "Douyin/" + dy.LoginsFile, Data: raw})
+	douyin := collectLocal("cookies.json")
+	if len(douyin) > 0 {
+		if raw := douyinLoginsExport(configRoot); len(raw) > 0 {
+			douyin = append(douyin, davsync.File{Path: "Douyin/" + dy.LoginsFile, Data: raw})
+		}
+	}
+	push("douyin", "抖音", douyin)
+	if files := collectLocal("bilibili-session.json"); len(files) > 0 {
+		push("bilibili", "哔哩哔哩", append(files, collectLocal("bilibili-device.json", bili.AccountsFile)...))
+	}
+	if files := collectLocal("youtube-session.json"); len(files) > 0 {
+		push("youtube", "YouTube", append(files, collectLocal(yt.AccountsFile)...))
+	}
+	if b := readNonEmpty(filepath.Join(configRoot, "TikTok", "cookies.json")); len(b) > 0 {
+		push("tiktok", "TikTok", []davsync.File{{Path: "TikTok/cookies.json", Data: b}})
+	} else if sysRoot, err := appUserConfigDir(); err == nil && filepath.Clean(sysRoot) == filepath.Clean(configRoot) {
+		if raw, err := tiktok.ExportPersistedCookiesJSON(); err == nil && len(bytes.TrimSpace(raw)) > 0 {
+			push("tiktok", "TikTok", []davsync.File{{Path: "TikTok/cookies.json", Data: raw}})
+		}
+	}
+	return out
+}
+
+// collectSessionFiles is every platform's session files flat, as the
+// WebDAV account backup and auto-sync carry them.
+func (a *app) collectSessionFiles() []davsync.File {
+	var out []davsync.File
+	for _, p := range a.collectSessionVaultPlatforms() {
+		out = append(out, p.Files...)
+	}
+	return out
+}
+
+// importSessionFiles puts session files from a vault, a WebDAV backup or
+// auto-sync in place. Only the four platforms' paths are taken; account
+// lists merge with this computer's, so no login here is dropped. A
+// platform taken in has its in-memory state dropped or reloaded, so the
+// next visit reads the imported session.
+func (a *app) importSessionFiles(files []davsync.File) error {
+	configRoot := a.configRoot()
+	if configRoot == "" {
+		return errors.New("找不到设置文件夹")
+	}
+	for _, f := range files {
+		if !isSessionVaultAllowedPath(f.Path) || len(bytes.TrimSpace(f.Data)) == 0 {
+			return errors.New("登录会话包含无效路径，已取消导入")
+		}
+	}
+	files = davsync.MergeAccountLists(files, func(rel string) []byte {
+		b, _ := securestore.ReadFile(filepath.Join(configRoot, filepath.FromSlash(rel)))
+		return b
+	})
+	touched := map[string]bool{}
+	for _, f := range files {
+		if err := securestore.WriteFile(filepath.Join(configRoot, filepath.FromSlash(f.Path)), f.Data); err != nil {
+			return err
+		}
+		touched[f.Path] = true
+	}
+	if touched["Douyin/cookies.json"] && a.c != nil {
+		for _, f := range files {
+			if f.Path != "Douyin/cookies.json" {
+				continue
+			}
+			var cs []dy.Cookie
+			if json.Unmarshal(f.Data, &cs) == nil {
+				_ = a.c.SaveCookies(cs)
+			}
+		}
+	}
+	if touched["TikTok/cookies.json"] && a.tt != nil {
+		_ = a.tt.ReloadCookies()
+	}
+	if (touched["Douyin/bilibili-session.json"] || touched["Douyin/"+bili.AccountsFile]) && a.bili != nil {
+		a.biliClose()
+	}
+	if (touched["Douyin/youtube-session.json"] || touched["Douyin/"+yt.AccountsFile]) && a.yt != nil {
+		a.ytClose()
+	}
+	return nil
+}
+
+// filterSessionVaultItems keeps only the four platforms' files, so a vault
+// exported before the trim offers just what OmniPlay can take in.
+func filterSessionVaultItems(items []sessionVaultPlatform) []sessionVaultPlatform {
+	var out []sessionVaultPlatform
+	for _, it := range items {
+		var files []davsync.File
+		for _, f := range it.Files {
+			if isSessionVaultAllowedPath(f.Path) && len(bytes.TrimSpace(f.Data)) > 0 {
+				files = append(files, f)
 			}
 		}
 		if len(files) > 0 {
-			push(sp.id, sp.name, append(files, collectLocal(sp.opt)...)...)
-		}
-	}
-	if b := readNonEmpty(filepath.Join(configRoot, "TikTok", "cookies.json")); len(b) > 0 {
-		push("tiktok", "TikTok", companion.File{Path: companionTikTokCookiesPath, Data: b})
-	} else if sysRoot, err := appUserConfigDir(); err == nil && filepath.Clean(sysRoot) == filepath.Clean(configRoot) {
-		if raw, err := tiktok.ExportPersistedCookiesJSON(); err == nil && len(bytes.TrimSpace(raw)) > 0 {
-			push("tiktok", "TikTok", companion.File{Path: companionTikTokCookiesPath, Data: raw})
-		}
-	}
-	fqData := readNonEmpty(filepath.Join(profileDir, "fanqie", "fanqie-session.json"))
-	if companionFanqieSessionFn != nil {
-		if raw, err := companionFanqieSessionFn(); err == nil && strings.TrimSpace(raw) != "" {
-			fqData, _ = fq.EncodeFileSecret(fq.AuthSecretKey, raw)
-		}
-	}
-	if len(fqData) > 0 {
-		push("fanqie", "番茄小说", companion.File{Path: companionFanqieSessionPath, Data: fqData})
-	}
-	if store := a.sessionVaultTVStore(true); store != nil {
-		if raw, err := json.Marshal(store.LoadState().PanCookies); err == nil && len(raw) > 2 && string(raw) != "null" {
-			push("tvbox", "影视网盘（TVBox）", companion.File{Path: sessionVaultTVPanPath, Data: raw})
-		}
-	}
-	if entries, err := os.ReadDir(profileDir); err == nil {
-		for _, ent := range entries {
-			fn := ent.Name()
-			if ent.IsDir() || !strings.HasSuffix(fn, "-session.json") || strings.Contains(" bilibili-session.json youtube-session.json renren-session.json hongguo-session.json ximalaya-session.json ", " "+fn+" ") {
-				continue
-			}
-			if id := sanitizePluginFileID(strings.TrimSuffix(fn, "-session.json")); id != "" {
-				name := id
-				if m, ok := a.lookupPluginManifest(id); ok {
-					name = firstNonEmptyStr(m.Label, m.Name, id)
-				}
-				push("plugin:"+id, name, collectLocal(fn)...)
-			}
+			out = append(out, sessionVaultPlatform{ID: it.ID, Name: it.Name, Files: files})
 		}
 	}
 	return out
 }
 
 func (a *app) restoreSessionVaultPlatforms(items []sessionVaultPlatform, selected map[string]bool) (int, error) {
-	var regular []companion.File
-	var panCookies map[string]string
+	var files []davsync.File
 	chosen := 0
-	for _, it := range items {
-		if !selected[it.ID] || len(it.Files) == 0 {
+	for _, it := range filterSessionVaultItems(items) {
+		if !selected[it.ID] {
 			continue
 		}
-		for _, f := range it.Files {
-			_, importOK := pcCompanionImportPath(f.Path)
-			if !isSessionVaultAllowedPath(f.Path) || len(bytes.TrimSpace(f.Data)) == 0 || (f.Path != sessionVaultTVPanPath && !importOK) {
-				return 0, errors.New("加密会话文件包含无效路径，已取消导入")
-			}
-			if f.Path == sessionVaultTVPanPath {
-				if json.Unmarshal(f.Data, &panCookies) != nil {
-					return 0, errors.New("加密会话文件已损坏，未修改本地登录状态")
-				}
-			} else {
-				regular = append(regular, f)
-			}
-		}
+		files = append(files, it.Files...)
 		chosen++
 	}
 	if chosen == 0 {
 		return 0, errors.New("请至少选择一个平台")
 	}
-	if len(regular) > 0 {
-		if _, _, _, _, err := a.importPCCompanionFilesWithCleanup(regular, pcCompanionSettings{}, nil, false, false); err != nil {
-			return 0, err
-		}
-	}
-	if len(panCookies) > 0 {
-		store := a.sessionVaultTVStore(false)
-		if store == nil {
-			return 0, errors.New("找不到设置文件夹")
-		}
-		for provider, cookie := range panCookies {
-			if strings.TrimSpace(provider) != "" && strings.TrimSpace(cookie) != "" {
-				st, err := store.SetPanCookie(provider, cookie)
-				if err != nil {
-					return 0, err
-				}
-				if a.tv != nil {
-					a.tv.state = st
-				}
-			}
-		}
-		if a.tv != nil {
-			a.tvSyncSavedPanCookies()
-		}
+	if err := a.importSessionFiles(files); err != nil {
+		return 0, err
 	}
 	return chosen, nil
 }
+
 func (a *app) openSessionVaultExport() {
 	st := a.sessionVaultState()
 	st.wipe()
@@ -240,7 +267,7 @@ func (a *app) openSessionVaultImportPicker() {
 		if err == nil {
 			name = filepath.Base(paths[0])
 			if info, statErr := os.Stat(paths[0]); statErr == nil && info.Size() > sessionVaultMaxBytes {
-				err = errors.New("这不是有效的 MyDouyin 加密登录会话文件")
+				err = errors.New("这不是有效的 OmniPlay 加密登录会话文件")
 			} else {
 				raw, err = os.ReadFile(paths[0])
 			}
@@ -284,7 +311,7 @@ func (a *app) runSessionVaultExport() {
 		if err == nil {
 			dest, err = mygo.Dialog.Save(mygo.SaveDialogOptions{
 				Parent: win, Title: tl("导出加密登录会话"), Filters: sessionVaultFilters,
-				DefaultPath: "MyDouyin-加密会话-" + now.Format("20060102-1504") + ".mydouyin-sessions",
+				DefaultPath: "OmniPlay-加密会话-" + now.Format("20060102-1504") + ".mydouyin-sessions",
 			})
 			if err == nil && dest != "" {
 				err = os.WriteFile(dest, sealed, 0o600)
@@ -414,6 +441,7 @@ func (a *app) sessionVaultDialog(c *ui.Context) {
 						if err != nil {
 							cur.errText = err.Error()
 						} else {
+							payload.Items = filterSessionVaultItems(payload.Items)
 							cur.password, cur.decrypted, cur.items = "", &payload, payload.Items
 							cur.selectAll(true)
 						}

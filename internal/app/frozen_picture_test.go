@@ -1,12 +1,9 @@
 package app
 
 import (
-	"context"
 	"slices"
 	"testing"
 	"time"
-
-	"douyin/internal/hg"
 )
 
 // #1511: the clock runs on while the picture stands. Each thing is tried in
@@ -59,60 +56,3 @@ func TestFrozenPictureTriesInTurn1511(t *testing.T) {
 	}
 }
 
-// #1511: an episode whose picture stays frozen opens again where it was, with
-// the address it had; frozen again soon after, with Source Reader, for that
-// episode only.
-func TestHGFrozenPictureOpensAgain1511(t *testing.T) {
-	t.Parallel()
-	svc := &playerStubHGService{resolveFn: func(_ context.Context, id string) (hg.Playback, error) {
-		return hg.Playback{EpisodeID: id, Duration: 2 * time.Minute, ExpiresAt: time.Now().Add(time.Hour), Streams: []hg.Stream{{
-			Definition: "1080p", Codec: "h264", URL: "https://cdn.example/" + id + ".mp4",
-		}}}, nil
-	}}
-	a, tt, _, _ := newHGPlayerTestEnv(t, svc, 2*time.Minute)
-	a.switchMode(modeHongguo)
-	a.hgOpenPlayer(hg.Series{ID: "s", Title: "测试剧"}, []hg.Episode{{ID: "e1", Index: 1}, {ID: "e2", Index: 2}}, 0)
-	hp := a.hg.player
-	var was *fakeHGVideoPlayer
-	playing := func() *fakeHGVideoPlayer {
-		t.Helper()
-		waitUntil(t, a, tt, "episode playing", func() bool {
-			p, ok := hp.pl.vp.(*fakeHGVideoPlayer)
-			return ok && p != was && p.Playing() && !hp.loading
-		})
-		was = hp.pl.vp.(*fakeHGVideoPlayer)
-		return was
-	}
-	freeze := func(at time.Duration) {
-		hp.readerRetry = new(0) // as Media Engine leaves it on Windows
-		was.setPos(at)
-		was.setErr(errPictureFrozen)
-		tt.Frame()
-		if tt.HasText("重试") {
-			t.Fatalf("an error flashes before it opens again: %q", tt.Texts())
-		}
-	}
-	if p := playing(); p.opts.SourceReader {
-		t.Fatal("opened with Source Reader")
-	}
-	freeze(40 * time.Second)
-	if p := playing(); p.opts.SourceReader || p.Position() != 40*time.Second {
-		t.Fatalf("after one freeze: Source Reader %v at %v, want Media Engine at 40s", p.opts.SourceReader, p.Position())
-	}
-	freeze(50 * time.Second)
-	if p := playing(); !p.opts.SourceReader || p.Position() != 50*time.Second {
-		t.Fatalf("frozen again: Source Reader %v at %v, want it at 50s", p.opts.SourceReader, p.Position())
-	}
-	if n := svc.resolveCount("e1"); n != 1 {
-		t.Fatalf("resolved %d times, want 1", n)
-	}
-	a.hgPlayEpisode(1)
-	if p := playing(); p.opts.SourceReader || a.hgSourceReader {
-		t.Fatal("the next episode kept Source Reader")
-	}
-	hp.frozenAt = hp.frozenAt.Add(-hgFrozenAgain)
-	freeze(30 * time.Second)
-	if p := playing(); p.opts.SourceReader {
-		t.Fatal("a freeze long after the last went to Source Reader")
-	}
-}

@@ -5,9 +5,7 @@ import (
 	"fmt"
 	"testing"
 	"time"
-
 	"douyin/internal/bili"
-
 	"github.com/egoist/mygo/ui"
 )
 

@@ -3,9 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
-
 	"github.com/egoist/mygo/ui"
-
 	"douyin/internal/bili"
 )
 

@@ -12,8 +12,6 @@ import (
 	"time"
 
 	"douyin/internal/dy"
-	"douyin/internal/hub"
-	livepkg "douyin/internal/live"
 	"github.com/egoist/mygo"
 )
 
@@ -346,77 +344,8 @@ func (a *app) readGuestLiveRoomWebView(ctx context.Context, chat *liveRoomView) 
 	})
 }
 
-// liveSendDouyinChat posts text to the Douyin room webRID from MyLive through
-// the signed-in room page, as the Douyin mode's live room does. MyLive keeps
-// one such page: a send to another room replaces it once it is idle.
-func (a *app) liveSendDouyinChat(ctx context.Context, l *liveApp, webRID, text string) (dy.LiveMessage, error) {
-	v, err := a.c.LiveRoom(ctx, webRID)
-	if err != nil {
-		return dy.LiveMessage{}, err
-	}
-	var wp *liveWebPage
-	busy := false
-	a.call(func() {
-		if a.ml != l {
-			return
-		}
-		if old := l.dyChat; old == nil || old.webRID != webRID {
-			if busy = old != nil && old.sending(); busy {
-				return
-			}
-			a.setMyLiveDouyinPage(l, webRID)
-		}
-		wp = l.dyChat
-	})
-	if busy {
-		return dy.LiveMessage{}, errors.New("另一个抖音直播间的弹幕还在发送，请稍后再试")
-	}
-	if wp == nil {
-		return dy.LiveMessage{}, context.Canceled // MyLive closed meanwhile
-	}
-	eval, done, err := a.liveWritePage(ctx, wp, false)
-	if err != nil {
-		return dy.LiveMessage{}, err
-	}
-	defer done()
-	return dy.SendLiveComment(ctx, eval, *v.Live, text)
-}
 
-// setMyLiveDouyinPage makes webRID's room page the one l keeps, "" for none.
-func (a *app) setMyLiveDouyinPage(l *liveApp, webRID string) {
-	if l.dyChat != nil {
-		l.dyChat.closeWeb()
-		l.dyChat = nil
-	}
-	if webRID != "" {
-		page := &liveWebPage{webRID: webRID}
-		page.alive = func() bool { return a.ml == l && l.dyChat == page }
-		l.dyChat = page
-	}
-}
 
-// syncMyLiveDouyin keeps the signed-in account in the focused room, when that
-// is Douyin's: one page for the whole grid, which may show many rooms.
-func (a *app) syncMyLiveDouyin(l *liveApp) {
-	if a.win == nil {
-		return
-	}
-	webRID := ""
-	if cell := l.gridCell(l.focusedPlaySlot()); a.signedIn && !a.liveAnonymous && !a.hub.Pause().For(hub.Live) &&
-		cell != nil && cell.hasRoom() && cell.platform == livepkg.PlatformDouyin {
-		webRID = cell.roomID
-	}
-	wp := l.dyChat
-	if wp == nil && webRID == "" || wp != nil && wp.webRID != webRID && (wp.sending() || webRID == "" && wp.presence == liveOut) {
-		return // nothing to join, or a write still has the page until it idles
-	}
-	if wp == nil || wp.webRID != webRID {
-		a.setMyLiveDouyinPage(l, webRID)
-	}
-	if wp = l.dyChat; wp != nil && wp.presence == liveOut {
-		a.joinLivePage(context.Background(), wp, liveJoinDelay)
-	}
-}
 
 // liveJoinDelay is how long a room shows before the account joins it unasked:
 // rooms gone through at a flick are not entered.

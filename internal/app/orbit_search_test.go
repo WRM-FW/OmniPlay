@@ -4,9 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
 	"douyin/internal/hub"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -14,7 +12,7 @@ import (
 // empty box, and the recent searches only once the box has the focus.
 func TestOrbitSearchShowsNothingUntilFocused(t *testing.T) {
 	home := &page{title: "引力场", grid: true}
-	a := &app{home: home, picks: &page{title: "精选", grid: true, done: true}, feed: stub("推荐", 2),
+	a := &app{mode: modeDouyin, home: home, picks: &page{title: "精选", grid: true, done: true}, feed: stub("推荐", 2),
 		pages: []*page{home}, orbit: orbitState{source: orbitPicks}}
 	a.openHubLog()
 	tt := ui.NewTester(a.view, 1280, 820)
@@ -33,9 +31,13 @@ func TestOrbitSearchShowsNothingUntilFocused(t *testing.T) {
 	if tt.HasText("搜索历史") {
 		t.Fatal("recent searches show before the box is focused")
 	}
-	if err := tt.Click("搜索"); err != nil {
-		t.Fatal(err)
+	// Click the input itself: at this width the field's 搜索 button also
+	// shows 搜索, and Click("搜索") lands on the button, not the input.
+	field, ok := tt.Access("搜索")
+	if !ok {
+		t.Fatalf("no search field: %q", tt.Texts())
 	}
+	tt.ClickAt(field.Bounds.X+20, field.Bounds.Y+field.Bounds.H/2)
 	tt.Frame()
 	if !tt.HasText("搜索历史") || !tt.HasText("猫猫") {
 		t.Fatalf("focused box: %q", tt.Texts())

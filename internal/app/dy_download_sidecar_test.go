@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -9,9 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"douyin/internal/dy"
-	"douyin/internal/hg"
 )
 
 func TestFormatDanmakuASSTimestampsColorsEscapingAndOrientation(t *testing.T) {
@@ -205,103 +202,6 @@ func TestFormatDanmakuASSCollisionFreeLanes(t *testing.T) {
 	}
 	if len(botYs) != 2 || botYs[1] >= botYs[0] {
 		t.Fatalf("bottom-pinned bullets did not stack upward: %v", botYs)
-	}
-}
-
-func TestDanmakuSidecarFormatsOrientationAndASSFallbackPlayback(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	dir := t.TempDir()
-	sample := []danmakuXMLEntry{
-		{At: 2500 * time.Millisecond, Mode: 1, Color: 0xFF6699, Text: "带逗号, 的滚动弹幕"},
-		{At: 5 * time.Second, Mode: 5, Color: 0x00CCFF, Text: "顶部置顶"},
-		{At: 7 * time.Second, Mode: 4, Color: 0xFFFFFF, Text: "底部第一行\n底部第二行"},
-	}
-
-	// Default ("") and "both" write both .xml and .ass.
-	bothVideo := filepath.Join(dir, "both.mp4")
-	writeDanmakuSidecars(bothVideo, 42, sample, "", false)
-	if !onDiskFile(filepath.Join(dir, "both.xml")) || !onDiskFile(filepath.Join(dir, "both.ass")) {
-		t.Fatalf("expected both .xml and .ass for default format")
-	}
-
-	// "xml" writes only .xml.
-	xmlOnlyVideo := filepath.Join(dir, "xml_only.mp4")
-	writeDanmakuSidecars(xmlOnlyVideo, 42, sample, danmakuFormatXML, false)
-	if !onDiskFile(filepath.Join(dir, "xml_only.xml")) || onDiskFile(filepath.Join(dir, "xml_only.ass")) {
-		t.Fatalf("expected only .xml for xml format")
-	}
-
-	// "ass" writes only .ass, and loadLocalDanmakuSidecar falls back to parsing .ass accurately.
-	assOnlyVideo := filepath.Join(dir, "ass_only.mp4")
-	if err := os.WriteFile(assOnlyVideo, []byte("fake-mp4"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	writeDanmakuSidecars(assOnlyVideo, 42, sample, danmakuFormatASS, false)
-	if onDiskFile(filepath.Join(dir, "ass_only.xml")) || !onDiskFile(filepath.Join(dir, "ass_only.ass")) {
-		t.Fatalf("expected only .ass for ass format")
-	}
-	parsed := loadLocalDanmakuSidecar(assOnlyVideo)
-	if len(parsed) != 3 {
-		t.Fatalf("loadLocalDanmakuSidecar(.ass fallback) len = %d, want 3: %+v", len(parsed), parsed)
-	}
-	if parsed[0].At != 2500*time.Millisecond || parsed[0].Mode != 1 || parsed[0].Color != 0xFF6699 || parsed[0].Text != "带逗号, 的滚动弹幕" {
-		t.Fatalf("parsed[0] mismatch: %+v", parsed[0])
-	}
-	if parsed[1].At != 5*time.Second || parsed[1].Mode != 5 || parsed[1].Color != 0x00CCFF || parsed[1].Text != "顶部置顶" {
-		t.Fatalf("parsed[1] mismatch: %+v", parsed[1])
-	}
-	if parsed[2].At != 7*time.Second || parsed[2].Mode != 4 || parsed[2].Color != 0xFFFFFF || parsed[2].Text != "底部第一行\n底部第二行" {
-		t.Fatalf("parsed[2] mismatch: %+v", parsed[2])
-	}
-
-	// A Douyin download with its danmaku saved as .ass alone opens in Douyin's
-	// player, not the Bili one, the .ass its bullet comments.
-	a, tt, _ := newBiliTestApp(t, &stubBiliService{})
-	a.playDownloadedFile(&dyDownloadJob{
-		Platform:  platformDouyin,
-		ID:        "dy-ass-only-1",
-		Title:     "仅ASS离线测试",
-		Dst:       assOnlyVideo,
-		Completed: true,
-	})
-	if a.mode != modeDouyin || a.bili != nil && a.bili.player != nil || a.cur().list[0].v.ID != localIDPrefix+assOnlyVideo {
-		t.Fatalf("opened in mode %v, bili player %v", a.mode, a.bili != nil && a.bili.player != nil)
-	}
-	s := a.cur().list[0]
-	s.v.Duration = 10 * time.Second // the fake file has no stream to tell it
-	waitUntil(t, a, tt, "ass-only sidecars read", func() bool { return a.localSidecars(s) != nil })
-	a.loadDanmaku(s, 0)
-	if len(s.danmaku) != 3 || s.danmaku[0].Text != "带逗号, 的滚动弹幕" {
-		t.Fatalf("Douyin's player failed to load .ass fallback danmaku: %+v", s.danmaku)
-	}
-
-	// Douyin vertical vs landscape orientation + Hongguo vertical orientation.
-	dyVertDst := filepath.Join(dir, "dy_vert.mp4")
-	dyClientStub := dyClient{
-		danmaku: func(_ string, _ time.Duration, _, _ time.Duration) ([]dy.Danmaku, error) {
-			return []dy.Danmaku{{At: time.Second, Text: "竖屏抖音弹幕"}}, nil
-		},
-	}
-	saveDySidecars(context.Background(), dyClientStub, dy.Video{ID: "v1", W: 1080, H: 1920, Duration: 10 * time.Second}, dyVertDst, downloadSidecarOpts{
-		SaveDanmakuSub: true,
-		DanmakuFormat:  danmakuFormatASS,
-	})
-	if raw, err := os.ReadFile(filepath.Join(dir, "dy_vert.ass")); err != nil || !strings.Contains(string(raw), "PlayResX: 1080\nPlayResY: 1920\n") {
-		t.Fatalf("expected vertical 1080x1920 ASS for portrait Douyin video: err=%v raw=%q", err, raw)
-	}
-
-	hgDst := filepath.Join(dir, "hg_ep1.mp4")
-	hgSvc := &hgRichDownloadService{
-		danmaku: func(_, _ string, _ int64, _ string) (hg.DanmakuPage, error) {
-			return hg.DanmakuPage{Items: []hg.Danmaku{{ID: "1", At: 1500 * time.Millisecond, Text: "红果短剧弹幕"}}}, nil
-		},
-	}
-	hgSaveEpisodeSidecars(context.Background(), hgSvc, "s1", "e1", hgDst, "", "", "", "", downloadSidecarOpts{
-		SaveDanmakuSub: true,
-		DanmakuFormat:  danmakuFormatASS,
-	})
-	if raw, err := os.ReadFile(filepath.Join(dir, "hg_ep1.ass")); err != nil || !strings.Contains(string(raw), "PlayResX: 1080\nPlayResY: 1920\n") || !strings.Contains(string(raw), "红果短剧弹幕") {
-		t.Fatalf("expected vertical 1080x1920 ASS for Hongguo episode: err=%v raw=%q", err, raw)
 	}
 }
 

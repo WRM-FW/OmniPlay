@@ -3,7 +3,6 @@ package app
 import (
 	"math"
 	"testing"
-
 	"douyin/internal/dy"
 	"github.com/egoist/mygo/ui"
 )
