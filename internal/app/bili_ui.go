@@ -417,7 +417,7 @@ func (a *app) biliDock(c *ui.Context, b *biliApp, winH float32) {
 // switcher or back+title on the left, centered Bilibili search bar in the
 // middle, DragWindow on empty space, and shared topRight controls on the right.
 func (a *app) biliTopBar(c *ui.Context, b *biliApp) {
-	ui.Row(c.Key("bili-topbar")).Height(topBarHeight).Padding(0, 8, 0, brandBarLeft()).Gap(4).AlignItems(ui.Center).DragWindow().Children(func() {
+	ui.Row(c.Key("bili-topbar")).Height(topBarHeight).Padding(0, fluentGapS, 0, brandBarLeft()).Gap(fluentGapS).AlignItems(ui.Center).DragWindow().Children(func() {
 		a.topLeft(c, "bili-top-left", func() {
 			if top := b.top(); top != nil {
 				if iconButton(c.Key("bili-back"), iconBack, 18, pal.muted, "返回").Clicked() {

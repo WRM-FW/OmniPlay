@@ -23,7 +23,6 @@ type aggHomeState struct {
 	loadingMore     bool
 	moreNote        string
 	errs            map[hub.Source]string
-	cont            []hub.Item // 继续观看, from the hub timeline
 
 	query       string
 	searchQuery string
@@ -134,13 +133,6 @@ func (a *app) homeEnsureLoaded() {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
-		cont := a.hubHistoryNow(ctx, providers)
-		var unfinished []hub.Item
-		for _, it := range cont {
-			if it.Source.Valid() && it.Unfinished() && len(unfinished) < 12 {
-				unfinished = append(unfinished, it)
-			}
-		}
 		// First screen: keep pulling batches until the page is deep
 		// enough to scroll (one batch is only ~6 douyin + ~15 tiktok +
 		// 20 bili at best, far less when a source is down), appending
@@ -159,7 +151,6 @@ func (a *app) homeEnsureLoaded() {
 				n := homeAppendNew(&a.aggHome, batch)
 				a.aggHome.page = page
 				a.aggHome.errs = errs
-				a.aggHome.cont = unfinished
 				done <- n
 			})
 			n := <-done
@@ -298,7 +289,7 @@ func (a *app) homeView(c *ui.Context) {
 	a.homeEnsureLoaded()
 	w, _ := c.Size()
 	ui.Column(c.Key("home")).Grow(1).Background(pal.bg).Children(func() {
-		ui.Row(c.Key("home-head")).Height(topBarHeight).Padding(10, 24+captionInsetRight(c), 10, 32).Gap(12).
+		ui.Row(c.Key("home-head")).Height(topBarHeight).Padding(fluentGapM, fluentPagePad-8+captionInsetRight(c), fluentGapM, fluentPagePad).Gap(fluentGapM).
 			AlignItems(ui.Center).DragWindow().Children(func() {
 			ui.Text(c, tl("主页")).FontSize(24).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine()
 			ui.Box(c).Grow(1)
@@ -336,7 +327,7 @@ func (a *app) homeView(c *ui.Context) {
 	})
 }
 
-// homeRows lays the page out as list rows: status notes, 继续观看, then the
+// homeRows lays the page out as list rows: status notes, then the
 // feed (or the search sections) in an adaptive grid. Vertical short-video
 // covers and horizontal long-video covers share the grid; a cover is never
 // stretched, only cropped or letterboxed by its own aspect.
@@ -375,18 +366,6 @@ func (a *app) homeRows(w float32) []func(c *ui.Context) {
 			}
 		}
 		return rows
-	}
-	if len(h.cont) > 0 {
-		var cont []hub.Item
-		for _, it := range h.cont {
-			if a.homeSourcePicked(it.Source) {
-				cont = append(cont, it)
-			}
-		}
-		if len(cont) > 0 {
-			head("继续观看")
-			grid(cont)
-		}
 	}
 	head("推荐")
 	for _, src := range hub.Sources() {

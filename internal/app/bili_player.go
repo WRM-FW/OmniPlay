@@ -2220,7 +2220,7 @@ func (a *app) biliRenderPlayer(c *ui.Context, b *biliApp, bp *biliPlayer) {
 
 	if !below && a.biliImmersiveWatch() {
 		topPad := onOff(a.biliImmersiveStage(bw), float32(0), 4)
-		ui.Row(c.Key("bili-player-row")).Grow(1).MinHeight(0).Padding(topPad, 14, 12, 14).Gap(14).AlignItems(ui.Stretch).Children(func() {
+		ui.Row(c.Key("bili-player-row")).Grow(1).MinHeight(0).Padding(topPad, fluentGapL, fluentGapM, fluentGapL).Gap(fluentGapL).AlignItems(ui.Stretch).Children(func() {
 			// Full-height stage with rounded corners; danmaku composer lives in the auto-hiding bottom bar (#547).
 			ui.Column(c.Key("bili-watch-main")).Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 				a.biliStage(c, b, bp, false)
@@ -2250,7 +2250,7 @@ func (a *app) biliRenderPlayer(c *ui.Context, b *biliApp, bp *biliPlayer) {
 		return
 	}
 
-	ui.Row(c.Key("bili-player-row")).Grow(1).MinHeight(0).Padding(6, inset, 16, inset).Gap(18).AlignItems(ui.Stretch).Children(func() {
+	ui.Row(c.Key("bili-player-row")).Grow(1).MinHeight(0).Padding(fluentGapS, inset, fluentGapL, inset).Gap(fluentGapL).AlignItems(ui.Stretch).Children(func() {
 		watchMain()
 
 		// Right Sidebar Column: UP Card / Bangumi Card -> 选集 / 评论 / 相关推荐 / 弹幕
@@ -2295,7 +2295,7 @@ func biliPreviewCut(bp *biliPlayer, at, dur time.Duration) bool {
 }
 
 func (a *app) biliWatchHeader(c *ui.Context, bp *biliPlayer) {
-	ui.Column(c.Key("bili-watch-head")).Padding(0, 2, 10, 2).Gap(5).Children(func() {
+	ui.Column(c.Key("bili-watch-head")).Padding(0, 0, fluentGapM, 0).Gap(fluentGrid).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			if bp.owner == nil {
 				ui.Text(c, tl(biliFirstNonEmpty(bp.video.Title, bp.video.BVID))).FontSize(18.5).FontWeight(boldWeight(700)).
@@ -2380,7 +2380,7 @@ func biliCountWords(s string) string {
 // biliDanmakuSendBar renders bilibili.com's iconic player footer bar glued
 // directly below the 16:9 video player (loaded count, toggle, settings, input).
 func (a *app) biliDanmakuSendBar(c *ui.Context, bp *biliPlayer) {
-	ui.Row(c.Key("bili-dm-footer")).Height(46).Padding(0, 12, 0, 14).Gap(10).AlignItems(ui.Center).
+	ui.Row(c.Key("bili-dm-footer")).Height(48).Padding(0, fluentGapM, 0, fluentGapL).Gap(fluentGapM).AlignItems(ui.Center).
 		Radius(0, 0, 8, 8).Background(pal.raised).Border(1, pal.cardBorder).Children(func() {
 		dmStat := fmt.Sprintf("已装填 %d 条弹幕", len(bp.danmaku))
 		if bp.dmLoading {
@@ -2484,9 +2484,9 @@ func (a *app) biliWatchToolbarAndDesc(c *ui.Context, bp *biliPlayer, winH float3
 // openSideButton opens a player's side panel once closed, at the end of the
 // buttons under the video.
 func openSideButton(c *ui.Context, key string) bool {
-	sb := ui.ButtonBase(c.Key(key)).Height(30).PaddingX(10).Radius(6).Center().FocusRing(false).Label(tl("展开侧栏"))
+	sb := ui.ButtonBase(c.Key(key)).Size(32, 30).Radius(6).Center().FocusRing(false).Label(tl("展开侧栏"))
 	sb.Background(onOff(sb.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder).Children(func() {
-		ui.Text(c, tl("展开侧栏")).FontSize(12).FontWeight(500).TextColor(pal.text).SingleLine()
+		ui.Icon(c, iconPanelRight).Size(16, 16).TextColor(pal.text)
 	})
 	return sb.Clicked()
 }
@@ -2867,7 +2867,7 @@ func (a *app) biliControls(c *ui.Context, bp *biliPlayer, at, dur time.Duration,
 	}
 	col.Children(func() {
 		a.biliProgress(c, bp, at, dur)
-		ui.Row(c).Height(44).PaddingX(10).Gap(gap).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Height(fluentBarH).PaddingX(fluentGapM).Gap(gap).AlignItems(ui.Center).Children(func() {
 			icon, label := iconPause, "暂停"
 			if bp.paused {
 				icon, label = iconPlay, "播放"
@@ -2994,9 +2994,9 @@ func (a *app) biliControls(c *ui.Context, bp *biliPlayer, at, dur time.Duration,
 			if iconButton(c.Key("bili-full"), onOff(full, iconShrink, iconExpand), 16, white, onOff(full, "退出全屏", "全屏")).Clicked() {
 				a.biliToggleFullScreen(bw)
 			}
-			if theater && show[biliBarDrawer] && chip(c.Key("bili-drawer-toggle"), onOff(bp.drawerOpen, "收起栏", "展开栏"), bp.drawerOpen).Label(tl("切换侧栏")).Clicked() {
+			if theater && show[biliBarDrawer] && iconButton(c.Key("bili-drawer-toggle"), iconPanelRight, 16, onOff(bp.drawerOpen, vid.accent, white), onOff(bp.drawerOpen, "收起栏", "展开栏")).Clicked() {
 				a.biliOpenPanel(bp, !bp.drawerOpen)
-			} else if inlineDM && !theater && !bp.drawerOpen && show[biliBarDrawer] && chip(c.Key("bili-open-sidebar"), "展开侧栏", true).Label(tl("展开侧栏")).Clicked() {
+			} else if inlineDM && !theater && !bp.drawerOpen && show[biliBarDrawer] && iconButton(c.Key("bili-open-sidebar"), iconPanelRight, 16, white, "展开侧栏").Clicked() {
 				a.biliOpenPanel(bp, true)
 			}
 		})

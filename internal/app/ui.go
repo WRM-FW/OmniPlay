@@ -4581,10 +4581,41 @@ func (a *app) takeScreen(on bool) {
 // setWindowFull makes the window full screen, or not, whoever had it so.
 func (a *app) setWindowFull(on bool) {
 	if a.win != nil {
+		if on && !a.win.IsFullScreen() {
+			// Remember a maximized (or work-area-filling) window: its
+			// restored normal bounds may be an oversized frame, which
+			// healWindowBounds would shrink to the launch size on the
+			// way out — the window came back small and centered instead
+			// of maximized. leaveFullScreen puts the maximized state
+			// back instead.
+			b := a.win.Bounds()
+			work := mygo.Screen.DisplayMatching(b).WorkArea
+			a.fsWasMaximized = a.win.IsMaximized() ||
+				(work.Width > 0 && b.Width >= work.Width && b.Height >= work.Height)
+		}
 		a.win.SetFullScreenMaximized(a.fullScreenMaximized)
 		a.win.SetFullScreen(on)
 	} else {
 		a.winFS = on
+	}
+}
+
+// leaveFullScreen is the window coming out of full screen, by the player
+// or by the system: a full screen the player took returns to the layout
+// it came from (theaterPrev), and a window that was maximized going in
+// is maximized again rather than healed down to the launch size.
+func (a *app) leaveFullScreen() {
+	if a.tookScreen {
+		a.theater = a.theaterPrev
+	}
+	a.tookScreen = false
+	a.syncAlwaysOnTop()
+	if a.fsWasMaximized && a.win != nil && !a.win.IsMaximized() && !a.win.IsMinimized() {
+		a.win.Maximize()
+	}
+	a.fsWasMaximized = false
+	if a.win == nil || !a.win.IsMaximized() {
+		a.healWindowBoundsLater()
 	}
 }
 

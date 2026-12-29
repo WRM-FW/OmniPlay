@@ -33,22 +33,22 @@ func pick(t *testing.T, a *app, tt *ui.Tester, option string) {
 	tt.Frame()
 }
 
-// #1005: 分离 binds W / S to 上一个 / 下一个, A / D to the seeks, ↑ / ↓ to
+// #1005: 分离 binds A / S / D to speed, ↑ / ↓ to
 // the volume and ← / → to the speed, no key of them doing two things.
 func TestShortcut1005SplitPresetKeys(t *testing.T) {
 	t.Parallel()
 	a, tt := presetApp(t, filepath.Join(t.TempDir(), "settings.json"))
-	if a.keyPreset() != presetMerged || !tt.HasText("WASD 与 ↑↓←→ 同为切换视频与快退 / 快进") {
+	if a.keyPreset() != presetMerged || !tt.HasText("方向键切换视频与快退 / 快进，A / S / D 调倍速") {
 		t.Fatalf("first launch: preset %d", a.keyPreset())
 	}
 	pick(t, a, tt, "分离")
-	if a.keyPreset() != presetSplit || !tt.HasText("W / S 切换视频，A / D 快退 / 快进（按住 D 倍速）；↑ / ↓ 调音量，← / → 调倍速") {
+	if a.keyPreset() != presetSplit || !tt.HasText("A / S / D 调倍速；↑ / ↓ 调音量，← / → 调倍速") {
 		t.Fatalf("after 分离: preset %d", a.keyPreset())
 	}
 	for id, want := range map[keyActionID]string{
-		actPrev: "W", actNext: "S", actSeekBack: "A", actSeekForward: "D",
+		actPrev: "W", actNext: "未设置", actSeekBack: "未设置", actSeekForward: "未设置",
 		actVolumeUp: "↑  或  Shift + =", actVolumeDown: "↓  或  Shift + -",
-		actSpeedDown: "←  或  [", actSpeedUp: "→  或  ]",
+		actSpeedDown: "A  或  [  或  ←", actSpeedUp: "D  或  ]  或  →", actSpeedReset: "S  或  \\" ,
 	} {
 		if got := a.bound(id).name; got != want {
 			t.Errorf("%s: %q; want %q", keyActions[id].id, got, want)
@@ -71,13 +71,14 @@ func TestShortcut1005SplitPresetKeys(t *testing.T) {
 		check func() bool
 		want  string
 	}{
-		{ui.KeyS, func() bool { return p.idx == 1 }, "S steps to video 1"},
 		{ui.KeyW, func() bool { return p.idx == 0 }, "W steps back to video 0"},
-		{ui.KeyA, func() bool { return a.indicator.label == "快退" && p.idx == 0 }, "A seeks back"},
-		{ui.KeyD, func() bool { return a.indicator.label == "快进" && p.idx == 0 }, "D seeks forward"},
+		{ui.KeyA, func() bool { return a.playSpeed() == 0.9 && a.indicator.label == "倍速" && p.idx == 0 }, "A slows 0.1"},
+		{ui.KeyD, func() bool { return a.playSpeed() == 1 && a.indicator.label == "倍速" && p.idx == 0 }, "D speeds 0.1"},
+		{ui.KeyS, func() bool { return a.playSpeed() == 0.9 && a.indicator.label == "倍速" && p.idx == 0 }, "S toggles to previous speed"},
+		{ui.KeyS, func() bool { return a.playSpeed() == 1 && a.indicator.label == "倍速" }, "S toggles back to 1x"},
 		{ui.KeyUp, func() bool { return a.volume == 0.55 && p.idx == 0 }, "↑ turns the volume up"},
 		{ui.KeyDown, func() bool { return a.volume == 0.5 && p.idx == 0 }, "↓ turns it down"},
-		{ui.KeyRight, func() bool { return a.playSpeed() == 1.25 && a.indicator.label == "倍速" }, "→ speeds up"},
+		{ui.KeyRight, func() bool { return a.playSpeed() == 1.1 && a.indicator.label == "倍速" }, "→ speeds up"},
 		{ui.KeyLeft, func() bool { return a.playSpeed() == 1 && a.indicator.label == "倍速" }, "← slows down"},
 	}
 	for _, s := range steps {
@@ -104,13 +105,13 @@ func TestShortcut1005PresetTweakPersistRestore(t *testing.T) {
 	if a.keyPreset() != presetCustom || a.bound(actVolumeUp).name != (keyCombo{ui.Alt, ui.KeyUp}).label() || !tt.HasText("已单独修改其中的键；选一个方案可整体重设") {
 		t.Fatalf("one key changed: preset %d, 增大音量 %q", a.keyPreset(), a.bound(actVolumeUp).name)
 	}
-	if a.bound(actPrev).name != "W" || a.bound(actSpeedUp).name != "→  或  ]" {
+	if a.bound(actPrev).name != "W" || a.bound(actSpeedUp).name != "D  或  ]  或  →" {
 		t.Fatalf("the rest of 分离 moved: 上一个 %q 加速 %q", a.bound(actPrev).name, a.bound(actSpeedUp).name)
 	}
 
 	flushTestSettings(t, a)
 	next, ntt := presetApp(t, file)
-	if next.keyPreset() != presetCustom || next.bound(actVolumeUp).name != (keyCombo{ui.Alt, ui.KeyUp}).label() || next.bound(actNext).name != "S" {
+	if next.keyPreset() != presetCustom || next.bound(actVolumeUp).name != (keyCombo{ui.Alt, ui.KeyUp}).label() || next.bound(actNext).name != "未设置" {
 		t.Fatalf("read back: preset %d, 增大音量 %q 下一个 %q", next.keyPreset(), next.bound(actVolumeUp).name, next.bound(actNext).name)
 	}
 	pick(t, next, ntt, "分离")
@@ -122,8 +123,8 @@ func TestShortcut1005PresetTweakPersistRestore(t *testing.T) {
 	}
 
 	pick(t, next, ntt, "默认（合并）")
-	if next.keyPreset() != presetMerged || next.bound(actPrev).name != "↑  或  W" || next.bound(actSeekBack).name != "←  或  A" ||
-		next.bound(actVolumeUp).name != "Shift + =" || next.bound(actSpeedDown).name != "[" || next.keyOverrides != nil {
+	if next.keyPreset() != presetMerged || next.bound(actPrev).name != "↑  或  W" || next.bound(actSeekBack).name != "←" ||
+		next.bound(actVolumeUp).name != "Shift + =" || next.bound(actSpeedDown).name != "A  或  [" || next.keyOverrides != nil {
 		t.Fatalf("默认（合并）: preset %d, 上一个 %q 后退 %q 增大音量 %q 减速 %q, overrides %v", next.keyPreset(),
 			next.bound(actPrev).name, next.bound(actSeekBack).name, next.bound(actVolumeUp).name, next.bound(actSpeedDown).name, next.keyOverrides)
 	}

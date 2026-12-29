@@ -652,6 +652,7 @@ type app struct {
 	theater        bool          // 网页全屏: the video fills the window, the dock and bars away
 	theaterPrev    bool          // theater as it was when full screen came on, which leaving it by toggle restores (#24)
 	tookScreen     bool          // the player made the window full screen, and takes it out again; false for one the user made so (#1544)
+	fsWasMaximized bool          // the window was maximized (or filled the work area) when the player took it full screen: leaving restores that, not the launch size healWindowBounds would shrink an oversized restored frame to
 	winFS          bool          // window full-screen state when win is nil (tests)
 	topLeftEnd     float32       // the top bar's left group's right edge, as laid out last (searchField)
 	topRightX      float32       // the top-right buttons' left edge, as laid out last
@@ -6955,11 +6956,7 @@ func (a *app) watchWindow() {
 	a.win.OnBlur(a.windowsBlurred)
 	a.win.OnFocus(a.windowFocused)
 	a.followWhileMinimized(a.win)
-	a.win.OnLeaveFullScreen(func() {
-		a.tookScreen = false
-		a.syncAlwaysOnTop()
-		a.healWindowBoundsLater()
-	})
+	a.win.OnLeaveFullScreen(a.leaveFullScreen)
 	a.win.OnUnmaximize(a.healWindowBoundsLater)
 }
 

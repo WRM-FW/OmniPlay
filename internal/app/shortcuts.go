@@ -194,14 +194,14 @@ func biliDefaultBackKeys() []keyCombo {
 
 var keyActions = [actCount]keyAction{
 	actPlayPause:   {"playPause", scopePlayer, "播放/暂停", key1(ui.KeySpace), nil},
-	actSeekBack:    {"seekBack", scopePlayer, "快退一个步进，按住连续快退", []keyCombo{{0, ui.KeyLeft}, {0, ui.KeyA}}, nil},
-	actSeekForward: {"seekForward", scopePlayer, "快进一个步进，按住临时倍速播放或连续快进", []keyCombo{{0, ui.KeyRight}, {0, ui.KeyD}}, nil},
+	actSeekBack:    {"seekBack", scopePlayer, "快退一个步进，按住连续快退", []keyCombo{{0, ui.KeyLeft}}, nil},
+	actSeekForward: {"seekForward", scopePlayer, "快进一个步进，按住临时倍速播放或连续快进", []keyCombo{{0, ui.KeyRight}}, nil},
 	// #1045: none by default, so that it takes no key from anyone.
 	actBoostHold: {"boostHold", scopePlayer, "按住临时倍速播放", nil, nil},
 	actSeekStart: {"seekStart", scopePlayer, "回到开头", key1(ui.Key0), nil},
 	// stepKeys takes them: each mode steps its own way (#973).
 	actPrev: {"prev", scopePlayer, "上一个视频 / 上一集", []keyCombo{{0, ui.KeyUp}, {0, ui.KeyW}}, nil},
-	actNext: {"next", scopePlayer, "下一个视频 / 下一集", []keyCombo{{0, ui.KeyDown}, {0, ui.KeyS}}, nil},
+	actNext: {"next", scopePlayer, "下一个视频 / 下一集", []keyCombo{{0, ui.KeyDown}}, nil},
 	actClear: {"clear", scopePlayer, "清屏", key1(ui.KeyJ), func(a *app, _ *slot) {
 		a.setClear(!a.clear)
 		if a.clear {
@@ -212,9 +212,9 @@ var keyActions = [actCount]keyAction{
 	actTheater:    {"theater", scopePlayer, "网页全屏", key1(ui.KeyY), func(a *app, _ *slot) { a.toggleTheater() }},
 	actVolumeUp:   {"volumeUp", scopePlayer, "增大音量", []keyCombo{{ui.Shift, ui.KeyEqual}}, func(a *app, _ *slot) { a.nudgeVolume(a.volumeKeyDelta()) }},
 	actVolumeDown: {"volumeDown", scopePlayer, "减小音量", []keyCombo{{ui.Shift, ui.KeyMinus}}, func(a *app, _ *slot) { a.nudgeVolume(-a.volumeKeyDelta()) }},
-	actSpeedUp:    {"speedUp", scopePlayer, "加速", key1(ui.KeyBracketRight), func(a *app, _ *slot) { a.nudgeSpeed(1) }},
-	actSpeedDown:  {"speedDown", scopePlayer, "减速", key1(ui.KeyBracketLeft), func(a *app, _ *slot) { a.nudgeSpeed(-1) }},
-	actSpeedReset: {"speedReset", scopePlayer, "切换 1 倍速与上次倍速", key1(ui.KeyBackslash), func(a *app, _ *slot) { a.resetSpeed() }},
+	actSpeedUp:    {"speedUp", scopePlayer, "加速 0.1（全局）", []keyCombo{{0, ui.KeyD}, {0, ui.KeyBracketRight}}, func(a *app, _ *slot) { a.nudgeSpeed(1) }},
+	actSpeedDown:  {"speedDown", scopePlayer, "减速 0.1（全局）", []keyCombo{{0, ui.KeyA}, {0, ui.KeyBracketLeft}}, func(a *app, _ *slot) { a.nudgeSpeed(-1) }},
+	actSpeedReset: {"speedReset", scopePlayer, "切换 1 倍速与上次倍速（全局）", []keyCombo{{0, ui.KeyS}, {0, ui.KeyBackslash}}, func(a *app, _ *slot) { a.resetSpeed() }},
 
 	actLike: {"like", scopeDouyin, "点赞", key1(ui.KeyZ), func(a *app, s *slot) {
 		if s.v.Live == nil {
@@ -281,12 +281,12 @@ var keyActions = [actCount]keyAction{
 		a.toast = onOff(a.dmShows(a.shortMode()), "已开启弹幕", "已关闭弹幕")
 	}},
 	// Shift+M as B 站's 静音, whose scope this one's leaves (#980).
-	actVideoMute:    {"videoMute", scopeAudio, "临时单视频 / 单音频静音（切换视频自动恢复）", []keyCombo{{ui.Shift, ui.KeyM}}, func(a *app, s *slot) { a.toggleActiveVideoMute(s) }},
-	actTabMute:      {"tabMute", scopeWindow, "静音 / 取消静音当前标签页（不影响其它标签页）", nil, nil},
-	actQuickHome:    {"quickHome", scopeWindow, "快速打开主页", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeHome) }},
-	actQuickBili:    {"quickBili", scopeWindow, "快速打开哔哩哔哩", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeBili) }},
-	actQuickDouyin:  {"quickDouyin", scopeWindow, "快速打开抖音", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeDouyin) }},
-	actQuickTikTok:  {"quickTikTok", scopeWindow, "快速打开 TikTok", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeTikTok) }},
+	actVideoMute:   {"videoMute", scopeAudio, "临时单视频 / 单音频静音（切换视频自动恢复）", []keyCombo{{ui.Shift, ui.KeyM}}, func(a *app, s *slot) { a.toggleActiveVideoMute(s) }},
+	actTabMute:     {"tabMute", scopeWindow, "静音 / 取消静音当前标签页（不影响其它标签页）", nil, nil},
+	actQuickHome:   {"quickHome", scopeWindow, "快速打开主页", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeHome) }},
+	actQuickBili:   {"quickBili", scopeWindow, "快速打开哔哩哔哩", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeBili) }},
+	actQuickDouyin: {"quickDouyin", scopeWindow, "快速打开抖音", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeDouyin) }},
+	actQuickTikTok: {"quickTikTok", scopeWindow, "快速打开 TikTok", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeTikTok) }},
 
 	actRotateVideo: {"rotateVideo", scopePlayer, "顺时针旋转画面 90°", key1(ui.KeyR), func(a *app, _ *slot) {
 		a.videoRotation.change(func(o *orientation) { o.turn(1) })
@@ -856,33 +856,28 @@ func (a *app) resetKeys() {
 type keyPreset uint8
 
 const (
-	presetMerged keyPreset = iota // the defaults: WASD and the arrows alike step and seek
-	presetSplit                   // WASD step and seek, the arrows turn the volume and the speed
+	presetMerged keyPreset = iota // the defaults: arrows step and seek, ASD speed
+	presetSplit                   // ASD speed, the arrows turn the volume and the speed
 	presetCustom                  // neither, as after one of their keys changed alone
 )
 
 var keyPresetLabels = [...]string{presetMerged: "默认（合并）", presetSplit: "分离", presetCustom: "自定义"}
 
 // presetActs are the actions a keyPreset binds.
-var presetActs = [...]keyActionID{actPrev, actNext, actSeekBack, actSeekForward, actVolumeUp, actVolumeDown, actSpeedDown, actSpeedUp}
+var presetActs = [...]keyActionID{actPrev, actNext, actSeekBack, actSeekForward, actVolumeUp, actVolumeDown, actSpeedDown, actSpeedUp, actSpeedReset}
 
-// splitLeads are presetSplit's WASD and arrows, one to an action.
+// splitLeads are presetSplit's lead keys, one to an action: ASD speed
+// in both presets, the arrows volume and speed here. Next and the seeks
+// have no lead here; their arrows are taken.
 var splitLeads = map[keyActionID]ui.Key{
-	actPrev: ui.KeyW, actNext: ui.KeyS, actSeekBack: ui.KeyA, actSeekForward: ui.KeyD,
-	actVolumeUp: ui.KeyUp, actVolumeDown: ui.KeyDown, actSpeedDown: ui.KeyLeft, actSpeedUp: ui.KeyRight,
+	actPrev:     ui.KeyW,
+	actVolumeUp: ui.KeyUp, actVolumeDown: ui.KeyDown, actSpeedDown: ui.KeyA, actSpeedUp: ui.KeyD, actSpeedReset: ui.KeyS,
 }
 
 // presetKeys is the keys p binds each of presetActs to. presetSplit keeps
-// the defaults that are neither WASD nor an arrow, as Shift + = and [ ].
+// the defaults that are neither WASD nor an arrow, as Shift + = and [ ],
+// and adds Left/Right to the speed keys.
 func presetKeys(p keyPreset) map[keyActionID][]keyCombo {
-	lead := func(k keyCombo) bool {
-		for _, l := range splitLeads {
-			if k == (keyCombo{0, l}) {
-				return true
-			}
-		}
-		return false
-	}
 	out := map[keyActionID][]keyCombo{}
 	for _, id := range presetActs {
 		defaults := keyActions[id].keys
@@ -890,13 +885,24 @@ func presetKeys(p keyPreset) map[keyActionID][]keyCombo {
 			out[id] = defaults
 			continue
 		}
-		keys := []keyCombo{{0, splitLeads[id]}}
-		for _, k := range defaults {
-			if !lead(k) {
-				keys = append(keys, k)
+		if leadKey, ok := splitLeads[id]; ok {
+			keys := []keyCombo{{0, leadKey}}
+			for _, k := range defaults {
+				if k.mods != 0 || (k.key != ui.KeyA && k.key != ui.KeyS && k.key != ui.KeyD && k.key != ui.KeyW &&
+					k.key != ui.KeyUp && k.key != ui.KeyDown && k.key != ui.KeyLeft && k.key != ui.KeyRight) {
+					if !slices.Contains(keys, k) {
+						keys = append(keys, k)
+					}
+				}
 			}
+			out[id] = keys
+		} else {
+			out[id] = []keyCombo{} // next/seek: arrows taken by volume/speed
 		}
-		out[id] = keys
+	}
+	if p == presetSplit {
+		out[actSpeedDown] = append(out[actSpeedDown], keyCombo{0, ui.KeyLeft})
+		out[actSpeedUp] = append(out[actSpeedUp], keyCombo{0, ui.KeyRight})
 	}
 	return out
 }
@@ -930,7 +936,7 @@ func (a *app) applyKeyPreset(p keyPreset) {
 	}
 	a.setKeyBindings(b)
 	a.keyRec = nil
-	a.toast = onOff(p == presetSplit, "已切换为分离方案：WASD 管播放，方向键管音量与倍速", "已切换为默认方案：WASD 与方向键同为切换与快退 / 快进")
+	a.toast = onOff(p == presetSplit, "已切换为分离方案：ASD 管倍速，方向键管音量与倍速", "已切换为默认方案：方向键切换与快退 / 快进，ASD 管倍速")
 }
 
 func (a *app) searchKeys(c *ui.Context, textFocused bool) {
@@ -1550,12 +1556,22 @@ func (a *app) noSpeed() bool {
 	return true
 }
 
-// nudgeSpeed plays a 调速步进 faster (sign 1) or slower (-1).
+// globalSpeed sets every platform's speed to s at once (ASD keys, as in
+// Nexora): switching platform or video keeps it. settleSpeed applies it
+// once the presses stop; the bar reads speedOf, so it stays in sync.
+func (a *app) globalSpeed(s float64) {
+	for _, m := range []appMode{modeBili, modeDouyin, modeTikTok} {
+		a.recordSpeed(m, s)
+	}
+	a.speedDue = time.Now().Add(speedSettle)
+}
+
+// nudgeSpeed plays 0.1 faster (sign 1, D) or slower (-1, A), globally.
 func (a *app) nudgeSpeed(sign int) {
 	if a.noSpeed() {
 		return
 	}
-	a.keySpeed(max(minSpeed, a.playSpeed()+float64(sign)*a.playSpeedStep()))
+	a.globalSpeed(max(minSpeed, a.playSpeed()+float64(sign)*0.1))
 	a.indicate("倍速", fmt.Sprintf("%gx", a.playSpeed()))
 }
 
@@ -1570,7 +1586,16 @@ func (a *app) resetSpeed() {
 	if a.noSpeed() {
 		return
 	}
-	a.keySpeed(toggledSpeed(a.playSpeed(), a.previousSpeeds[a.mode]))
+	prev := a.previousSpeeds[a.mode]
+	if prev <= 0 {
+		for _, m := range []appMode{modeBili, modeDouyin, modeTikTok} {
+			if a.previousSpeeds[m] > 0 {
+				prev = a.previousSpeeds[m]
+				break
+			}
+		}
+	}
+	a.globalSpeed(toggledSpeed(a.playSpeed(), prev))
 	a.indicate("倍速", fmt.Sprintf("%gx", a.playSpeed()))
 }
 

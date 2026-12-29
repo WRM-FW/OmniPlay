@@ -34,13 +34,8 @@ func TestFluentShot(t *testing.T) {
 	for _, h := range []*images{a.hubImages(hub.Douyin), a.hubImages(hub.TikTok), a.hubImages(hub.Bili)} {
 		*h = *newImages(fakeCover, func(fn func()) { pics <- fn })
 	}
-	now := time.Now()
 	a.aggHome = aggHomeState{
 		loaded: true,
-		cont: []hub.Item{
-			{Source: hub.Bili, ID: "BV1", Title: "【4K】这可能是今年最好的动画短片", Author: "动画研究所", Cover: "wide:#3d5a80", Duration: 12 * time.Minute, Progress: 3 * time.Minute, WatchedAt: now},
-			{Source: hub.Douyin, ID: "d0", Title: "猫猫大战扫地机器人", Author: "喵星日常", Cover: "tall:#e07a5f", Duration: 45 * time.Second, Progress: 20 * time.Second, WatchedAt: now},
-		},
 		items: []hub.Item{
 			{Source: hub.Bili, ID: "BV2", Title: "苹果的折叠屏，让我很不体面", Author: "TESTV", Cover: "wide:#264653", Duration: 13 * time.Minute},
 			{Source: hub.Bili, ID: "BV4", Title: "How CPUs work, explained simply", Author: "Tech Explained", Cover: "wide:#2a9d8f", Duration: 18 * time.Minute},

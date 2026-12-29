@@ -19,6 +19,14 @@ const (
 	fluentControlH      = 32
 	fluentPagePad       = 32 // page content inset, Store/Settings style
 	fluentCaptionSafe   = 12 // gap kept between content and caption buttons
+	// 4px grid: every bar's padding, gap and control size is a multiple
+	// of fluentGrid, so top bar, player bar and caption share baselines.
+	fluentGrid  = 4
+	fluentGapS  = 8
+	fluentGapM  = 12
+	fluentGapL  = 16
+	fluentBarH  = 44 // player control bar
+	fluentIconH = 32 // icon buttons in bars (16 glyph + 8 padding a side)
 )
 
 // sysAccent is the Windows system accent as the frame reports it
@@ -138,4 +146,8 @@ func fluentCardSurface(el ui.Element, hovered bool) ui.Element {
 
 // Segoe Fluent Icons-style line glyphs for the shell, drawn as strokes.
 var iconNavToggle = strokeIcon(`<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9.5 4v16"/>`)
+
+// iconPanelRight is the side-panel toggle glyph (right pane), replacing
+// the 展开栏/收起栏 text chip in the player controls.
+var iconPanelRight = strokeIcon(`<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14.5 4v16"/>`)
 var iconHome = strokeIcon(`<path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>`)

@@ -697,7 +697,7 @@ type modeAboutInfo struct {
 }
 
 var builtinModeAbout = [modeCount]modeAboutInfo{
-	modeHome:    {"主页", "三平台聚合推荐 · 搜索 · 继续观看"},
+	modeHome:    {"主页", "三平台聚合推荐 · 搜索"},
 	modeBili:    {"哔哩哔哩", "首页 · 热门 · 弹幕 · 直播"},
 	modeDouyin:  {"抖音", "推荐 · 精选 · 直播"},
 	modeTikTok:  {"TikTok", "For You · 字幕翻译 · 直播"},
