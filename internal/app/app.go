@@ -7095,7 +7095,7 @@ func (a *app) windowOptions() mygo.WindowOptions {
 		// content paints its own opaque surface over it.
 		Vibrancy:             mygo.VibrancySidebar,
 		TitleBarStyle:        mygo.TitleBarHidden,
-		TitleBarHeight:       topBarHeight,
+		TitleBarHeight:       captionButtonHeight,
 		TrafficLightPosition: &mygo.Point{X: 18, Y: 18},
 		BackgroundColor:      onOff(a.effectiveThemeFor(a.mode) == "dark" || a.effectiveThemeFor(a.mode) == "" && mygo.Theme.IsDark(), darkPal.bgHex, lightPal.bgHex),
 		Content: ui.View(func(c *ui.Context) {
