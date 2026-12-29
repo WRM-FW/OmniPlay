@@ -150,7 +150,7 @@ func IsAccountPath(rel string) bool {
 		return false
 	}
 	switch rel {
-	case "Douyin/cookies.json", "TikTok/cookies.json", "Douyin/bilibili-device.json":
+	case "Douyin/cookies.json", "Douyin/bilibili-device.json":
 		return true
 	}
 	if IsAccountList(rel) {

@@ -137,7 +137,7 @@ func (l *Log) SetBookmarkFolders(it Item, ids []string) {
 
 // Graphic reports whether the item is 图文, pictures or text to look
 // through, rather than something that plays. The kinds are the plugins'
-// content_kind. Without one: a book is read, and a Douyin or TikTok post
+// content_kind. Without one: a book is read, and a Douyin post
 // saved before its kind was kept is 图文 when it has no length, as only
 // those have none.
 func (i Item) Graphic() bool {

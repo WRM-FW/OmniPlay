@@ -32,7 +32,6 @@ func SupportsHEVCHardware() bool { return hevcHardware() }
 // Media Foundation through bridges that carry H.264 and HEVC only.
 func SupportsAV1Hardware() bool { return false }
 
-
 var av1Hardware = sync.OnceValue(func() bool {
 	return probeHardware(mfVideoFormatAV1, d3d11DecoderProfileAV1Profile0)
 })

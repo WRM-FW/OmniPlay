@@ -35,8 +35,8 @@ func TestReleaseConfigInvariants(t *testing.T) {
 	if err := json.Unmarshal(raw, &cfg); err != nil {
 		t.Fatalf("parse mygo.json: %v", err)
 	}
-	if cfg.Name != "OmniPlay" || cfg.Identifier != "dev.wrmfw.omniplay" || cfg.Version != "0.1.0" {
-		t.Errorf("mygo.json identity = %+v, want OmniPlay/dev.wrmfw.omniplay/0.1.0", cfg)
+	if cfg.Name != "OmniPlay" || cfg.Identifier != "dev.wrmfw.omniplay" || cfg.Version != "0.1.7" {
+		t.Errorf("mygo.json identity = %+v, want OmniPlay/dev.wrmfw.omniplay/0.1.7", cfg)
 	}
 	if cfg.Out != "build.noindex" {
 		t.Errorf("mygo.json out = %q, want %q", cfg.Out, "build.noindex")

@@ -633,8 +633,8 @@ func TestLogTimerDoesNotRecreateRemovedDir(t *testing.T) {
 	}
 }
 
-func TestSourcesAreTheThreePlatforms(t *testing.T) {
-	want := []Source{Bili, Douyin, TikTok}
+func TestSourcesAreTheTwoPlatforms(t *testing.T) {
+	want := []Source{Bili, Douyin}
 	got := Sources()
 	if len(got) != len(want) {
 		t.Fatalf("Sources() = %v, want %v", got, want)
@@ -644,7 +644,7 @@ func TestSourcesAreTheThreePlatforms(t *testing.T) {
 			t.Fatalf("Sources() = %v, want %v", got, want)
 		}
 	}
-	if Source("hongguo").Valid() || Source("tvbox").Valid() || Source("youtube").Valid() {
+	if Source("hongguo").Valid() || Source("tvbox").Valid() || Source("youtube").Valid() || Source("tiktok").Valid() {
 		t.Fatal("removed modes must not be valid sources")
 	}
 }

@@ -54,8 +54,8 @@ var ErrSourceForbidden = errors.New("media: HTTP 403")
 // StreamOptions configures custom HTTP headers and optional ISO-BMFF CENC
 // (AES-128-CTR) streaming decryption for a media stream. Client, when set,
 // fetches the stream instead of the loopback proxy's own (which follows the
-// environment's proxy), as TikTok's goes through its proxy and nothing else
-// does; a stream with one always goes through the loopback proxy.
+// environment's proxy); a stream with one always goes through the loopback
+// proxy.
 type StreamOptions struct {
 	Headers         map[string]string
 	FallbackSources []string // backup upstream URLs tried in order during preflight on failure/403/410/5xx
@@ -1612,7 +1612,7 @@ func newRouteToken() (string, error) {
 }
 
 // queryNamesMP3 reports whether rawURL says in its query that it is MP3:
-// TikTok's music addresses carry mime_type=audio_mpeg while their server
+// some music addresses carry mime_type=audio_mpeg while their server
 // answers Content-Type video/mp4.
 func queryNamesMP3(rawURL string) bool {
 	u, err := url.Parse(rawURL)
@@ -3858,8 +3858,7 @@ func isSensitiveHeader(name string) bool {
 
 func carryCookieAcrossRedirect(from, to *url.URL) bool {
 	return from != nil && to != nil && from.Scheme == "https" && to.Scheme == "https" &&
-		((IsTikTokMediaHost(from.Hostname()) && IsTikTokMediaHost(to.Hostname())) ||
-			(isUCMediaHost(from.Hostname()) && isUCMediaHost(to.Hostname())))
+		isUCMediaHost(from.Hostname()) && isUCMediaHost(to.Hostname())
 }
 
 func isUCMediaHost(host string) bool {
@@ -3868,47 +3867,17 @@ func isUCMediaHost(host string) bool {
 }
 
 // applyHeaders sets the route's headers on a request to target. Credentials
-// go only to the source's own host, except that a TikTok or UC route's Cookie
-// goes on to its other HTTPS hosts when the play address redirects to a CDN.
+// go only to the source's own host, except that a UC route's Cookie goes on
+// to its other HTTPS hosts when the play address redirects to a CDN.
 func (r *proxyRoute) applyHeaders(dst http.Header, target *url.URL) {
 	sameHost := target != nil && r.sourceHost != "" && strings.EqualFold(target.Hostname(), r.sourceHost)
-	tiktok := target != nil && target.Scheme == "https" && IsTikTokMediaHost(r.sourceHost) && IsTikTokMediaHost(target.Hostname())
 	uc := target != nil && target.Scheme == "https" && isUCMediaHost(r.sourceHost) && isUCMediaHost(target.Hostname())
 	for k, v := range r.headers {
-		if !sameHost && isSensitiveHeader(k) && !((tiktok || uc) && strings.EqualFold(k, "Cookie")) {
+		if !sameHost && isSensitiveHeader(k) && !(uc && strings.EqualFold(k, "Cookie")) {
 			continue
 		}
 		dst.Set(k, v)
 	}
-}
-
-// tiktokDomains are the registrable domains TikTok serves its site and
-// media from.
-var tiktokDomains = []string{
-	"tiktok.com", "tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com",
-	"tiktokv.com", "tiktokv.us", "tiktokv.eu", "tiktokw.us", "tiktokw.eu",
-}
-
-// IsTikTokMediaHost reports whether host, a URL's Hostname, is one of
-// tiktokDomains or a name under one: a DNS name of letters, digits and
-// hyphens whose labels are not empty, matched by whole labels, so neither
-// eviltiktok.com nor tiktok.com.evil.example is one.
-func IsTikTokMediaHost(host string) bool {
-	h := strings.ToLower(strings.TrimSuffix(host, "."))
-	if h == "" || len(h) > 253 {
-		return false
-	}
-	for label := range strings.SplitSeq(h, ".") {
-		if label == "" || len(label) > 63 || strings.Trim(label, "abcdefghijklmnopqrstuvwxyz0123456789-") != "" {
-			return false
-		}
-	}
-	for _, d := range tiktokDomains {
-		if h == d || strings.HasSuffix(h, "."+d) {
-			return true
-		}
-	}
-	return false
 }
 
 func (r *proxyRoute) rewriteM3U8(body string, base *url.URL, proxyAddr, token string) string {

@@ -133,7 +133,7 @@ type Video struct {
 	Private          bool   // 私密: only its author gets it
 	AuthorID         string // sec_uid, which Posts takes
 	AuthorUID        string // the numeric ID, which Watched takes
-	AuthorHandle     string // uniqueId / @handle (TikTok profile fallback)
+	AuthorHandle     string // uniqueId / @handle
 	AuthorFollow     int    // 0: not following, 1: following, 2: mutual
 	AuthorRoom       string `json:"-"` // the room the author was live in as the list came, "0" for none; "" where the list does not say
 	Size             int64
@@ -165,7 +165,7 @@ type Video struct {
 	Music     Music       // its sound, to hear alone or save; no ID where the list does not say
 
 	Qualities []Quality       // the definitions to choose from, finest first; PlayURL is Douyin's 智能 pick
-	Subtitles []SubtitleTrack // optional WebVTT caption tracks (e.g. TikTok subtitleInfos)
+	Subtitles []SubtitleTrack // optional WebVTT caption tracks
 
 	CommentSearch SearchPrompt // the 大家都在搜 word Douyin shows atop the video's comments, if any
 	SearchWords   []string     // every word Douyin suggests searching beside the video, 大家都在搜 first
@@ -290,8 +290,8 @@ const searchPromptHint = "大家都在搜"
 
 // SubtitleTrack describes one WebVTT caption track attached to a video.
 type SubtitleTrack struct {
-	ID       string // optional TikTok claSubtitleID used for native subtitle translation
-	Lang     string // normalized BCP-47 / TikTok language code, e.g. "zh-Hant", "en", "ja"
+	ID       string // optional subtitle id used for native subtitle translation
+	Lang     string // normalized BCP-47 language code, e.g. "zh-Hant", "en", "ja"
 	Label    string // human-readable display label, e.g. "中文 (繁體)", "English"
 	URL      string
 	Format   string // e.g. "webvtt"
@@ -334,6 +334,9 @@ func loginFromCookies(cs []Cookie) login {
 }
 
 func (c *Client) cookies() login {
+	if c == nil {
+		return login{}
+	}
 	if l := c.login.Load(); l != nil {
 		return *l
 	}
@@ -982,7 +985,7 @@ func (c *Client) loadCachedDevice() bool {
 // ensureAnonymous lazily registers a device cookie (ttwid) on the first
 // request when startup had neither cookies.json nor a cached device.json.
 func (c *Client) ensureAnonymous(ctx context.Context) {
-	if !c.needAnon.Load() || c.http == nil {
+	if c == nil || !c.needAnon.Load() || c.http == nil {
 		return
 	}
 	c.anonMu.Lock()
@@ -2942,7 +2945,7 @@ func (p CommentPic) Full() string {
 type Comment struct {
 	ID, Author, Text, Place string // Place is the region Douyin shows, as 广东
 	AuthorID                string // the commenter's sec_uid, for opening their profile
-	AuthorHandle            string // uniqueId / @handle (TikTok profile fallback)
+	AuthorHandle            string // uniqueId / @handle
 	Avatar                  string // the author's picture
 	ReplyTo                 string // in a reply to a reply, whom it answers
 	ReplyToID               string // the answered user's sec_uid, when Douyin includes it

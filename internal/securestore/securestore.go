@@ -79,7 +79,7 @@ func policy() (s Sealer, seals bool) {
 func IsLogin(path string) bool {
 	name := filepath.Base(path)
 	switch name {
-	case "cookies.json", // Douyin's, and TikTok's but on Windows
+	case "cookies.json", // Douyin's
 		"guard.json",                                      // Douyin's signing keys
 		"bilibili-accounts.json", "youtube-accounts.json", // every account kept
 		"tvbox-state.json", // the network drives' cookies and passwords

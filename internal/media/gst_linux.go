@@ -192,7 +192,6 @@ func SupportsAV1Hardware() bool {
 	return hwCodecs.av1
 }
 
-
 const (
 	fragStartBack = 3000 // ms
 	fragStartHold = 0    // ms

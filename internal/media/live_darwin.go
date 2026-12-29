@@ -44,7 +44,6 @@ func SupportsHEVCHardware() bool { return !noHEVC.Load() && hevcHardware() }
 // as Macs from M3 on do. AVPlayer plays AV1 in fMP4 HLS there.
 func SupportsAV1Hardware() bool { return av1Hardware() }
 
-
 var (
 	hevcHardware = sync.OnceValue(func() bool { return vtHardwareDecodes("hvc1") })
 	av1Hardware  = sync.OnceValue(func() bool { return vtHardwareDecodes("av01") })

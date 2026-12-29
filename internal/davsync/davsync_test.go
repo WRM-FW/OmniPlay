@@ -136,7 +136,7 @@ func TestOnlyLoginsAreSealedOrOpened(t *testing.T) {
 		"Douyin/huya-cookies.json":           true,
 		"Douyin/youtube-session.json":        false, // removed mode: old logins ignored
 		"Douyin/fanqie/fanqie-session.json":  false, // a removed mode
-		"TikTok/cookies.json":                true,
+		"TikTok/cookies.json":                false, // removed mode
 		"Douyin/settings.json":               false,
 		"Douyin/webdav.json":                 false,
 		"Douyin/device.json":                 false, // Douyin's guard keys bind it to one machine

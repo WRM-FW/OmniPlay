@@ -93,7 +93,7 @@ func signedIn(f File) bool {
 	switch {
 	case !IsAccountPath(f.Path) || strings.HasSuffix(f.Path, "-device.json"):
 		return false
-	case f.Path == "Douyin/cookies.json" || f.Path == "TikTok/cookies.json":
+	case f.Path == "Douyin/cookies.json":
 		var cs []dy.Cookie
 		return json.Unmarshal(f.Data, &cs) == nil && dy.LoggedIn(cs)
 	}

@@ -21,12 +21,12 @@ const (
 	TikTok Source = "tiktok"
 )
 
-var builtinSources = []Source{Bili, Douyin, TikTok}
+var builtinSources = []Source{Bili, Douyin}
 
 // Sources is every platform the hub can list, in NavigationView order.
 func Sources() []Source { return slices.Clone(builtinSources) }
 
-// Valid reports whether s is one of the three platforms; records saved by
+// Valid reports whether s is one of the two platforms; records saved by
 // the ten-mode original for removed modes are not.
 func (s Source) Valid() bool { return slices.Contains(builtinSources, s) }
 
@@ -121,7 +121,7 @@ const ErrTimeout = "请求超时"
 // SearchAll asks every provider at once for up to perSource items, and hands
 // each source's section to done as it comes, from that search's goroutine,
 // so a slow site holds up only its own. A site whose search does not heed ctx
-// (Douyin's and TikTok's take none) still ends when ctx does, as ErrTimeout;
+// (Douyin's takes none) still ends when ctx does, as ErrTimeout;
 // its late answer is dropped. It returns when every section is done.
 func SearchAll(ctx context.Context, ps []Provider, q string, perSource int, done func(Section)) {
 	type answer struct {
