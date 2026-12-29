@@ -1,11 +1,11 @@
 package app
 
 import (
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 // #1137: 屏蔽礼物 at the top of a Douyin live room's chat leaves the gifts

@@ -3,11 +3,11 @@ package app
 import (
 	"bytes"
 	"encoding/binary"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/png"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 func buildTestICO(entries []struct {

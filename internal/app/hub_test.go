@@ -5,11 +5,9 @@ import (
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 	"douyin/internal/hub"
-	"douyin/internal/tiktok"
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"net/http"
-	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
@@ -27,14 +25,6 @@ func newHubApp(t *testing.T) *app {
 	a.openHubLog()
 	a.posted = make(chan func(), 64)
 	stubOfflineServices(a)
-	tt, err := tiktok.New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.SetProxy("http://127.0.0.1:1"); err != nil {
-		t.Fatal(err)
-	}
-	a.tt = tt
 	t.Cleanup(func() {
 		stopSettingsSave(a)
 		if a.hub != nil {
@@ -184,30 +174,21 @@ func TestHubDouyinHistoryAutoNext(t *testing.T) {
 // gives now, not the bare record.
 func TestHubOpenItemFetchesPlayAddress(t *testing.T) {
 	a := newHubApp(t)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/item/detail/" && r.URL.Query().Get("itemId") == "v9" {
-			_, _ = w.Write([]byte(`{"statusCode":0,"itemInfo":{"itemStruct":{"id":"v9","desc":"看过","author":{"nickname":"阿四","secUid":"MS4w_a"},"video":{"playAddr":"https://v16.tiktokcdn.com/v9.mp4","duration":10}}}}`))
-			return
-		}
-		w.WriteHeader(http.StatusNotFound)
-	}))
-	defer srv.Close()
-	tt, err := tiktok.New() // without newHubApp's dead proxy, which this server is behind too
-	if err != nil {
-		t.Fatal(err)
-	}
-	tt.SetBaseURLForTest(srv.URL)
-	a.tt = tt
-	a.mode = modeTikTok // this test app has no TikTok pages to switch to
+	a.hubUI.open = true
+	a.hubOpenShort(hub.Item{Source: hub.Douyin, ID: "v9", Title: "看过", Author: "阿四"},
+		func(id string) (dy.Video, error) {
+			return dy.Video{ID: id, Desc: "看过", PlayURL: "https://example.test/v9.mp4"}, nil
+		})
+	drain(t, a, func() bool {
+		top := a.cur()
+		return top != nil && len(top.list) == 1 && top.list[0].v.ID == "v9" && top.list[0].v.PlayURL != ""
+	})
+
+	// A record from a removed platform cannot be opened.
 	a.hubUI.open = true
 	a.hubOpenItem(hub.Item{Source: hub.TikTok, ID: "v9", Title: "看过", Author: "阿四"})
-	if a.hubUI.open {
-		t.Fatal("panel stayed open")
-	}
-	drainPost(t, a)
-	top := a.cur()
-	if top == nil || len(top.list) != 1 || top.list[0].v.ID != "v9" || top.list[0].v.PlayURL == "" {
-		t.Fatalf("page = %+v", top)
+	if !a.hubUI.open || a.toast == "" {
+		t.Fatalf("removed-source item opened: open=%v toast=%q", a.hubUI.open, a.toast)
 	}
 }
 
@@ -233,7 +214,7 @@ func TestMarkWatchedRecordsWithoutLogin(t *testing.T) {
 // search itself puts its word in that list.
 func TestSearchRecordsAndShowsRecent(t *testing.T) {
 	a := newHubApp(t)
-	a.hub.RecordSearch("短剧", hub.TikTok)
+	a.hub.RecordSearch("短剧", hub.Douyin)
 	tt := newTester(a)
 	if err := tt.Click("搜索"); err != nil {
 		t.Fatal(err)
@@ -269,7 +250,7 @@ func TestHubSearchReachesModesNeverEntered(t *testing.T) {
 	if !tt.HasText("B站的猫") || tt.HasText("YouTube") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
-	if !tt.HasText("哔哩哔哩") || !tt.HasText("TikTok") || !tt.HasText("抖音") {
+	if !tt.HasText("哔哩哔哩") || tt.HasText("TikTok") || !tt.HasText("抖音") {
 		t.Fatalf("a source went missing: %q", tt.Texts())
 	}
 }
@@ -368,7 +349,7 @@ func TestBiliDockOpensHubHistory(t *testing.T) {
 func TestHubContinueWatchingFilter(t *testing.T) {
 	a := newHubApp(t)
 	a.hub.Record(hub.Item{Source: hub.Douyin, ID: "d1", Title: "抖音无进度"})
-	a.hub.Record(hub.Item{Source: hub.TikTok, ID: "tt1", Title: "TikTok未看完", Progress: 12 * time.Second, Duration: 5 * time.Minute})
+	a.hub.Record(hub.Item{Source: "hongguo", ID: "hg1", Title: "旧平台未看完", Progress: 12 * time.Second, Duration: 5 * time.Minute})
 	a.hub.Record(hub.Item{Source: hub.Bili, ID: "b1", Title: "B站看一半", Progress: 45 * time.Second, Duration: 5 * time.Minute})
 	a.hub.Record(hub.Item{Source: hub.Bili, ID: "b2", Title: "B站已看完", Progress: 4*time.Minute + 58*time.Second, Duration: 5 * time.Minute})
 	a.hub.Record(hub.Item{Source: hub.Bili, ID: "b3", Title: "B站直播", Live: true, Progress: 30 * time.Second})
@@ -389,7 +370,7 @@ func TestHubContinueWatchingFilter(t *testing.T) {
 	if !a.hubUI.unfinished {
 		t.Fatal("unfinished filter not enabled")
 	}
-	if !tt.HasText("TikTok未看完") || !tt.HasText("B站看一半") {
+	if !tt.HasText("旧平台未看完") || !tt.HasText("B站看一半") {
 		t.Fatalf("unfinished items missing: %q", tt.Texts())
 	}
 	if tt.HasText("抖音无进度") || tt.HasText("B站已看完") || tt.HasText("B站直播") {
@@ -401,7 +382,7 @@ func TestHubContinueWatchingFilter(t *testing.T) {
 		t.Fatalf("click 哔哩哔哩: %v, texts = %q", err, tt.Texts())
 	}
 	tt.Frame()
-	if !tt.HasText("B站看一半") || tt.HasText("TikTok未看完") {
+	if !tt.HasText("B站看一半") || tt.HasText("旧平台未看完") {
 		t.Fatalf("哔哩哔哩 + 继续观看 = %q", tt.Texts())
 	}
 

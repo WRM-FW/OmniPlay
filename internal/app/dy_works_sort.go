@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"slices"
 	"sort"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 type worksSort struct {

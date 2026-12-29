@@ -1,13 +1,13 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/dy"
 )
 
 func TestAuthorWorksSort(t *testing.T) {

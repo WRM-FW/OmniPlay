@@ -28,14 +28,12 @@ type orbitSnapshot struct {
 	Videos  []dy.Video `json:"videos"`
 }
 
-
 func (a *app) orbitCachePath() string {
 	if a.cacheDir == "" {
 		return ""
 	}
 	return filepath.Join(a.cacheDir, "orbit-picks.json")
 }
-
 
 func (a *app) coverCacheDir() string {
 	if a.cacheDir == "" {
@@ -101,8 +99,6 @@ func (a *app) saveOrbitCache() {
 	snap := orbitSnapshot{SavedAt: time.Now(), Videos: vs}
 	go writeJSONAtomic(path, snap)
 }
-
-
 
 func writeJSONAtomic(path string, v any) {
 	b, err := json.Marshal(v)

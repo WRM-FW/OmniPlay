@@ -23,10 +23,9 @@ func TestFluentShot3(t *testing.T) {
 	a := newHubApp(t)
 	pics := make(chan func(), 64)
 	a.img = newImages(fakeCover, func(fn func()) { pics <- fn })
-	for _, h := range []*images{a.hubImages(hub.Douyin), a.hubImages(hub.TikTok)} {
+	for _, h := range []*images{a.hubImages(hub.Douyin)} {
 		*h = *newImages(fakeCover, func(fn func()) { pics <- fn })
 	}
-	a.settingsSave.shortSource = "both"
 	a.mode = modeDouyin
 	tt := newTester(a)
 	tt.SetSize(1440, 900)
@@ -36,7 +35,7 @@ func TestFluentShot3(t *testing.T) {
 	shoot(t, tt, filepath.Join(dir, "01-settings-short-source.png"))
 	a.settingsOpen = false
 
-	a.openShortEntry()
+	a.switchMode(modeDouyin)
 	settle(tt, pics)
 	shoot(t, tt, filepath.Join(dir, "02-short-both.png"))
 	shootCrop(t, tt, filepath.Join(dir, "03-nav-subrows.png"), image.Rect(0, 0, 300, 460))

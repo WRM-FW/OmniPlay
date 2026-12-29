@@ -14,7 +14,7 @@ import (
 )
 
 // TestFluentShot renders the rebuilt Windows 11 Fluent surfaces to PNGs
-// for a look by eye: aggregate home, settings, Bilibili, TikTok,
+// for a look by eye: aggregate home, settings, Bilibili,
 // Douyin, the Bilibili player, and a title-bar close-up. It runs only
 // with DY_FLUENT_SHOT=dir.
 func TestFluentShot(t *testing.T) {
@@ -31,7 +31,7 @@ func TestFluentShot(t *testing.T) {
 	pics := make(chan func(), 64)
 	img := newImages(fakeCover, func(fn func()) { pics <- fn })
 	a.img = img
-	for _, h := range []*images{a.hubImages(hub.Douyin), a.hubImages(hub.TikTok), a.hubImages(hub.Bili)} {
+	for _, h := range []*images{a.hubImages(hub.Douyin), a.hubImages(hub.Bili)} {
 		*h = *newImages(fakeCover, func(fn func()) { pics <- fn })
 	}
 	a.aggHome = aggHomeState{
@@ -40,11 +40,11 @@ func TestFluentShot(t *testing.T) {
 			{Source: hub.Bili, ID: "BV2", Title: "苹果的折叠屏，让我很不体面", Author: "TESTV", Cover: "wide:#264653", Duration: 13 * time.Minute},
 			{Source: hub.Bili, ID: "BV4", Title: "How CPUs work, explained simply", Author: "Tech Explained", Cover: "wide:#2a9d8f", Duration: 18 * time.Minute},
 			{Source: hub.Douyin, ID: "d1", Title: "云南建水：5毛钱围炉烤豆腐", Author: "郑安眠", Cover: "tall:#9b5de5", Duration: 6 * time.Minute},
-			{Source: hub.TikTok, ID: "t1", Title: "POV: your cat judges you", Author: "catmemes", Cover: "tall:#f4a261", Duration: 22 * time.Second},
+			{Source: hub.Douyin, ID: "t1", Title: "POV: your cat judges you", Author: "catmemes", Cover: "tall:#f4a261", Duration: 22 * time.Second},
 			{Source: hub.Bili, ID: "BV3", Title: "葬送的芙莉莲 第5话", Author: "哔哩哔哩番剧", Cover: "wide:#e76f51", Duration: 24 * time.Minute},
 			{Source: hub.Bili, ID: "BV5", Title: "Lo-fi beats to study to", Author: "Lofi Girl", Cover: "wide:#6d597a", Live: true},
 			{Source: hub.Douyin, ID: "d2", Title: "总裁的替嫁新娘 第12集", Cover: "poster:#457b9d", Episode: 12},
-			{Source: hub.TikTok, ID: "t2", Title: "总裁的替嫁新娘", Cover: "poster:#06d6a0", Episode: 3},
+			{Source: hub.Douyin, ID: "t2", Title: "总裁的替嫁新娘", Cover: "poster:#06d6a0", Episode: 3},
 		},
 	}
 	a.mode = modeHome
@@ -98,11 +98,6 @@ func TestFluentShot(t *testing.T) {
 	})
 	settle(btt, pics)
 	shoot(t, btt, filepath.Join(dir, "06-player.png"))
-
-	// TikTok home.
-	a.mode = modeTikTok
-	settle(tt, pics)
-	shoot(t, tt, filepath.Join(dir, "04-tiktok.png"))
 }
 
 // shootTitleBar crops the top strip of the frame: the title bar with its

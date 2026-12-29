@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -19,6 +20,19 @@ func TestLeaveFullScreenRestoresLayout(t *testing.T) {
 		if a.theater != prev || a.tookScreen || a.fsWasMaximized {
 			t.Fatalf("prev %v: theater %v took %v fsMax %v", prev, a.theater, a.tookScreen, a.fsWasMaximized)
 		}
+	}
+	// Maximized going in: heal is suppressed through the exit transition,
+	// so a queued OnUnmaximize heal cannot shrink the restored window.
+	a2 := &app{theater: true, tookScreen: true, fsWasMaximized: true}
+	a2.leaveFullScreen()
+	if !a2.fsHealSuppressUntil.After(time.Now()) {
+		t.Fatal("heal not suppressed after maximized full-screen exit")
+	}
+	// Windowed going in: no suppression, heal may run.
+	a3 := &app{theater: true, tookScreen: true}
+	a3.leaveFullScreen()
+	if a3.fsHealSuppressUntil.After(time.Now()) {
+		t.Fatal("heal suppressed after windowed full-screen exit")
 	}
 	// A full screen the user made themselves: 网页全屏 stays as it was.
 	a := &app{theater: true, theaterPrev: false, tookScreen: false}
@@ -52,7 +66,7 @@ func TestASDGlobalSpeed(t *testing.T) {
 	a.nudgeSpeed(1)
 	a.nudgeSpeed(1)
 	a.nudgeSpeed(-1)
-	for _, m := range []appMode{modeBili, modeDouyin, modeTikTok} {
+	for _, m := range []appMode{modeBili, modeDouyin} {
 		if got := a.speedOf(m); got != 1.1 {
 			t.Fatalf("mode %v speed %v, want 1.1 global", m, got)
 		}
@@ -110,5 +124,23 @@ func TestBiliStageFollowsWindowSize(t *testing.T) {
 			shoot(t, tt, filepath.Join(dir, s.name))
 		}
 		_ = a
+	}
+}
+
+// One sidebar for every platform, and no 引力场 entry anywhere.
+func TestUnifiedDockNoOrbit(t *testing.T) {
+	t.Parallel()
+	for name, cat := range map[string]*dockCatalog{"douyin": dyDockCatalog, "bili": biliDockCatalog} {
+		for _, id := range cat.order {
+			if cat.byID[id].label == "引力场" {
+				t.Fatalf("%s sidebar still lists 引力场", name)
+			}
+		}
+		if cat.byID[dyDockHist].label != "历史" || cat.byID[dyDockDownloads].label != "下载列表" {
+			t.Fatalf("%s sidebar missing shared entries", name)
+		}
+	}
+	if dyDockCatalog.order[0] != dyDockHist || biliDockCatalog.order[0] != dyDockHist {
+		t.Fatal("sidebars do not share the same head order")
 	}
 }

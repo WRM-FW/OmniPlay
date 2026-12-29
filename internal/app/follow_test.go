@@ -2,14 +2,14 @@ package app
 
 import (
 	"context"
+	"douyin/internal/dy"
 	"errors"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"net/http"
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestFollowFromVideoRailAndProfileHeaderSyncsState(t *testing.T) {

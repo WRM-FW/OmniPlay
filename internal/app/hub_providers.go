@@ -16,8 +16,6 @@ import (
 // three sources; Douyin's client is up from launch, so it needs nothing.
 func (a *app) hubEnsure(src hub.Source) {
 	switch src {
-	case hub.TikTok:
-		a.ensureTikTokClient()
 	case hub.Bili:
 		a.ensureBili()
 	}
@@ -29,9 +27,6 @@ func (a *app) hubProviders() []hub.Provider {
 	var ps []hub.Provider
 	if a.c != nil {
 		ps = append(ps, dyHubProvider{a: a})
-	}
-	if a.tt != nil {
-		ps = append(ps, ttHubProvider{a: a})
 	}
 	if a.bili != nil && a.bili.svc != nil {
 		ps = append(ps, biliHubProvider{a: a, b: a.bili})
@@ -117,40 +112,6 @@ func dyHubItems(vs []dy.Video, src hub.Source) []hub.Item {
 		})
 	}
 	return out
-}
-
-// ttHubProvider serves TikTok's search; TikTok has no history API, so its
-// timeline comes from the local log alone.
-type ttHubProvider struct{ a *app }
-
-func (p ttHubProvider) Source() hub.Source { return hub.TikTok }
-
-func (p ttHubProvider) Recent(context.Context) ([]hub.Item, error) { return nil, nil }
-
-func (p ttHubProvider) Search(_ context.Context, q string) ([]hub.Item, error) {
-	if p.a.tt == nil {
-		return nil, nil
-	}
-	vs, err := p.a.tt.Search(q)()
-	if err != nil {
-		return nil, err
-	}
-	return dyHubItems(vs, hub.TikTok), nil
-}
-
-// Feed is one batch of TikTok's For You for the aggregate home. The client
-// takes no context and falls back to explore/SSR signed out; it reaches
-// TikTok through the proxy ensureTikTokClient set from a.proxyURL. An error
-// comes back as the client gave it, for the home to degrade on.
-func (p ttHubProvider) Feed() ([]hub.Item, error) {
-	if p.a.tt == nil {
-		return nil, nil
-	}
-	vs, err := p.a.tt.Feed()
-	if err != nil {
-		return nil, err
-	}
-	return dyHubItems(vs, hub.TikTok), nil
 }
 
 // biliHubProvider serves 哔哩哔哩: its search, and its history when signed in.

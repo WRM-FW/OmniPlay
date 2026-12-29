@@ -115,7 +115,7 @@ func (a *app) followFullLink(from appMode, raw string, mods ui.Modifiers) {
 }
 
 // linkNamesContent reports whether raw is the address of something one of
-// the four platforms shows: a video, a live room, a person. A site's other
+// the platforms shows: a video, a live room, a person. A site's other
 // pages, and every other site, are the system browser's.
 func (a *app) linkNamesContent(raw string) bool {
 	u, err := url.Parse(strings.TrimSpace(raw))
@@ -135,8 +135,6 @@ func (a *app) linkNamesContent(raw string) bool {
 			return true
 		}
 		return dyVideoLink.MatchString(at) || douyinLiveRoom(raw) != ""
-	case hostMatchesDomain(host, "tiktok.com"):
-		return browserTikTokVideoRe.MatchString(u.Path) || browserTikTokUserRe.MatchString(u.Path)
 	}
 	return false
 }

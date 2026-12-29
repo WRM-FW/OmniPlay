@@ -2,12 +2,12 @@ package app
 
 import (
 	"encoding/json"
+	"github.com/egoist/mygo/ui"
 	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"github.com/egoist/mygo/ui"
 )
 
 // saveShot writes what tt shows to $MYDOUYIN_SHOTS/name.png, to look at.
@@ -41,4 +41,3 @@ func TestEdgeDockOffSettingPersists(t *testing.T) {
 		t.Fatalf("read back %v, saved %v", a.dockOff, a.current().EdgeDockOff)
 	}
 }
-

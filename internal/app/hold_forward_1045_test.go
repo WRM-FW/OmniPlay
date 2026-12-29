@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/bili"
 	"encoding/json"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"douyin/internal/bili"
 )
 
 func (f *fakeVideoPlayer) rate() float64 {

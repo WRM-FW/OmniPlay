@@ -5,6 +5,8 @@ import (
 	"cmp"
 	"encoding/binary"
 	"fmt"
+	"github.com/egoist/mygo/ui"
+	"golang.org/x/image/draw"
 	"image"
 	_ "image/gif"
 	"image/jpeg"
@@ -15,8 +17,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"github.com/egoist/mygo/ui"
-	"golang.org/x/image/draw"
 )
 
 // images loads pictures (covers, avatars) by address for the view, a few at

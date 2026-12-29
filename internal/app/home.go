@@ -38,7 +38,7 @@ type aggHomeState struct {
 // simply failing contributes nothing and a quiet note, never a broken page.
 // homeBatch fetches one recommendation batch from every provider in
 // parallel and interleaves the answers round-robin. page is bili's
-// fresh_idx; douyin/tiktok advance their own feed cursor per call, so
+// fresh_idx; douyin advances its own feed cursor per call, so
 // calling again is the next batch. One platform failing contributes
 // nothing and a quiet note, never a broken page.
 func (a *app) homeBatch(ctx context.Context, providers []hub.Provider, page int) ([]hub.Item, map[hub.Source]string) {
@@ -70,8 +70,6 @@ func (a *app) homeBatch(ctx context.Context, providers []hub.Provider, page int)
 		switch p := p.(type) {
 		case dyHubProvider:
 			go feed(hub.Douyin, p.Feed)
-		case ttHubProvider:
-			go feed(hub.TikTok, p.Feed)
 		case biliHubProvider:
 			go feed(hub.Bili, func() ([]hub.Item, error) { return p.FeedPage(ctx, page) })
 		default:
@@ -134,7 +132,7 @@ func (a *app) homeEnsureLoaded() {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 		// First screen: keep pulling batches until the page is deep
-		// enough to scroll (one batch is only ~6 douyin + ~15 tiktok +
+		// enough to scroll (one batch is only ~6 douyin +
 		// 20 bili at best, far less when a source is down), appending
 		// as each batch lands so the first videos show early.
 		page := 1

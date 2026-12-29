@@ -55,4 +55,3 @@ func TestFrozenPictureTriesInTurn1511(t *testing.T) {
 		})
 	}
 }
-

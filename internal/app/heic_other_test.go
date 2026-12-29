@@ -4,10 +4,10 @@ package app
 
 import (
 	"bytes"
+	"github.com/gen2brain/h265/heic"
 	"image"
 	"image/color"
 	"testing"
-	"github.com/gen2brain/h265/heic"
 )
 
 func TestDecodeHEICCoverOnNonDarwin(t *testing.T) {

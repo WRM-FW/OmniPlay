@@ -3,12 +3,11 @@ package app
 import (
 	"fmt"
 	"math"
-	"strconv"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-
 )
 
 type liveChatKind uint8

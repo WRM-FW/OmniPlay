@@ -1,11 +1,11 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"image/color"
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestAlbumCaptionProgressSeam(t *testing.T) {

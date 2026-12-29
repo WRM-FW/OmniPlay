@@ -6,9 +6,9 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"image"
 	"github.com/gen2brain/h265/heic"
 	"golang.org/x/image/draw"
+	"image"
 )
 
 // decodeNativeImage decodes HEIC/HEIF images in pure Go

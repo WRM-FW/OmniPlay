@@ -182,7 +182,7 @@ func TestLinkNamesContent(t *testing.T) {
 		"https://www.douyin.com/video/7300000000000000000":                    true,
 		"https://live.douyin.com/123456789":                                   true,
 		"https://www.douyin.com/hot":                                          false,
-		"https://www.tiktok.com/@someone/video/7300000000000000000":           true,
+		"https://www.tiktok.com/@someone/video/7300000000000000000":           false, // removed platform: the browser's
 		"https://www.tiktok.com/about":                                        false,
 		"https://fanqienovel.com/page/7100000000000000000":                    false,
 		"https://hongguoduanju.com/detail?series_id=7601365416262257726":      false,

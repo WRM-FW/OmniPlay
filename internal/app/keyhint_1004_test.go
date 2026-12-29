@@ -1,11 +1,11 @@
 package app
 
 import (
+	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // hintApp is 推荐 with three videos, the settings in file.

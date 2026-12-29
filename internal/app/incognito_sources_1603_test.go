@@ -51,7 +51,7 @@ func TestIncognitoPerPlatform(t *testing.T) {
 
 	tt.Frame()
 	click("设置")
-	click("频道与账号")
+	click("平台与账号")
 	click("按平台单独设置")
 	click(a.hubSourceLabel(hub.Bili) + " 无痕模式")
 	if !tt.HasText("1 个单独设置") {

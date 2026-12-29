@@ -3,7 +3,6 @@ package app
 import (
 	"bytes"
 	"douyin/internal/dy"
-	"douyin/internal/tiktok"
 	"errors"
 	"image"
 	"image/png"
@@ -176,7 +175,7 @@ func TestOrbitPageReturnAfterModeSwitchDoesNotPrefetchCovers(t *testing.T) {
 	}
 }
 
-func TestDouyinOrbitPaginationAfterSwitchToTikTok(t *testing.T) {
+func TestDouyinOrbitPaginationAfterSwitchToBili(t *testing.T) {
 	t.Parallel()
 	returned := dy.Video{ID: "new", Cover: "https://dy.test/new.png"}
 	release := make(chan struct{})
@@ -190,8 +189,6 @@ func TestDouyinOrbitPaginationAfterSwitchToTikTok(t *testing.T) {
 		pages:      []*page{stub("推荐", 1)},
 		orbitPicks: p,
 		posted:     make(chan func(), 16),
-		tt:         &tiktok.Client{},
-		ttFeed:     stub("For You", 0),
 	})
 	a.orbit.source = orbitPicks
 	a.img = newImages(func(string) ([]byte, error) { return nil, errors.New("unexpected cover fetch") }, a.post)
@@ -200,15 +197,15 @@ func TestDouyinOrbitPaginationAfterSwitchToTikTok(t *testing.T) {
 	if !p.fetching {
 		t.Fatal("换一批 did not start pagination")
 	}
-	a.switchMode(modeTikTok)
+	a.switchMode(modeBili)
 	close(release)
 	(<-a.posted)()
 
-	if a.mode != modeTikTok || len(p.list) != 2*orbitRing || p.list[2*orbitRing-1].v.ID != returned.ID {
-		t.Fatalf("mode=%v, Douyin orbit list=%d items, want TikTok with the returned Douyin page retained", a.mode, len(p.list))
+	if a.mode != modeBili || len(p.list) != 2*orbitRing || p.list[2*orbitRing-1].v.ID != returned.ID {
+		t.Fatalf("mode=%v, Douyin orbit list=%d items, want Bili with the returned Douyin page retained", a.mode, len(p.list))
 	}
 	if len(a.img.m) != 0 {
-		t.Fatalf("late Douyin pagination started %d cover loads in TikTok", len(a.img.m))
+		t.Fatalf("late Douyin pagination started %d cover loads in Bili", len(a.img.m))
 	}
 }
 
@@ -255,19 +252,19 @@ func TestCloseAllBrowserTabsClearsImagesReleasesWebViewsAndTrimsHeap(t *testing.
 		t.Fatalf("b.img retained after all Bili tabs closed: len=%d bytes=%d", len(b2.bili.img.m), b2.bili.img.bytes)
 	}
 
-	// Open a solo TikTok tab, switch to New Tab, then close the background
-	// TikTok tab. Background close must still clear the short-video img
+	// Open a second Douyin tab, switch to New Tab, then close the background
+	// tab. Background close must still clear the short-video img
 	// cache once no short tab is left.
-	ttTab := a.openModeBrowserTab(modeTikTok, false)
+	ttTab := a.openModeBrowserTab(modeDouyin, false)
 	a.img = newImages(nil, a.post)
-	seedLoadedImage(t, a.img, "https://tt.test/c1.png", 12, 12)
+	seedLoadedImage(t, a.img, "https://dy.test/c1.png", 12, 12)
 
 	// Close the initial Douyin tab too, leaving only ttTab + New Tab. The
-	// TikTok tab still shares a.img, so it survives that close.
+	// second Douyin tab still shares a.img, so it survives that close.
 	initialTab := a.browser.tabs[0]
 	a.closeBrowserTab(initialTab.id)
 	if len(a.img.m) == 0 {
-		t.Fatal("closing the Douyin tab cleared a.img while the TikTok tab is still open")
+		t.Fatal("closing the Douyin tab cleared a.img while the second Douyin tab is still open")
 	}
 
 	nt := a.openNewBrowserTab()

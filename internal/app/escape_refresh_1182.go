@@ -5,7 +5,7 @@ func (a *app) refreshAtEscapeRoot() bool {
 		return false
 	}
 	switch a.mode {
-	case modeDouyin, modeTikTok:
+	case modeDouyin:
 		if len(a.pages) != 1 || a.cur() == nil {
 			return false
 		}

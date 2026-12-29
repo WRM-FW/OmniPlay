@@ -1,8 +1,8 @@
 package app
 
 import (
-	"testing"
 	"douyin/internal/hub"
+	"testing"
 )
 
 // 无痕模式 on the desktop (#1151): saved on, the timeline neither records a

@@ -486,7 +486,7 @@ func (a *app) playLocalOrExternal(p *page, i int) {
 	a.toast = "已用 " + pl.Name + " 打开"
 }
 
-// dyHandoff hands the current Douyin / TikTok short video, local video, or
+// dyHandoff hands the current Douyin short video, local video, or
 // live room stream over to the configured external player (#546), pausing the
 // built-in player at the current timestamp.
 func (a *app) dyHandoff() {
@@ -546,8 +546,6 @@ func (a *app) dyHandoff() {
 		}
 	})
 }
-
-
 
 // biliHDRSource is a B 站 service whose built-in player shows SDR only
 // (Windows: MyGo draws video as 8-bit BGRA, so PQ HDR plays at half its
@@ -659,12 +657,12 @@ func (a *app) extPlayerButton(c *ui.Context, key string, handoff func()) {
 	}
 }
 
-// extPlayerRow is the unified 外部播放器 row in 设置 → 通用, shared by 抖音, TikTok,
-// the four platforms. 清空 drops a program picked by hand (#332),
+// extPlayerRow is the unified 外部播放器 row in 设置 → 通用, shared by the
+// platforms. 清空 drops a program picked by hand (#332),
 // back to the first player found.
 func (a *app) extPlayerRow(c *ui.Context, row func(string, string, func())) {
 	ps := a.extPlayers()
-	note := "抖音、TikTok 与 B 站的「外部播放」共用"
+	note := "抖音与 B 站的「外部播放」共用"
 	if len(ps) == 0 {
 		note = "没找到 mpv、PotPlayer 或 VLC，点「选择程序」手动指定"
 	}

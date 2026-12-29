@@ -5,12 +5,12 @@ package app
 import (
 	"errors"
 	"fmt"
+	"github.com/ebitengine/purego"
 	"image"
 	"runtime"
 	"structs"
 	"sync"
 	"unsafe"
-	"github.com/ebitengine/purego"
 )
 
 type cgPoint struct {

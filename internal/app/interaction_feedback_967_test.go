@@ -1,10 +1,10 @@
 package app
 
 import (
-	"testing"
-	"time"
 	"douyin/internal/dy"
 	"github.com/egoist/mygo/ui"
+	"testing"
+	"time"
 )
 
 // #967: in 清屏 and full screen the rail and its icons are hidden, so a like,

@@ -88,8 +88,6 @@ func (a *app) currentHubSource() hub.Source { return a.modeHubSource(a.mode) }
 // source of its own; it falls to 抖音, as an empty source does in hub.Label.
 func modeHubSource(m appMode) hub.Source {
 	switch m {
-	case modeTikTok:
-		return hub.TikTok
 	case modeBili:
 		return hub.Bili
 	}
@@ -98,11 +96,10 @@ func modeHubSource(m appMode) hub.Source {
 
 func (a *app) modeHubSource(m appMode) hub.Source { return modeHubSource(m) }
 
-// builtinHubSources are OmniPlay's three sources, in the order the hub
+// builtinHubSources are OmniPlay's two sources, in the order the hub
 // lists them.
 var builtinHubSources = []hub.Source{
 	hub.Douyin,
-	hub.TikTok,
 	hub.Bili,
 }
 
@@ -117,11 +114,8 @@ func (a *app) hubSourceLabel(src hub.Source) string {
 	return string(src)
 }
 
-// shortVideoSource is whose feed the shared short-video surface is showing.
+// shortVideoSource is whose feed the short-video surface is showing.
 func (a *app) shortVideoSource() hub.Source {
-	if a.isTikTok() {
-		return hub.TikTok
-	}
 	return hub.Douyin
 }
 
@@ -422,7 +416,7 @@ func (a *app) hubEnsureWatched() {
 		seen[it.Source] = true
 	}
 	for _, src := range a.allHubSources() {
-		if seen[src] && src != hub.TikTok { // TikTok has no history of its own and shares the app's images
+		if seen[src] {
 			a.hubEnsure(src)
 		}
 	}
@@ -540,7 +534,7 @@ func (a *app) hubCover(src hub.Source, url string, edge int) *ui.Bitmap {
 }
 
 // hubOpenItem closes the panel and resumes it in its own mode, at the position
-// it stopped. A Douyin or TikTok video is read again by id first: the timeline
+// it stopped. A Douyin video is read again by id first: the timeline
 // keeps no play address, and one would have expired.
 func (a *app) hubOpenItem(it hub.Item) {
 	if it.ID == "" && !(it.Source == hub.Douyin && it.Live) {
@@ -550,13 +544,8 @@ func (a *app) hubOpenItem(it hub.Item) {
 		return
 	}
 	a.hubUI.open = false
-	a.shortAgg = false
+	a.returnHome = a.mode == modeHome
 	switch it.Source {
-	case hub.TikTok:
-		a.switchMainMode(modeTikTok)
-		if tt := a.ensureTikTokClient(); tt != nil {
-			a.hubOpenShort(it, tt.Video)
-		}
 	case hub.Bili:
 		a.switchMainMode(modeBili)
 	case hub.Douyin, "":
@@ -651,10 +640,6 @@ func (a *app) hubResume(it hub.Item) {
 func (a *app) hubOpenNative(src hub.Source, q string) {
 	a.hubUI.open = false
 	switch src {
-	case hub.TikTok:
-		a.switchMainMode(modeTikTok)
-		a.query = q
-		a.search(q)
 	case hub.Bili:
 		a.switchMainMode(modeBili)
 		a.biliSearch(q)
@@ -764,6 +749,7 @@ func (a *app) hubClearControl(c *ui.Context) {
 	if b.Clicked() {
 		u.clearAsk = false
 		a.hub.Clear(u.filter)
+		a.hubRev++
 		u.items = a.hub.Visible(u.items)
 		u.itemsRev++
 		if u.loading { // a load under way read the history before the clear

@@ -1,12 +1,12 @@
 package app
 
 import (
+	"douyin/internal/dy"
 	"fmt"
 	"path/filepath"
 	"slices"
 	"sync/atomic"
 	"testing"
-	"douyin/internal/dy"
 )
 
 // feedOf is a 推荐 page serving batches in turn, then nothing new.

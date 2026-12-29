@@ -15,7 +15,6 @@ var enTextWebView2Runtime = map[string]string{
 	"已在浏览器打开 WebView2 官方下载页": "Opened the official WebView2 download page in your browser",
 	"已复制 WebView2 官方下载链接":    "Copied official WebView2 download link",
 	"抖音验证":                   "Douyin Verification",
-	"TikTok 验证":              "TikTok Verification",
 }
 
 func init() {

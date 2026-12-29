@@ -2,10 +2,10 @@ package app
 
 import (
 	"errors"
-	"log"
-	"time"
 	"github.com/egoist/mygo/ui"
 	mfvideo "github.com/egoist/mygo/ui/video"
+	"log"
+	"time"
 )
 
 // errPictureFrozen: the picture stood still while the clock and the sound

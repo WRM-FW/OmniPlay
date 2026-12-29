@@ -1,10 +1,10 @@
 package app
 
 import (
-	"testing"
-	"time"
 	"douyin/internal/dy"
 	"github.com/egoist/mygo/ui"
+	"testing"
+	"time"
 )
 
 func TestSpaceDouble1179DisabledIsImmediatePlayPause(t *testing.T) {

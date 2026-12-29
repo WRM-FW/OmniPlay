@@ -17,14 +17,13 @@ import (
 	"douyin/internal/netproxy"
 )
 
-// A link to one of the four platforms may show what it leads to under the
+// A link to one of the platforms may show what it leads to under the
 // text, by its title and picture. Any other link stays a link: a stranger
 // wrote it, and asking its host for a preview would tell that host who
 // opened the post.
 
 // embedPages are the platforms whose pages give a title and a picture to a
-// plain request. YouTube and TikTok answer oEmbed instead; Douyin gives
-// neither, so its links stay links.
+// plain request. Douyin gives neither, so its links stay links.
 var embedPages = []string{"bilibili.com"}
 
 const (
@@ -113,14 +112,7 @@ func (a *app) linkEmbedLoader(raw string) linkEmbedLoad {
 			return card, nil
 		}
 	}
-	oembed := func(endpoint, link string) linkEmbedLoad {
-		return page(func(ctx context.Context, c *http.Client) (*linkCard, error) {
-			return readOEmbed(ctx, c, endpoint+"?format=json&url="+url.QueryEscape(link))
-		})
-	}
 	switch {
-	case embedHost(host, []string{"tiktok.com"}) && strings.Contains(u.Path, "/video/"):
-		return oembed("https://www.tiktok.com/oembed", raw)
 	case embedHost(host, embedPages) && strings.Trim(u.Path, "/") != "":
 		return page(func(ctx context.Context, c *http.Client) (*linkCard, error) {
 			return readPagePreview(ctx, c, raw)
@@ -135,7 +127,7 @@ func embedHost(host string, sites []string) bool {
 
 // embedRedirectHosts are where a preview request may be sent on: the page
 // platforms, and the oEmbed endpoints' own hosts.
-var embedRedirectHosts = []string{"bilibili.com", "tiktok.com"}
+var embedRedirectHosts = []string{"bilibili.com"}
 
 func (a *app) linkEmbedClient() *http.Client {
 	tr := a.linkEmbedTransport

@@ -2,10 +2,10 @@ package app
 
 import (
 	"encoding/json"
+	"github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
 	"time"
-	"github.com/egoist/mygo/ui"
 )
 
 // checkFullscreenProgress hides a player's controls windowed and in 全屏, with

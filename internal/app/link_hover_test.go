@@ -1,13 +1,13 @@
 package app
 
 import (
+	"douyin/internal/bili"
+	"douyin/internal/dy"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/color"
 	"image/draw"
 	"testing"
-	"douyin/internal/bili"
-	"douyin/internal/dy"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestCommentAndNoticeLinkHover(t *testing.T) {

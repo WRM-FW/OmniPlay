@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-
 )
 
 // 推荐 leaves out what it showed the account before, in this run or an
@@ -62,6 +61,3 @@ func (a *app) keepShownInFeed(ids []string) {
 // feedShownMaxPages is how many pages in a row a feed plugin's 推荐 passes
 // over for holding only what it showed before.
 const feedShownMaxPages = 4
-
-
-

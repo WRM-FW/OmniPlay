@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"douyin/internal/dy"
 	"fmt"
 	"image"
 	"image/png"
@@ -10,7 +11,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"douyin/internal/dy"
 )
 
 func TestOrbitFastCacheSavesUnseenRingAndRestoresInstantly(t *testing.T) {
